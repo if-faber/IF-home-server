@@ -5,6 +5,22 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.0 — 2026-12-06
+
+**Wielkość kafelków S / M / L** — Zaplecze → Strony, sekcje i linki.
+
+- **L** — ikona, nazwa, opis, edycja i usuwanie (do 3 w rzędzie); **M** — ikona i nazwa (do 6, fabrycznie);
+  **S** — sama ikona, nazwa w dymku (do 9). Kafelki rozciągają się na szerokość; na węższym ekranie mniej w rzędzie.
+- Wielkość dla **każdej strony osobno**; **sekcja** — „jak strona” albo własna. Pozycja **„Wszystkie”** na liście stron
+  ustawia jedną wielkość wszystkim stronom (sekcje wracają do „jak strona”). Zapis przyciskiem „Zapisz” przy zmianie.
+- **Wyzeruj stronę** (Zaplecze → Kopie i przywracanie): kafelek z ostrzeżeniem; okienko **Kopia** (zwykła kopia zapasowa) /
+  **Kasuj** (usuwa wszystkie dane strony — jak po świeżej instalacji; PIN wraca do tego z instalacji) / **Anuluj**.
+- Suwak „Wysokość kafelków” w „Dostosuj wygląd strony”: skala 88–260 px (kafelki linków biorą już wysokość z wielkości S/M/L).
+- Poprawki: błąd zapisu linku widoczny w okienku linku; nazwa ikony bez końcówki bierze plik z folderu ikon
+  (np. `printables` → `printables.png`); widoczny pasek postępu kopii zapasowej.
+
+---
+
 ## v0.6.0 — 2026-11-11
 
 **Strona po angielsku i po polsku** — wybór w Zaplecze → Ustawienia ogólne → Język / Language.

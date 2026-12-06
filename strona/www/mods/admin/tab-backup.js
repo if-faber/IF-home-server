@@ -37,10 +37,19 @@ function renderBackupTab() {
         <div id="backupProgressPrzywracanie"></div>
         <div id="restoreTool"><div class="empty">${bkT("loading")}</div></div>
       </section>
+      <div class="admin-section-divider"></div>
+      <section class="admin-section-card page-reset-card">
+        <h2>${uiIcon("warning", 22)} ${bkT("reset_title")}</h2>
+        <p class="settings-note">${bkT("reset_warning")}</p>
+        <menu style="margin-top: 12px;">
+          <button type="button" class="button danger" id="btnPageReset">${uiIcon("trash", 16)} ${bkT("reset_button")}</button>
+        </menu>
+      </section>
     </div>`;
 }
 
 function bindBackupEvents() {
+  document.querySelector("#btnPageReset")?.addEventListener("click", openPageResetDialog);
   renderBackupPanels();
   watchBackupProgress();
   window.__activeTabCleanup = () => clearTimeout(backupProgressTimer);
@@ -382,4 +391,63 @@ async function watchBackupProgress() {
   } catch {}
   backupProgressWasRunning = running;
   if (running) backupProgressTimer = setTimeout(watchBackupProgress, 2000);
+}
+
+// ─── 4. Wyzeruj stronę (Darek 6.12.2026): okienko — Kopia / Kasuj / Anuluj ───────
+function openPageResetDialog() {
+  const dialog = document.createElement("dialog");
+  dialog.className = "if-confirm page-reset-dialog";
+  dialog.innerHTML = `
+    <div class="modal-panel">
+      <header class="modal-heading"><div><h2></h2></div></header>
+      <p class="if-confirm-message"></p>
+      <menu>
+        <button type="button" class="button" data-cancel></button>
+        <button type="button" class="button primary" data-copy></button>
+        <button type="button" class="button danger" data-delete></button>
+      </menu>
+    </div>`;
+  dialog.querySelector("h2").textContent = t("admin.backup.reset_title");
+  dialog.querySelector(".if-confirm-message").textContent = t("admin.backup.reset_dialog");
+  dialog.querySelector("[data-cancel]").textContent = t("admin.backup.reset_cancel");
+  dialog.querySelector("[data-copy]").textContent = t("admin.backup.reset_copy");
+  dialog.querySelector("[data-delete]").textContent = t("admin.backup.reset_delete");
+  let choice = "";
+  dialog.querySelector("[data-cancel]").addEventListener("click", () => dialog.close());
+  dialog.querySelector("[data-copy]").addEventListener("click", () => { choice = "copy"; dialog.close(); });
+  dialog.querySelector("[data-delete]").addEventListener("click", () => { choice = "delete"; dialog.close(); });
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (choice === "copy") pageResetCopy();
+    if (choice === "delete") pageResetDelete();
+  }, { once: true });
+  document.body.appendChild(dialog);
+  dialog.showModal();
+  dialog.querySelector("[data-cancel]").focus();
+}
+
+// „Kopia” — zwykła kopia zapasowa według ustawień (jak „Zrób kopię teraz”); nic nie kasuje.
+async function pageResetCopy() {
+  try {
+    await request("/api/tools/backup/run", { method: "POST", body: JSON.stringify({ aplikacja: "" }) });
+    notifyBackupStarted();
+    showToast(t("admin.messages.page_reset_copy_started"));
+    renderBackupPanels();
+    watchBackupProgress();
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+// „Kasuj” — całkowite usunięcie danych strony; potem wylogowanie i strona główna od nowa.
+async function pageResetDelete() {
+  try {
+    await request("/api/tools/page-reset", { method: "POST", body: "{}" });
+    clearStoredAdminPin();
+    await ifAlert(t("admin.messages.page_reset_done"), { title: t("admin.backup.reset_title") });
+    window.location.href = "../../";
+  } catch (error) {
+    showToast(error.message);
+  }
 }

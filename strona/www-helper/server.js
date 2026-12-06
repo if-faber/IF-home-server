@@ -37,6 +37,8 @@ const WWW_DIR = process.env.WWW_DIR || path.join(APP_BASE_DIR, "www");
 const HELPER_DIR = process.env.HELPER_DIR || path.join(APP_BASE_DIR, "www-helper");
 
 loadEnvironmentFile(process.env.DASHBOARD_ENV_FILE || path.join(CONFIG_DIR, "dashboard.env"));
+// PIN z instalacji (compose) — po „Wyzeruj stronę” wraca ten PIN (zmienne z compose mają pierwszeństwo przed dashboard.env).
+const INSTALL_PIN = String(process.env.DASHBOARD_PIN || process.env.ADMIN_PIN || "").trim();
 
 const app = express();
 const PORT = Number(process.env.PORT || 3010);
@@ -120,6 +122,9 @@ function loadServices() {
 // Strony (pages) → sekcje → linki. Strona "home" istnieje zawsze.
 // Starsze pliki bez stron: wszystkie sekcje trafiają na Home.
 const HOME_PAGE_ID = "home";
+// Wielkość kafelków (Darek 6.12.2026): strona — S / M / L, brak wpisu = M (fabrycznie);
+// sekcja — S / M / L albo brak wpisu = jak jej strona.
+const GRID_SIZES = ["s", "m", "l"];
 
 function normalizeServices(data) {
   const out = data && typeof data === "object" ? data : {};
@@ -2139,6 +2144,29 @@ function lucideIconError(value) {
   return `Nie ma ikony „${value}” w Lucide. Wyszukaj nazwę na lucide.dev/icons i wpisz ją dokładnie (np. printer, shopping-cart).`;
 }
 
+// Plik z folderu ikon o tej nazwie bez końcówki (np. „printables” → „printables.png”):
+// najpierw własne (ICONS_DIR), potem wbudowane (www/icons). Nazwa sprawdzona przez
+// looksLikeLucideName, więc bez kropek i ukośników.
+function iconFileByBaseName(base) {
+  for (const dir of [ICONS_DIR, path.join(WWW_DIR, "icons")]) {
+    const found = listIconFiles(dir).find((file) => file.toLowerCase().replace(ICON_EXTENSIONS, "") === base);
+    if (found) return found;
+  }
+  return "";
+}
+
+// Ikona linku: nazwa Lucide; gdy takiej w Lucide nie ma — plik z folderu ikon o tej nazwie;
+// inaczej błąd. Plik, adres i litera przechodzą bez zmian.
+function cleanLinkIcon(raw) {
+  const icon = normalizeText(raw);
+  const lower = icon.toLowerCase();
+  if (!looksLikeLucideName(lower)) return { icon };
+  if (lucideIconNames().has(lower)) return { icon: lower };
+  const file = iconFileByBaseName(lower);
+  if (file) return { icon: file };
+  return { error: `Nie ma ikony „${lower}” w Lucide ani pliku „${lower}” w folderze ikon. Wpisz nazwę z lucide.dev/icons (np. printer) albo nazwę pliku z końcówką (np. immich.png).` };
+}
+
 // Ikona strony: pusta (domyślna) albo nazwa z Lucide.
 function cleanPageIcon(raw) {
   const value = normalizeText(raw).toLowerCase().slice(0, 60);
@@ -2172,9 +2200,27 @@ app.put("/api/services/page/:id", requirePin, (req, res) => {
     if (pageIcon.icon) page.icon = pageIcon.icon;
     else delete page.icon;
   }
+  if (req.body && Object.prototype.hasOwnProperty.call(req.body, "gridSize")) {
+    if (req.body.gridSize === "s" || req.body.gridSize === "l") page.gridSize = req.body.gridSize;
+    else delete page.gridSize;
+  }
   page.name = name;
   saveServices(data);
   res.json({ success: true, page, pages: data.pages });
+});
+
+// „Wszystkie” (Darek 6.12.2026): jedna wielkość kafelków dla wszystkich stron; sekcje wracają do „jak strona”.
+app.put("/api/services/grid-all", requirePin, (req, res) => {
+  const size = req.body?.gridSize;
+  if (!GRID_SIZES.includes(size)) return apiError(res, 400, "grid_size_invalid", "Nieznana wielkość kafelków.");
+  const data = loadServices();
+  data.pages.forEach((page) => {
+    if (size === "m") delete page.gridSize;
+    else page.gridSize = size;
+  });
+  data.sections.forEach((section) => { delete section.gridSize; });
+  saveServices(data);
+  res.json({ success: true, pages: data.pages, sections: data.sections });
 });
 
 app.put("/api/services/page/:id/move", requirePin, (req, res) => {
@@ -2265,6 +2311,10 @@ app.put("/api/services/section/:id", requirePin, (req, res) => {
     if (sectionIcon.error) return res.status(400).json({ error: sectionIcon.error });
     if (sectionIcon.icon) section.icon = sectionIcon.icon;
     else delete section.icon;
+  }
+  if (Object.prototype.hasOwnProperty.call(req.body, "gridSize")) {
+    if (GRID_SIZES.includes(req.body.gridSize)) section.gridSize = req.body.gridSize;
+    else delete section.gridSize;
   }
 
   section.name = name;
@@ -2358,12 +2408,10 @@ app.post("/api/services/link", requirePin, (req, res) => {
   const sectionId = normalizeText(req.body.sectionId);
   const name = normalizeText(req.body.name);
   const url = normalizeText(req.body.url);
-  let icon = normalizeText(req.body.icon);
-  // Nazwa ikony Lucide (bez rozszerzenia) — małymi literami i tylko istniejąca.
-  if (looksLikeLucideName(icon.toLowerCase())) {
-    icon = icon.toLowerCase();
-    if (!lucideIconNames().has(icon)) return res.status(400).json({ error: lucideIconError(icon) });
-  }
+  // Ikona: nazwa Lucide albo plik z folderu ikon (także podany bez końcówki).
+  const iconCheck = cleanLinkIcon(req.body.icon);
+  if (iconCheck.error) return res.status(400).json({ error: iconCheck.error });
+  const icon = iconCheck.icon;
   const description = normalizeText(req.body.description);
 
   if (!sectionId || !name || !url) {
@@ -2412,12 +2460,10 @@ app.put("/api/services/link/:id", requirePin, (req, res) => {
   const sectionId = normalizeText(req.body.sectionId);
   const name = normalizeText(req.body.name);
   const url = normalizeText(req.body.url);
-  let icon = normalizeText(req.body.icon);
-  // Nazwa ikony Lucide (bez rozszerzenia) — małymi literami i tylko istniejąca.
-  if (looksLikeLucideName(icon.toLowerCase())) {
-    icon = icon.toLowerCase();
-    if (!lucideIconNames().has(icon)) return res.status(400).json({ error: lucideIconError(icon) });
-  }
+  // Ikona: nazwa Lucide albo plik z folderu ikon (także podany bez końcówki).
+  const iconCheck = cleanLinkIcon(req.body.icon);
+  if (iconCheck.error) return res.status(400).json({ error: iconCheck.error });
+  const icon = iconCheck.icon;
   const description = normalizeText(req.body.description);
 
   if (!sectionId || !name || !url) {
@@ -3711,6 +3757,36 @@ app.post("/api/tools/backup/restore", requirePin, (req, res) => {
   }
   if (s.stan === "trwa") return apiError(res, 409, "backup_busy", "Trwa kopia albo przywracanie — poczekaj na koniec.");
   writeJsonFile(BACKUP_REQUEST_FILE, { akcja: "przywroc", kopia, aplikacja, zlecono: new Date().toISOString() });
+  res.json({ ok: true });
+});
+
+// „Wyzeruj stronę” (Darek 6.12.2026): całkowite usunięcie danych strony startowej — jak po świeżej instalacji.
+// Usuwa: strony, sekcje i linki; wygląd dnia i nocy z tłami; ustawienia ogólne i PIN (wraca PIN z instalacji);
+// wygląd Zaplecza, progi obciążenia, kiosk, wybór języka i własne tłumaczenia; własne ikony.
+// Nie rusza ustawień i stanu kopii zapasowych ani aktualizacji (to dane serwera).
+app.post("/api/tools/page-reset", requirePin, (req, res) => {
+  if ((readJsonFile(BACKUP_STATE_FILE) || {}).stan === "trwa") return apiError(res, 409, "backup_busy", "Trwa kopia albo przywracanie — poczekaj na koniec.");
+  const envFile = process.env.DASHBOARD_ENV_FILE || path.join(CONFIG_DIR, "dashboard.env");
+  const files = [DATA_FILE, DASHBOARD_FILE, envFile, THEME_FILE, `${THEME_FILE}.old`, ADMIN_THEME_FILE, KIOSK_FILE,
+    LOAD_THRESHOLDS_FILE, LANG_CHOICE_FILE, path.join(CONFIG_DIR, "custom-d.css"), path.join(CONFIG_DIR, "custom-n.css")];
+  try {
+    for (const file of files) fs.rmSync(file, { force: true });
+    fs.rmSync(UPLOAD_DIR, { recursive: true, force: true });
+    fs.rmSync(LANG_USER_DIR, { recursive: true, force: true });
+    // Własne ikony (wbudowane z www/icons zostają).
+    const builtInDir = path.join(WWW_DIR, "icons");
+    const builtIn = new Set(listIconFiles(builtInDir));
+    for (const name of listIconFiles(ICONS_DIR)) {
+      if (!builtIn.has(name) || !sameFile(path.join(ICONS_DIR, name), path.join(builtInDir, name))) {
+        fs.rmSync(path.join(ICONS_DIR, name), { force: true });
+      }
+    }
+    if (INSTALL_PIN) process.env.DASHBOARD_PIN = INSTALL_PIN;
+    else delete process.env.DASHBOARD_PIN;
+    ensureDataFile();
+  } catch (error) {
+    return apiError(res, 500, "page_reset_failed", "Nie udało się wyzerować strony: {error}", { error: error.message });
+  }
   res.json({ ok: true });
 });
 

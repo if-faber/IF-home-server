@@ -5,6 +5,10 @@ let cachedAdminPages = [];
 let adminPageId = (() => { try { return localStorage.getItem("ifs.adminPage") || "home"; } catch { return "home"; } })();
 let editingAdminLink = null;
 let collapsedAdminSections = {};
+// Niezapisane zmiany wielkości kafelków: { pages: {id: rozmiar}, sections: {id: rozmiar} } — zapis przyciskiem (Darek 6.12.2026).
+let pendingAdminGrid = { pages: {}, sections: {}, all: {} };
+// „Wszystkie” na liście „Strona”: jedna wielkość kafelków dla wszystkich stron i sekcji (nie zapamiętujemy wyboru).
+let adminAllPages = false;
 
 // Napisy karty (plan „Język”, Etap 3): sekcja admin.pages; dymki: admin.messages.
 const pagesT = (key, vars) => escapeHtml(t(`admin.pages.${key}`, vars));
@@ -99,9 +103,25 @@ async function loadAdminSections() {
       </div>
       <label class="admin-page-picker" style="display: grid; gap: 6px; margin-bottom: 18px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted);">
         ${pagesT("page_label")}
-        <select id="adminPageSelect" onchange="selectAdminPage(this.value)" style="font-size: 15px; font-weight: 700; text-transform: none; color: var(--text);">${pageOptions(adminPageId)}</select>
+        <select id="adminPageSelect" onchange="selectAdminPage(this.value)" style="font-size: 15px; font-weight: 700; text-transform: none; color: var(--text);">${adminAllPages ? pageOptions("") : pageOptions(adminPageId)}<option value="__all__"${adminAllPages ? " selected" : ""}>${pagesT("all_pages")}</option></select>
       </label>
+      ${adminAllPages ? "" : `<label class="admin-page-picker" style="display: grid; gap: 6px; margin-bottom: 18px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted);">
+        <span>${pagesT("grid_page")} ${infoTip(t("admin.pages.grid_page_tip"))}</span>
+        <select id="adminPageGrid" onchange="markGridChangedAdmin('pages', adminPageId, this.value)" style="font-size: 14px; text-transform: none; color: var(--text);">${gridOptionsAdmin(pendingAdminGrid.pages[adminPageId] ?? (currentAdminPage()?.gridSize || "m"), false)}</select>
+        ${gridDirtyAdmin("pages", adminPageId)}
+      </label>`}
     `;
+    if (adminAllPages) {
+      html += `
+      <label class="admin-page-picker" style="display: grid; gap: 6px; margin-bottom: 18px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted);">
+        <span>${pagesT("grid_all")} ${infoTip(t("admin.pages.grid_all_tip"))}</span>
+        <select id="adminAllGrid" style="font-size: 14px; text-transform: none; color: var(--text);">${gridOptionsAdmin("m", false)}</select>
+        <span style="display: inline-flex;"><button type="button" class="button primary" onclick="saveAllGridAdmin()" style="font-size: 12px; padding: 6px 12px;">${uiIcon("save", 14)} ${pagesT("save")}</button></span>
+      </label>
+      `;
+      container.innerHTML = html;
+      return;
+    }
     html += `
       <form id="adminAddSectionForm" onsubmit="addSectionAdmin(event)" style="display: flex; gap: 12px; margin-bottom: 20px; align-items: center; flex-wrap: wrap;">
         <span class="hp-icon-preview" id="adminPageIconPreview_newSection">${uiIcon(newSectionIcon || "folder", 20)}</span>
@@ -132,6 +152,8 @@ async function loadAdminSections() {
                 <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-left: 46px;">
                   <button type="button" class="button" onclick="pickIconForSection('${sec.id}')" style="font-size: 12px; padding: 6px 12px;">${uiIcon("search", 14)} ${pagesT("pick_icon")}</button>
                   <small style="color: var(--muted); font-size: 12px;">${sec.icon ? pagesT("section_icon").replace("{icon}", `<code>${escapeHtml(sec.icon)}</code>`) : pagesT("no_icon")}</small>
+                  <select onchange="markGridChangedAdmin('sections', '${sec.id}', this.value)" title="${pagesT("grid_section")}" style="font-size: 12px; min-height: 32px; padding: 4px 8px;">${gridOptionsAdmin(pendingAdminGrid.sections[sec.id] ?? (sec.gridSize || ""), true)}</select>
+                  ${gridDirtyAdmin("sections", sec.id)}
                 </div>
               </div>
               <div style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
@@ -179,6 +201,8 @@ async function loadAdminSections() {
 }
 
 function selectAdminPage(pageId) {
+  adminAllPages = pageId === "__all__";
+  if (adminAllPages) return loadAdminSections();
   adminPageId = pageId || "home";
   try { localStorage.setItem("ifs.adminPage", adminPageId); } catch {}
   loadAdminSections();
@@ -300,6 +324,59 @@ function pickIconForNewSection() {
     const preview = document.querySelector("#adminPageIconPreview_newSection");
     if (preview) preview.innerHTML = uiIcon(icon || "folder", 20);
   });
+}
+
+// ─── Wielkość kafelków (Darek 6.12.2026): strona — L / M / S (fabrycznie M); sekcja — jak strona albo własna ───
+function currentAdminPage() {
+  return cachedAdminPages.find((page) => page.id === adminPageId);
+}
+
+function gridOptionsAdmin(current, forSection) {
+  const list = [["l", pagesT("grid_l")], ["m", pagesT(forSection ? "grid_m" : "grid_m_factory")], ["s", pagesT("grid_s")]];
+  if (forSection) list.unshift(["", pagesT("grid_inherit")]);
+  return list.map(([value, label]) => `<option value="${value}"${value === current ? " selected" : ""}>${forSection ? `${pagesT("grid_section")}: ` : ""}${label}</option>`).join("");
+}
+
+// Napis „Ustawienia zostały zmodyfikowane. Zapisać zmiany?” i „Zapisz” — osobno przy stronie i przy każdej sekcji.
+function gridDirtyAdmin(kind, id) {
+  const shown = Object.prototype.hasOwnProperty.call(pendingAdminGrid[kind], id);
+  return `<span id="adminGridDirty_${kind}_${escapeHtml(id)}" style="display: ${shown ? "inline-flex" : "none"}; gap: 8px; align-items: center; flex-wrap: wrap; text-transform: none; font-size: 12px; font-weight: 700; color: var(--warning, var(--accent));">${pagesT("grid_modified")}
+    <button type="button" class="button primary" onclick="saveGridAdmin('${kind}', '${escapeHtml(id)}')" style="font-size: 12px; padding: 6px 12px;">${uiIcon("save", 14)} ${pagesT("save")}</button></span>`;
+}
+
+// Zmiana na liście tylko zaznacza zmianę; zapis przyciskiem obok.
+function markGridChangedAdmin(kind, id, size) {
+  pendingAdminGrid[kind][id] = size;
+  const note = document.querySelector(`#adminGridDirty_${kind}_${CSS.escape(id)}`);
+  if (note) note.style.display = "inline-flex";
+}
+
+// „Wszystkie”: Zapisz widoczny od razu — także dla wielkości, która już jest na liście (np. powrót do M).
+function saveAllGridAdmin() {
+  pendingAdminGrid.all.all = document.querySelector("#adminAllGrid")?.value || "m";
+  saveGridAdmin("all", "all");
+}
+
+async function saveGridAdmin(kind, id) {
+  if (!Object.prototype.hasOwnProperty.call(pendingAdminGrid[kind], id)) return;
+  const size = pendingAdminGrid[kind][id];
+  try {
+    const services = await request("/api/services");
+    if (kind === "all") {
+      await request("/api/services/grid-all", { method: "PUT", body: JSON.stringify({ gridSize: size }) });
+    } else {
+      const item = (services[kind] || []).find((entry) => entry.id === id);
+      if (!item) return;
+      const url = kind === "pages" ? `/api/services/page/${id}` : `/api/services/section/${id}`;
+      await request(url, { method: "PUT", body: JSON.stringify({ name: item.name, gridSize: size }) });
+    }
+    delete pendingAdminGrid[kind][id];
+    showToast(pagesMsg("grid_saved"));
+    notifyServicesUpdated();
+    loadAdminSections();
+  } catch (error) {
+    showToast(error.message);
+  }
 }
 
 // „Zastosuj” na liście od razu przypisuje ikonę sekcji (nazwa bez zmian).

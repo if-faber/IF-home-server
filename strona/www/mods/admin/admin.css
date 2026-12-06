@@ -655,8 +655,9 @@ dialog.if-confirm { width: min(440px, calc(100vw - 28px)); }
 .backup-copies { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
 .backup-copies li { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .backup-progress-box { padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; background: color-mix(in srgb, #0f766e 16%, transparent); }
-.backup-progress-box .backup-progress { background: color-mix(in srgb, var(--text) 15%, transparent); }
-.backup-progress-box .backup-progress > span { background: #0f766e; }
+.backup-progress-box .backup-progress { background: color-mix(in srgb, var(--text) 22%, transparent); }
+/* Pasek w kolorze akcentu — ciemny morski (#0f766e) był niewidoczny na ciemnym tle (Darek 6.12.2026). */
+.backup-progress-box .backup-progress > span { background: var(--accent, #2fe39f); }
 .backup-progress { display: block; height: 6px; margin-top: 6px; border-radius: 999px; overflow: hidden; }
 .backup-progress > span { display: block; height: 100%; transition: width .5s ease; }
 .restore-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 10px 0; }
@@ -797,3 +798,12 @@ dialog.if-confirm { width: min(440px, calc(100vw - 28px)); }
 
 /* Podtytuł grupy pól w formularzu (Ustawienia ogólne → Formaty i jednostki). */
 .settings-subtitle { margin: 22px 0 4px; font-size: 15px; color: var(--accent-alt, var(--accent)); }
+
+/* Wyzeruj stronę (Darek 6.12.2026): kafelek z czerwoną poświatą. */
+.page-reset-card {
+  border-color: color-mix(in srgb, var(--danger, #e5484d) 60%, transparent) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--danger, #e5484d) 35%, transparent), 0 0 32px color-mix(in srgb, var(--danger, #e5484d) 45%, transparent);
+}
+.page-reset-card h2 { color: var(--danger, #e5484d); }
+.page-reset-card .settings-note { color: var(--text); }
+.page-reset-dialog menu { flex-wrap: wrap; }

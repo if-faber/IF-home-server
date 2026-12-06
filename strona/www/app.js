@@ -136,12 +136,14 @@ async function reloadData() {
     pages: (response.pages && response.pages.length ? response.pages : [{ id: "home", name: "Home" }]).map((page) => ({
       id: page.id,
       name: page.name,
-      icon: page.icon || ""
+      icon: page.icon || "",
+      gridSize: page.gridSize || ""
     })),
     sections: (response.sections || []).map((section) => ({
       id: section.id,
       name: section.name,
       icon: section.icon || "",
+      gridSize: section.gridSize || "",
       pageId: section.pageId || "home",
       links: (section.groups || []).flatMap((group) => group.items || []).map((item) => ({
         sectionId: section.id,
@@ -223,6 +225,7 @@ function appShell() {
           <label>${escapeHtml(t("page.link_dialog.icon"))}<input id="linkIcon" placeholder="${escapeHtml(t("page.link_dialog.icon_placeholder"))}"></label>
           <label>${escapeHtml(t("page.link_dialog.open_mode"))}<select id="linkOpenMode"><option value="new-tab">${escapeHtml(t("page.link_dialog.open_new_tab"))}</option><option value="iframe">${escapeHtml(t("page.link_dialog.open_iframe"))}</option></select></label>
         </div>
+        <p id="linkFormError" class="form-error" role="alert" hidden></p>
         <menu><button type="button" data-close>${escapeHtml(t("page.link_dialog.cancel"))}</button><button class="primary">${escapeHtml(t("page.link_dialog.save"))}</button></menu>
       </form>
     </dialog>
@@ -308,7 +311,7 @@ function appShell() {
             <div class="appearance-section-grid">
               <label>${escapeHtml(t("page.appearance.tile_color"))}<input id="themePanelColor" type="color"></label>
               <label>${escapeHtml(t("page.appearance.tile_glass"))}<input id="themePanelAlpha" type="range" min="5" max="85" step="1"><span></span></label>
-              <label>${escapeHtml(t("page.appearance.tile_height"))}<input id="themeTileHeight" type="range" min="108" max="180" step="2"><span></span></label>
+              <label>${escapeHtml(t("page.appearance.tile_height"))}<input id="themeTileHeight" type="range" min="88" max="260" step="4"><span></span></label>
               <label>${escapeHtml(t("page.appearance.card_color"))}<input id="themeAdminPanelColor" type="color"></label>
               <label>${escapeHtml(t("page.appearance.card_alpha"))}<input id="themeAdminPanelAlpha" type="range" min="5" max="90" step="1"><span></span></label>
               <label>${escapeHtml(t("page.appearance.card_border"))}<input id="themeBorderAlpha" type="range" min="0" max="35" step="1"><span></span></label>
@@ -664,7 +667,13 @@ function linkIconHtml(link) {
   return escapeHtml(link.icon || link.name.slice(0, 1).toUpperCase());
 }
 
-function buildLinkCard(link) {
+// Wielkość kafelków sekcji: własna albo jak jej strona; bez ustawienia — M (Darek 6.12.2026).
+function sectionGridSize(section) {
+  const valid = (size) => (size === "s" || size === "m" || size === "l" ? size : "");
+  return valid(section.gridSize) || valid(activePage()?.gridSize) || "m";
+}
+
+function buildLinkCard(link, gridSize) {
   const card = document.createElement("article");
   card.className = "link-card";
   card.innerHTML = `
@@ -675,6 +684,11 @@ function buildLinkCard(link) {
     </button>
     <div class="card-actions"><button data-edit type="button" aria-label="${escapeHtml(t("page.links.edit_label"))}" title="${escapeHtml(t("page.links.edit_title"))}">${uiIcon("edit", 15)}</button><button data-delete type="button" aria-label="${escapeHtml(t("page.links.delete_label"))}" title="${escapeHtml(t("page.links.delete_title"))}">${uiIcon("trash", 15)}</button></div>
   `;
+  // S — tylko ikona; nazwa w dymku.
+  if (gridSize === "s") {
+    card.querySelector(".link-main").title = link.name;
+    card.querySelector(".link-main").setAttribute("aria-label", link.name);
+  }
   card.querySelector(".link-main").addEventListener("click", () => openLink(link));
   card.querySelector("[data-edit]").addEventListener("click", () => withAdminPin(() => openLinkDialog(link)));
   card.querySelector("[data-delete]").addEventListener("click", () => withAdminPin(() => deleteLink(link)));
@@ -701,9 +715,11 @@ function renderLinkCards() {
     if (query && !links.length) return;
     const block = document.createElement("section");
     block.className = "page-section";
+    const gridSize = sectionGridSize(section);
+    block.dataset.grid = gridSize;
     block.innerHTML = `<h2 class="page-section-title">${section.icon ? uiIcon(section.icon, 16) : ""}${escapeHtml(section.name)}</h2><div class="link-grid"></div>`;
     const grid = block.querySelector(".link-grid");
-    links.forEach((link) => grid.appendChild(buildLinkCard(link)));
+    links.forEach((link) => grid.appendChild(buildLinkCard(link, gridSize)));
     if (!links.length) grid.innerHTML = `<div class="empty empty-small">${escapeHtml(t("page.links.empty_section"))}</div>`;
     shown += links.length;
     target.appendChild(block);
@@ -746,11 +762,21 @@ function openLinkDialog(link = null) {
   document.querySelector("#linkDescription").value = link?.description || "";
   document.querySelector("#linkIcon").value = link?.icon || "";
   document.querySelector("#linkOpenMode").value = link?.openMode || "new-tab";
+  showLinkFormError("");
   dialog.showModal();
+}
+
+// Błąd zapisu w samym okienku linku, nad przyciskami. Dymek (showToast) leży pod otwartym
+// okienkiem i znika po 2 s, więc przy otwartym okienku nie było go widać.
+function showLinkFormError(message) {
+  const box = document.querySelector("#linkFormError");
+  box.textContent = message;
+  box.hidden = !message;
 }
 
 async function saveLink(event) {
   event.preventDefault();
+  showLinkFormError("");
   const sectionId = document.querySelector("#linkSection").value;
   const payload = {
     sectionId,
@@ -775,7 +801,7 @@ async function saveLink(event) {
     render();
     showToast(isEditing ? t("page.messages.link_updated") : t("page.messages.link_added"));
   } catch (error) {
-    showToast(error.message);
+    showLinkFormError(error.message);
   }
 }
 
