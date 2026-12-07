@@ -1,0 +1,77 @@
+/* IF-startpage — paleta stała „Emerald / Teal” dla Zaplecza (dzień i noc).
+   Używana, gdy w Ustawieniach ogólnych → Wygląd strony wybrana jest ta paleta.
+   Ładowana po admin.css, więc nadpisuje wygląd startowy Zaplecza. */
+
+html[data-mode="n"] body.admin-body {
+  color-scheme: dark;
+  --text: #e5e7eb;
+  --muted: #9ca3af;
+  --bg: #111827;
+  --page-bg: #111827;
+  --surface-base-rgb: 31 41 55;
+  --panel-strong: rgb(31 41 55 / 0.94);
+  --border-alpha: 0.08;
+  --line: rgb(229 231 235 / 0.08);
+  --accent: #2dd4bf;
+  --accent-alt: #cbd5e1;
+  --accent-soft: color-mix(in srgb, #2dd4bf 14%, transparent);
+  --glow-start: color-mix(in srgb, #2dd4bf 8%, transparent);
+  --glow-end: color-mix(in srgb, #2dd4bf 8%, transparent);
+  --on-accent: #042f2e;
+  --modal-bg-rgb: 31 41 55;
+  --modal-alpha: 0.97;
+  --admin-panel-rgb: 31 41 55;
+  --admin-panel-alpha: 0.85;
+  --admin-sidebar-rgb: 24 32 45;
+  --admin-sidebar-alpha: 0.95;
+  --admin-menu-text-color: #cbd5e1;
+  --admin-menu-btn-bg: #1a2433;
+  --admin-menu-btn-text: #cbd5e1;
+  --admin-menu-btn-hover-bg: #243244;
+  --admin-menu-btn-hover-text: #2dd4bf;
+  --admin-menu-btn-active-bg: #0f3b3a;
+  --admin-menu-btn-active-text: #5eead4;
+  --btn-glow-color: #2dd4bf;
+  --btn-border-color: #334155;
+  --btn-normal-bg: #2dd4bf;
+  --btn-normal-text: #042f2e;
+  --btn-normal-hover-bg: #5eead4;
+  --btn-normal-hover-text: #042f2e;
+}
+
+html[data-mode="d"] body.admin-body {
+  color-scheme: light;
+  --text: #1f2937;
+  --muted: #4b5563;
+  --bg: #f8fafc;
+  --page-bg: #f8fafc;
+  --surface-base-rgb: 255 255 255;
+  --panel-strong: rgb(255 255 255 / 0.96);
+  --border-alpha: 0.1;
+  --line: rgb(31 41 55 / 0.1);
+  --accent: #0f766e;
+  --accent-alt: #475569;
+  --accent-soft: color-mix(in srgb, #0d9488 16%, transparent);
+  --glow-start: color-mix(in srgb, #0d9488 8%, transparent);
+  --glow-end: color-mix(in srgb, #0d9488 8%, transparent);
+  --on-accent: #ffffff;
+  --modal-bg-rgb: 255 255 255;
+  --modal-alpha: 0.98;
+  --admin-panel-rgb: 255 255 255;
+  --admin-panel-alpha: 0.95;
+  --admin-sidebar-rgb: 248 250 252;
+  --admin-sidebar-alpha: 0.95;
+  --admin-menu-text-color: #334155;
+  --admin-menu-btn-bg: #ffffff;
+  --admin-menu-btn-text: #334155;
+  --admin-menu-btn-hover-bg: #e6f6f4;
+  --admin-menu-btn-hover-text: #0f766e;
+  --admin-menu-btn-active-bg: #ccfbf1;
+  --admin-menu-btn-active-text: #115e59;
+  --btn-glow-color: #0f766e;
+  --btn-border-color: #d6dde3;
+  --btn-normal-bg: #0f766e;
+  --btn-normal-text: #ffffff;
+  --btn-normal-hover-bg: #115e59;
+  --btn-normal-hover-text: #ffffff;
+}

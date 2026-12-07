@@ -92,7 +92,7 @@ async function loadAdminSections() {
 
     let html = `
       <div class="hp-box" style="display: grid; gap: 10px; margin-bottom: 22px;">
-        <strong style="font-size: 16px;">${uiIcon("file", 18)} ${pagesT("pages_title")} ${infoTip(t("admin.pages.pages_tip"))}</strong>
+        <h2 class="hp-card-title">${uiIcon("file", 22)} ${pagesT("pages_title")} ${infoTip(t("admin.pages.pages_tip"))}</h2>
         ${pageRows}
         <form id="adminAddPageForm" onsubmit="addPageAdmin(event)" style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px;">
           <span class="hp-icon-preview" id="adminPageIconPreview_new">${uiIcon("page", 20)}</span>
@@ -101,28 +101,29 @@ async function loadAdminSections() {
           <button type="submit" class="button primary" style="padding: 10px 18px; font-weight: bold;">${pagesT("add_page")}</button>
         </form>
       </div>
-      <label class="admin-page-picker" style="display: grid; gap: 6px; margin-bottom: 18px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted);">
-        ${pagesT("page_label")}
-        <select id="adminPageSelect" onchange="selectAdminPage(this.value)" style="font-size: 15px; font-weight: 700; text-transform: none; color: var(--text);">${adminAllPages ? pageOptions("") : pageOptions(adminPageId)}<option value="__all__"${adminAllPages ? " selected" : ""}>${pagesT("all_pages")}</option></select>
-      </label>
-      ${adminAllPages ? "" : `<label class="admin-page-picker" style="display: grid; gap: 6px; margin-bottom: 18px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted);">
-        <span>${pagesT("grid_page")} ${infoTip(t("admin.pages.grid_page_tip"))}</span>
-        <select id="adminPageGrid" onchange="markGridChangedAdmin('pages', adminPageId, this.value)" style="font-size: 14px; text-transform: none; color: var(--text);">${gridOptionsAdmin(pendingAdminGrid.pages[adminPageId] ?? (currentAdminPage()?.gridSize || "m"), false)}</select>
-        ${gridDirtyAdmin("pages", adminPageId)}
-      </label>`}
+      <!-- Kafel „Strony - Wygląd i zawartość” (Darek 6.12.2026): Strona → wielkość kafelków (komunikat i Zapisz) → SEKCJE. -->
+      <div class="hp-box" style="display: grid; gap: 12px; margin-bottom: 22px;">
+        <h2 class="hp-card-title">${uiIcon("layout-grid", 22)} ${pagesT("grid_card_title")}</h2>
+        <label class="admin-page-picker" style="display: grid; gap: 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted);">
+          ${pagesT("page_label")}
+          <select id="adminPageSelect" onchange="selectAdminPage(this.value)" style="font-size: 15px; font-weight: 700; text-transform: none; color: var(--text);">${adminAllPages ? pageOptions("") : pageOptions(adminPageId)}<option value="__all__"${adminAllPages ? " selected" : ""}>${pagesT("all_pages")}</option></select>
+        </label>
+        ${adminAllPages ? `<label class="admin-page-picker" style="display: grid; gap: 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted);">
+          <span>${pagesT("grid_all")} ${infoTip(t("admin.pages.grid_all_tip"))}</span>
+          <select id="adminAllGrid" style="font-size: 14px; text-transform: none; color: var(--text);">${gridOptionsAdmin("m", false)}</select>
+        </label>
+        <div><button type="button" class="button primary" onclick="saveAllGridAdmin()" style="font-size: 12px; padding: 6px 12px;">${uiIcon("save", 14)} ${pagesT("save")}</button></div>` : `<label class="admin-page-picker" style="display: grid; gap: 6px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted);">
+          <span>${pagesT("grid_page")} ${infoTip(t("admin.pages.grid_page_tip"))}</span>
+          <select id="adminPageGrid" onchange="markGridChangedAdmin('pages', adminPageId, this.value)" style="font-size: 14px; text-transform: none; color: var(--text);">${gridOptionsAdmin(pendingAdminGrid.pages[adminPageId] ?? (currentAdminPage()?.gridSize || "m"), false)}</select>
+        </label>
+        <div>${gridDirtyAdmin("pages", adminPageId)}</div>`}
     `;
     if (adminAllPages) {
-      html += `
-      <label class="admin-page-picker" style="display: grid; gap: 6px; margin-bottom: 18px; font-size: 11px; font-weight: 800; text-transform: uppercase; color: var(--muted);">
-        <span>${pagesT("grid_all")} ${infoTip(t("admin.pages.grid_all_tip"))}</span>
-        <select id="adminAllGrid" style="font-size: 14px; text-transform: none; color: var(--text);">${gridOptionsAdmin("m", false)}</select>
-        <span style="display: inline-flex;"><button type="button" class="button primary" onclick="saveAllGridAdmin()" style="font-size: 12px; padding: 6px 12px;">${uiIcon("save", 14)} ${pagesT("save")}</button></span>
-      </label>
-      `;
-      container.innerHTML = html;
+      container.innerHTML = `${html}</div>`;
       return;
     }
     html += `
+      <h3 class="hp-card-subtitle">${uiIcon("folder", 18)} ${pagesT("sections_label")}</h3>
       <form id="adminAddSectionForm" onsubmit="addSectionAdmin(event)" style="display: flex; gap: 12px; margin-bottom: 20px; align-items: center; flex-wrap: wrap;">
         <span class="hp-icon-preview" id="adminPageIconPreview_newSection">${uiIcon(newSectionIcon || "folder", 20)}</span>
         <input type="text" id="newSectionNameInput" placeholder="${pagesT("new_section_placeholder")}" class="hp-input">
@@ -152,7 +153,7 @@ async function loadAdminSections() {
                 <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding-left: 46px;">
                   <button type="button" class="button" onclick="pickIconForSection('${sec.id}')" style="font-size: 12px; padding: 6px 12px;">${uiIcon("search", 14)} ${pagesT("pick_icon")}</button>
                   <small style="color: var(--muted); font-size: 12px;">${sec.icon ? pagesT("section_icon").replace("{icon}", `<code>${escapeHtml(sec.icon)}</code>`) : pagesT("no_icon")}</small>
-                  <select onchange="markGridChangedAdmin('sections', '${sec.id}', this.value)" title="${pagesT("grid_section")}" style="font-size: 12px; min-height: 32px; padding: 4px 8px;">${gridOptionsAdmin(pendingAdminGrid.sections[sec.id] ?? (sec.gridSize || ""), true)}</select>
+                  <select onchange="markGridChangedAdmin('sections', '${sec.id}', this.value)" title="${pagesT("grid_section")}" style="font-size: 12px; min-height: 32px; padding: 4px 8px; border: 2px solid var(--accent-alt, #3b82f6);">${gridOptionsAdmin(pendingAdminGrid.sections[sec.id] ?? (sec.gridSize || ""), true)}</select>
                   ${gridDirtyAdmin("sections", sec.id)}
                 </div>
               </div>
@@ -194,7 +195,7 @@ async function loadAdminSections() {
       }).join("");
     }
 
-    container.innerHTML = html;
+    container.innerHTML = `${html}</div>`;
   } catch (error) {
     container.innerHTML = `<div class="empty">${escapeHtml(error.message)}</div>`;
   }

@@ -176,7 +176,7 @@ function appShell() {
         <nav id="navigation"></nav>
         <div class="sidebar-actions">
           <div class="sidebar-menu" id="sidebarMenu" role="menu" hidden>
-            <button type="button" role="menuitem" data-menu-action="appearance">${uiIcon("appearance", 18)} ${escapeHtml(t("page.sidebar.menu_appearance"))}</button>
+            ${dashboardConfig.appearance === "custom" ? `<button type="button" role="menuitem" data-menu-action="appearance">${uiIcon("appearance", 18)} ${escapeHtml(t("page.sidebar.menu_appearance"))}</button>` : ""}
             <a href="./mods/admin/" role="menuitem">${uiIcon("admin", 18)} ${escapeHtml(t("page.sidebar.menu_admin"))}</a>
             <div class="sidebar-menu-sep" role="separator"></div>
             <button type="button" role="menuitem" data-menu-action="lock" id="sidebarMenuLock" title="${escapeHtml(t("page.sidebar.menu_lock_title"))}">${uiIcon("lock", 18)} <span>${escapeHtml(t("page.sidebar.menu_lock"))}</span></button>
@@ -271,12 +271,9 @@ function appShell() {
             <div class="appearance-section-title">${uiIcon("tag", 16)} ${escapeHtml(t("page.appearance.group_header"))} ${infoTip(t("page.appearance.group_header_tip"))}</div>
             <div class="appearance-section-grid">
               <label>${escapeHtml(t("page.appearance.site_name_color"))}<input id="themeTitleColor" type="color"></label>
-              <label>${escapeHtml(t("page.appearance.site_name_size"))}<input id="themeTitleSize" type="range" min="16" max="52" step="1"><span></span></label>
               <label>${escapeHtml(t("page.appearance.site_name_shadow"))}<input id="themeTitleShadowBlur" type="range" min="0" max="30" step="1"><span></span></label>
               <label>${escapeHtml(t("page.appearance.slogan_color"))}<input id="themeSubtitleColor" type="color"></label>
-              <label>${escapeHtml(t("page.appearance.slogan_size"))}<input id="themeSubtitleSize" type="range" min="11" max="28" step="1"><span></span></label>
               <label>${escapeHtml(t("page.appearance.slogan_shadow"))}<input id="themeSubtitleShadowBlur" type="range" min="0" max="30" step="1"><span></span></label>
-              <label>${escapeHtml(t("page.appearance.logo_size"))}<input id="themeLogoSize" type="range" min="32" max="260" step="2"><span></span></label>
               <label><span class="field-title">${escapeHtml(t("page.appearance.page_title_color"))} ${infoTip(t("page.appearance.page_title_color_tip"))}</span><input id="themePageTitleColor" type="color"></label>
               <label>${escapeHtml(t("page.appearance.page_title_size"))}<input id="themePageTitleSize" type="range" min="16" max="52" step="1"><span></span></label>
               <label>${escapeHtml(t("page.appearance.page_title_shadow"))}<input id="themePageTitleShadowBlur" type="range" min="0" max="30" step="1"><span></span></label>
@@ -311,7 +308,6 @@ function appShell() {
             <div class="appearance-section-grid">
               <label>${escapeHtml(t("page.appearance.tile_color"))}<input id="themePanelColor" type="color"></label>
               <label>${escapeHtml(t("page.appearance.tile_glass"))}<input id="themePanelAlpha" type="range" min="5" max="85" step="1"><span></span></label>
-              <label>${escapeHtml(t("page.appearance.tile_height"))}<input id="themeTileHeight" type="range" min="88" max="260" step="4"><span></span></label>
               <label>${escapeHtml(t("page.appearance.card_color"))}<input id="themeAdminPanelColor" type="color"></label>
               <label>${escapeHtml(t("page.appearance.card_alpha"))}<input id="themeAdminPanelAlpha" type="range" min="5" max="90" step="1"><span></span></label>
               <label>${escapeHtml(t("page.appearance.card_border"))}<input id="themeBorderAlpha" type="range" min="0" max="35" step="1"><span></span></label>
@@ -874,10 +870,28 @@ function applyDashboardSettings(settings) {
   if (settings.logo) dashboardConfig.logo = settings.logo;
   // Moduł „Tłumacz” włączony → ikonka tłumacza (Lucide „languages”) na pasku (otwiera kartę w Zapleczu, z PIN-em).
   dashboardConfig.translatorEnabled = settings.translatorEnabled === true;
+  // Wygląd strony: przy palecie nie ma edytora „Wygląd (na żywo)” w menu.
+  dashboardConfig.appearance = settings.appearance || "custom";
+  applySiteSizes(settings);
   if (state.data) {
     state.data.title = dashboardConfig.title;
     state.data.subtitle = dashboardConfig.subtitle;
   }
+}
+
+// Wielkość nazwy serwisu, sloganu i logo z Ustawień ogólnych (kafel „Wygląd strony”) — w dzień i w nocy,
+// przy każdej palecie. Mocniejszy selektor niż custom-d/n.css, więc wygrywa z plikami trybów.
+function applySiteSizes(settings) {
+  const sizes = { "--title-size": settings.titleSize, "--subtitle-size": settings.subtitleSize, "--logo-size": settings.logoSize };
+  const lines = Object.entries(sizes).filter(([, v]) => Number.isInteger(v)).map(([name, v]) => `${name}: ${v}px;`);
+  let style = document.querySelector("#siteSizes");
+  if (!lines.length) { style?.remove(); return; }
+  if (!style) {
+    style = document.createElement("style");
+    style.id = "siteSizes";
+    document.head.appendChild(style);
+  }
+  style.textContent = `html[data-mode] body.theme-nas { ${lines.join(" ")} }`;
 }
 
 function openAppearancePanel() {
@@ -918,11 +932,8 @@ function openAppearancePanel() {
     themeBackgroundOpacity: backgroundImageValue ? (Math.round(Number(cssValue("--background-image-opacity")) * 100) || 55) : 55,
     themeBackgroundDim: backgroundImageValue ? (Math.round(Number(cssValue("--background-image-dim")) * 100) || 34) : 34,
     themeSidebarWidth: parseInt(cssValue("--sidebar-width") || "300", 10),
-    themeLogoSize: parseInt(cssValue("--logo-size") || "71", 10),
-    themeTitleSize: parseInt(cssValue("--title-size") || "29", 10),
     themeTitleColor: rgbToHex(cssValue("--title-color") || cssValue("--text")),
     themeTitleShadowBlur: parseInt(cssValue("--title-shadow-blur") || "0", 10),
-    themeSubtitleSize: parseInt(cssValue("--subtitle-size") || "13", 10),
     themeSubtitleColor: rgbToHex(cssValue("--subtitle-color") || cssValue("--muted")),
     themeSubtitleShadowBlur: parseInt(cssValue("--subtitle-shadow-blur") || "0", 10),
     themePageTitleSize: parseInt(cssValue("--page-title-size") || "32", 10),
@@ -933,7 +944,6 @@ function openAppearancePanel() {
     themeSectionTitleShadowBlur: parseInt(cssValue("--section-title-shadow-blur") || "0", 10),
     themeCardRadius: parseInt(cssValue("--card-radius") || "22", 10),
     themeCardGap: parseInt(cssValue("--card-gap") || "14", 10),
-    themeTileHeight: parseInt(cssValue("--tile-height") || "132", 10),
     themePanelColor: rgbToHex(`rgb(${cssValue("--tile-panel-rgb").replaceAll(" ", ", ")})`),
     themePanelAlpha: Math.round(Number(cssValue("--tile-panel-alpha") || "0.08") * 100),
     themeGlassBlur: parseInt(cssValue("--glass-blur") || "12", 10),
@@ -996,11 +1006,8 @@ function collectTheme() {
     backgroundOpacity: String(Number(document.querySelector("#themeBackgroundOpacity").value) / 100),
     backgroundDim: String(Number(document.querySelector("#themeBackgroundDim").value) / 100),
     sidebarWidth: `${document.querySelector("#themeSidebarWidth").value}px`,
-    logoSize: `${document.querySelector("#themeLogoSize").value}px`,
-    titleSize: `${document.querySelector("#themeTitleSize").value}px`,
     titleColor: document.querySelector("#themeTitleColor").value,
     titleShadowBlur: document.querySelector("#themeTitleShadowBlur").value,
-    subtitleSize: `${document.querySelector("#themeSubtitleSize").value}px`,
     subtitleColor: document.querySelector("#themeSubtitleColor").value,
     subtitleShadowBlur: document.querySelector("#themeSubtitleShadowBlur").value,
     pageTitleSize: `${document.querySelector("#themePageTitleSize").value}px`,
@@ -1011,7 +1018,6 @@ function collectTheme() {
     sectionTitleShadowBlur: document.querySelector("#themeSectionTitleShadowBlur").value,
     cardRadius: `${document.querySelector("#themeCardRadius").value}px`,
     cardGap: `${document.querySelector("#themeCardGap").value}px`,
-    tileHeight: `${document.querySelector("#themeTileHeight").value}px`,
     panelColor: document.querySelector("#themePanelColor").value,
     panelAlpha: String(Number(document.querySelector("#themePanelAlpha").value) / 100),
     glassBlur: `${document.querySelector("#themeGlassBlur").value}px`,

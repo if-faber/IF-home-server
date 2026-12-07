@@ -1,34 +1,35 @@
-/* IF-startpage — wygląd startowy trybu NOC (domyślny custom-n.css)
+/* IF-startpage — wygląd startowy trybu NOC przy „Własny” (domyślny custom-n.css)
    Używany, dopóki w katalogu konfiguracji nie ma Twojego custom-n.css.
-   Zawiera tylko właściwości, którymi steruje edytor wyglądu (🎨). */
+   Zawiera tylko właściwości, którymi steruje edytor wyglądu (🎨).
+   Paleta „Graphite / Amber” — grafit i bursztyn (Darek 6.12.2026). */
 
 html[data-mode="n"] body {
   color-scheme: dark;
-  --text: #edf2f4; /* Kolor tekstu */
-  --muted: #8ea2ad; /* Kolor tekstu pomocniczego */
-  --on-accent: #062018; /* Tekst na przyciskach w kolorze akcentu */
-  --accent: #4fe3a6; /* Akcent */
-  --accent-soft: color-mix(in srgb, #4fe3a6 14%, transparent); /* Akcent — tło przycisków (z akcentu) */
-  --glow-start: color-mix(in srgb, #4fe3a6 10%, transparent); /* Poświata tła (z akcentu) */
-  --accent-alt: #5b9dff; /* Akcent 2 */
-  --glow-end: color-mix(in srgb, #4fe3a6 12%, transparent); /* Poświata tła (z akcentu) */
-  --page-bg: #091216; /* Tło strony */
-  --surface-base-rgb: 16 27 32; /* Kolor motywu */
-  --panel-strong: rgb(16 27 32 / 0.94); /* Kolor przycisku menu i powiadomień (z koloru motywu) */
-  --title-color: #f3f7f8; /* Kolor nazwy serwisu */
-  --subtitle-color: #8ea2ad; /* Kolor sloganu */
-  --sidebar-panel-rgb: 255 255 255; /* Kolor tła menu */
-  --sidebar-panel-alpha: 0.04; /* Krycie menu */
-  --sidebar-toggle-color: #4fe3a6; /* Kolor ikon menu (przyciski menu i ☰) */
-  --tile-panel-rgb: 255 255 255; /* Kolor kafelków */
-  --tile-panel-alpha: 0.055; /* Krycie kafelków */
+  --text: #e5e7eb; /* Kolor tekstu */
+  --muted: #9ca3af; /* Kolor tekstu pomocniczego */
+  --on-accent: #1c1206; /* Tekst na przyciskach w kolorze akcentu */
+  --accent: #f59e0b; /* Akcent */
+  --accent-soft: color-mix(in srgb, #f59e0b 14%, transparent); /* Akcent — tło przycisków (z akcentu) */
+  --glow-start: color-mix(in srgb, #f59e0b 8%, transparent); /* Poświata tła (z akcentu) */
+  --accent-alt: #cbd5e1; /* Akcent 2 */
+  --glow-end: color-mix(in srgb, #f59e0b 8%, transparent); /* Poświata tła (z akcentu) */
+  --page-bg: #121417; /* Tło strony */
+  --surface-base-rgb: 28 32 37; /* Kolor motywu */
+  --panel-strong: rgb(28 32 37 / 0.94); /* Kolor przycisku menu i powiadomień (z koloru motywu) */
+  --title-color: #f3f4f6; /* Kolor nazwy serwisu */
+  --subtitle-color: #9ca3af; /* Kolor sloganu */
+  --sidebar-panel-rgb: 28 32 37; /* Kolor tła menu */
+  --sidebar-panel-alpha: 0.6; /* Krycie menu */
+  --sidebar-toggle-color: #f59e0b; /* Kolor ikon menu (przyciski menu i ☰) */
+  --tile-panel-rgb: 28 32 37; /* Kolor kafelków */
+  --tile-panel-alpha: 0.85; /* Krycie kafelków */
   --tile-height: 104px; /* Wysokość kafelków */
-  --admin-panel-rgb: 255 255 255; /* Kolor kart statusu */
-  --admin-panel-alpha: 0.06; /* Krycie kart statusu */
-  --border-alpha: 0.09; /* Obramowanie kart */
-  --line: rgb(237 242 244 / 0.09); /* Kolor linii i ramek (z koloru tekstu) */
+  --admin-panel-rgb: 28 32 37; /* Kolor kart statusu */
+  --admin-panel-alpha: 0.85; /* Krycie kart statusu */
+  --border-alpha: 0.08; /* Obramowanie kart */
+  --line: rgb(229 231 235 / 0.08); /* Kolor linii i ramek (z koloru tekstu) */
   --card-radius: 18px; /* Zaokrąglenie kart */
   --card-gap: 16px; /* Odstęp kart */
-  --modal-bg-rgb: 16 27 32; /* Kolor okien */
-  --modal-alpha: 0.96; /* Krycie okien */
+  --modal-bg-rgb: 28 32 37; /* Kolor okien */
+  --modal-alpha: 0.97; /* Krycie okien */
 }

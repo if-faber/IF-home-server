@@ -224,6 +224,12 @@ const DATE_FORMATS = ["auto", "pl", "en-GB", "en-US", "iso"];
 const DECIMAL_FORMATS = ["auto", "comma", "dot"];
 const TEMPERATURE_UNITS = ["c", "f"];
 
+// Wygląd strony (Darek 6.12.2026): dwie stałe palety albo „Własny” (edytor 🎨 i „Wygląd Zaplecza”).
+// Palety leżą w www/palettes/<nazwa>/ i kolorują stronę oraz Zaplecze.
+const PALETTES = ["graphite-amber", "emerald-teal"];
+const APPEARANCES = [...PALETTES, "custom"];
+const SITE_SIZE_LIMITS = { titleSize: [16, 52], subtitleSize: [11, 28], logoSize: [32, 260] };
+
 function validTimeZone(zone) {
   if (!zone) return false;
   try { new Intl.DateTimeFormat("en", { timeZone: zone }); return true; } catch { return false; }
@@ -249,6 +255,14 @@ function sanitizeDashboardSettings(input) {
 
   // Moduł „Tłumacz” (plan „Język”, Etap 4): włącznik w Ustawieniach ogólnych; brak wpisu = wyłączony.
   if (typeof input?.translatorEnabled === "boolean") output.translatorEnabled = input.translatorEnabled;
+
+  if (APPEARANCES.includes(input?.appearance)) output.appearance = input.appearance;
+
+  // Wielkość nazwy serwisu, sloganu i logo (px) — kafel „Wygląd strony”, przy każdej palecie.
+  for (const [key, [min, max]] of Object.entries(SITE_SIZE_LIMITS)) {
+    const value = Number(input?.[key]);
+    if (input?.[key] !== undefined && input?.[key] !== "" && Number.isInteger(value) && value >= min && value <= max) output[key] = value;
+  }
 
   const minutes = Number(input?.autoLogoutMinutes);
   if (input?.autoLogoutMinutes !== undefined && input?.autoLogoutMinutes !== "" && AUTO_LOGOUT_CHOICES.includes(minutes)) {
@@ -1346,7 +1360,7 @@ app.post("/api/admin/unlock", requirePin, (req, res) => {
 });
 
 app.get("/api/dashboard/settings", (req, res) => {
-  res.json({ settings: loadDashboardSettings() });
+  res.json({ settings: { ...loadDashboardSettings(), appearance: currentAppearance() } });
 });
 
 app.put("/api/dashboard/settings", (req, res) => {
@@ -1884,14 +1898,35 @@ app.put("/api/language", requirePin, (req, res) => {
   res.json({ ok: true, current: code });
 });
 
-// Pliki CSS trybów: najpierw wersja użytkownika z CONFIG_DIR, inaczej domyślna.
+// Wybrany wygląd strony. Brak wyboru: „Własny”, gdy są już własne ustawienia wyglądu
+// (instalacja sprzed palet zachowuje swój wygląd), inaczej Graphite / Amber.
+function currentAppearance() {
+  const chosen = loadDashboardSettings().appearance;
+  if (APPEARANCES.includes(chosen)) return chosen;
+  const ownLook = fs.existsSync(customCssPath("d")) || fs.existsSync(customCssPath("n")) || fs.existsSync(THEME_FILE)
+    || Object.keys(loadAdminThemes().d).length > 0 || Object.keys(loadAdminThemes().n).length > 0;
+  return ownLook ? "custom" : PALETTES[0];
+}
+
+function paletteFile(name) {
+  const appearance = currentAppearance();
+  return PALETTES.includes(appearance) ? path.join(WWW_DIR, "palettes", appearance, name) : null;
+}
+
+// Pliki CSS trybów: przy palecie — plik palety; przy „Własny” — wersja użytkownika z CONFIG_DIR, inaczej domyślna.
 app.get("/custom/:file", (req, res) => {
-  const match = /^custom-(d|n)\.css$/.exec(req.params.file);
-  if (!match) return res.status(404).end();
-  const userFile = customCssPath(match[1]);
-  const defaultFile = path.join(CUSTOM_DEFAULTS_DIR, `custom-${match[1]}.css`);
   res.setHeader("Cache-Control", "no-cache");
   res.type("text/css");
+  if (req.params.file === "palette-admin.css") {
+    const adminFile = paletteFile("admin.css");
+    return res.send(adminFile && fs.existsSync(adminFile) ? fs.readFileSync(adminFile, "utf8") : "");
+  }
+  const match = /^custom-(d|n)\.css$/.exec(req.params.file);
+  if (!match) return res.status(404).end();
+  const palette = paletteFile(`custom-${match[1]}.css`);
+  if (palette && fs.existsSync(palette)) return res.send(fs.readFileSync(palette, "utf8"));
+  const userFile = customCssPath(match[1]);
+  const defaultFile = path.join(CUSTOM_DEFAULTS_DIR, `custom-${match[1]}.css`);
   if (fs.existsSync(userFile)) return res.send(fs.readFileSync(userFile, "utf8"));
   if (fs.existsSync(defaultFile)) return res.send(fs.readFileSync(defaultFile, "utf8"));
   res.send("");
@@ -1902,7 +1937,7 @@ app.get("/api/dashboard/custom-css", (req, res) => {
   res.json({
     d: fs.existsSync(customCssPath("d")),
     n: fs.existsSync(customCssPath("n")),
-    legacyTheme: fs.existsSync(THEME_FILE)
+    legacyTheme: currentAppearance() === "custom" && fs.existsSync(THEME_FILE)
   });
 });
 
@@ -2002,7 +2037,8 @@ function saveAdminTheme(mode, theme) {
 }
 
 app.get("/api/admin/theme", (req, res) => {
-  const themes = loadAdminThemes();
+  // Przy palecie Zaplecze bierze kolory z pliku palety; własny wygląd czeka na powrót do „Własny”.
+  const themes = currentAppearance() === "custom" ? loadAdminThemes() : { d: {}, n: {} };
   res.json({ themes, theme: themes[adminThemeMode(req.query.mode)] });
 });
 

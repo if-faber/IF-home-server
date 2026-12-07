@@ -5,6 +5,24 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.1 — 2026-12-07
+
+**Wygląd strony i porządek w Ustawieniach ogólnych.**
+
+- **Wygląd strony** (Zaplecze → Ustawienia ogólne): paleta **Graphite / Amber** (fabrycznie), **Emerald / Teal**
+  albo **Własny**. Paleta koloruje stronę i Zaplecze, w dzień i w nocy. „Wygląd (na żywo)” w menu strony
+  i „Wygląd Zaplecza” w Zapleczu pokazują się tylko przy „Własny”; własne kolory zostają zapamiętane.
+  Instalacja z własnym wyglądem sprzed tej wersji zostaje przy „Własny”.
+- Ustawienia ogólne w czterech kaflach, każdy z własnym „Zapisz”: **Wygląd strony** (paleta, tytuł, opis, logo,
+  podgląd nagłówka na żywo, wielkość tytułu, sloganu i logo), **Strona** (adres, język, Tłumacz),
+  **Bezpieczeństwo** (PIN, wylogowanie), **Formaty i jednostki**.
+- Suwaki wielkości przeniesione z „Wygląd (na żywo)” do kafla „Wygląd strony”; suwak „Wysokość kafelków” usunięty
+  (wysokość wynika z wielkości S / M / L).
+- Nowe logo startowe (koło zębate z domem, „Home Server”) i nowe ikony strony i aplikacji.
+- Strony, sekcje i linki: jeden kafel „Strony - Wygląd i zawartość”, wyraźne tytuły kafli.
+
+---
+
 ## v0.7.0 — 2026-12-06
 
 **Wielkość kafelków S / M / L** — Zaplecze → Strony, sekcje i linki.

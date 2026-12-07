@@ -1,0 +1,35 @@
+/* IF-startpage — paleta stała, tryb NOC (custom-n.css)
+   Używana, gdy w Ustawieniach ogólnych → Wygląd strony wybrana jest ta paleta.
+   Plik w obrazie strony — nie zmieniaj go; własne kolory: wybierz „Własny”.
+   Paleta „Graphite / Amber” — grafit i bursztyn (Darek 6.12.2026). */
+
+html[data-mode="n"] body {
+  color-scheme: dark;
+  --text: #e5e7eb; /* Kolor tekstu */
+  --muted: #9ca3af; /* Kolor tekstu pomocniczego */
+  --on-accent: #1c1206; /* Tekst na przyciskach w kolorze akcentu */
+  --accent: #f59e0b; /* Akcent */
+  --accent-soft: color-mix(in srgb, #f59e0b 14%, transparent); /* Akcent — tło przycisków (z akcentu) */
+  --glow-start: color-mix(in srgb, #f59e0b 8%, transparent); /* Poświata tła (z akcentu) */
+  --accent-alt: #cbd5e1; /* Akcent 2 */
+  --glow-end: color-mix(in srgb, #f59e0b 8%, transparent); /* Poświata tła (z akcentu) */
+  --page-bg: #121417; /* Tło strony */
+  --surface-base-rgb: 28 32 37; /* Kolor motywu */
+  --panel-strong: rgb(28 32 37 / 0.94); /* Kolor przycisku menu i powiadomień (z koloru motywu) */
+  --title-color: #f3f4f6; /* Kolor nazwy serwisu */
+  --subtitle-color: #9ca3af; /* Kolor sloganu */
+  --sidebar-panel-rgb: 28 32 37; /* Kolor tła menu */
+  --sidebar-panel-alpha: 0.6; /* Krycie menu */
+  --sidebar-toggle-color: #f59e0b; /* Kolor ikon menu (przyciski menu i ☰) */
+  --tile-panel-rgb: 28 32 37; /* Kolor kafelków */
+  --tile-panel-alpha: 0.85; /* Krycie kafelków */
+  --tile-height: 104px; /* Wysokość kafelków */
+  --admin-panel-rgb: 28 32 37; /* Kolor kart statusu */
+  --admin-panel-alpha: 0.85; /* Krycie kart statusu */
+  --border-alpha: 0.08; /* Obramowanie kart */
+  --line: rgb(229 231 235 / 0.08); /* Kolor linii i ramek (z koloru tekstu) */
+  --card-radius: 18px; /* Zaokrąglenie kart */
+  --card-gap: 16px; /* Odstęp kart */
+  --modal-bg-rgb: 28 32 37; /* Kolor okien */
+  --modal-alpha: 0.97; /* Krycie okien */
+}

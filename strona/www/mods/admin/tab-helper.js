@@ -1,6 +1,9 @@
 // tab-helper.js — karta „Ustawienia ogólne” (mods/admin). Napisy: admin.general; dymki: admin.messages.
 const gT = (key, vars) => escapeHtml(t(`admin.general.${key}`, vars));
 
+// Cztery kafle (Darek 6.12.2026): Wygląd strony, Strona, Bezpieczeństwo, Formaty i jednostki — każdy z własnym „Zapisz”.
+const SITE_SIZE_DEFAULTS = { titleSize: 36, subtitleSize: 13, logoSize: 52 };
+
 function renderHelperTab() {
   const saved = state.settings || {};
   // Na świeżej instalacji pola nie mogą być puste — podpowiadamy wartości startowe.
@@ -10,16 +13,49 @@ function renderHelperTab() {
     defaultHost: saved.defaultHost || window.location.hostname,
     autoLogoutMinutes: saved.autoLogoutMinutes ?? 30
   };
+  const size = (key) => saved[key] ?? SITE_SIZE_DEFAULTS[key];
   const autoLogoutOption = (value, label) =>
     `<option value="${value}"${Number(config.autoLogoutMinutes) === value ? " selected" : ""}>${label}</option>`;
+  const saveButton = `<menu style="margin-top: 15px;"><button class="button primary" type="submit">${uiIcon("save", 16)} ${gT("save")}</button></menu>`;
+  const range = (id, key, min, max, step) =>
+    `<label>${gT(`size_${key}`)}<span class="settings-range"><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${size(key)}"><output>${size(key)} px</output></span></label>`;
   return `
-    <div class="admin-tab-container">
+    <div class="admin-tab-container settings-cards">
       <section class="admin-section-card">
         <h2>${uiIcon("settings", 22)} ${gT("title")}</h2>
-        <form id="settingsForm" class="admin-form-panel">
+
+        <form id="settingsAppearanceForm" class="admin-form-panel hp-box settings-card">
+          <h3 class="hp-card-title">${uiIcon("palette", 22)} ${gT("appearance_title")}</h3>
+          <div class="admin-form-grid">
+            <label>${gT("appearance")}
+              <select id="settingAppearance">${formatOptions(saved.appearance || "graphite-amber", [
+                ["graphite-amber", gT("appearance_graphite")], ["emerald-teal", gT("appearance_emerald")], ["custom", gT("appearance_custom")]])}</select>
+            </label>
+          </div>
+          <p class="settings-note">${gT("appearance_note")}</p>
           <div class="admin-form-grid">
             <label>${gT("page_title")}<input id="settingTitle" value="${escapeHtml(config.title ?? "")}" required></label>
             <label>${gT("subtitle")}<input id="settingSubtitle" value="${escapeHtml(config.subtitle ?? "")}" required></label>
+            <label>${gT("logo")}<input id="settingLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          </div>
+          <div class="settings-preview-label">${uiIcon("eye", 16)} ${gT("preview")}</div>
+          <div class="settings-header-preview" id="settingsHeaderPreview">
+            <div class="system-title">
+              <span class="system-logo"><img id="previewLogo" src="${escapeHtml(saved.logo || "/images/logo.png")}" alt=""></span>
+              <div><strong id="previewTitle"></strong><p id="previewSubtitle"></p></div>
+            </div>
+          </div>
+          <div class="admin-form-grid">
+            ${range("settingTitleSize", "titleSize", 16, 52, 1)}
+            ${range("settingSubtitleSize", "subtitleSize", 11, 28, 1)}
+            ${range("settingLogoSize", "logoSize", 32, 260, 2)}
+          </div>
+          ${saveButton}
+        </form>
+
+        <form id="settingsSiteForm" class="admin-form-panel hp-box settings-card">
+          <h3 class="hp-card-title">${uiIcon("globe", 22)} ${gT("site_title")}</h3>
+          <div class="admin-form-grid">
             <label><span class="field-title">${gT("host")} ${infoTip(t("admin.general.host_tip"))}</span><input id="settingDefaultHost" value="${escapeHtml(config.defaultHost ?? "")}" required></label>
             <label><span class="field-title">${gT("language")} ${infoTip(t("admin.general.language_tip"))}</span>
               <select id="settingLanguage"><option value="${escapeHtml(window.IF_LANG?.code || "en")}">${gT("language_loading")}</option></select>
@@ -27,16 +63,26 @@ function renderHelperTab() {
             <label><span class="field-title">${gT("translator")} ${infoTip(t("admin.general.translator_tip"))}</span>
               <span class="checkbox-row"><input id="settingTranslator" type="checkbox"${saved.translatorEnabled ? " checked" : ""}> ${gT("translator_on")}</span>
             </label>
-            <label>${gT("new_pin")}<input id="settingNewPin" type="password" inputmode="numeric" placeholder="${gT("new_pin_placeholder")}"></label>
+          </div>
+          ${saveButton}
+        </form>
+
+        <form id="settingsSecurityForm" class="admin-form-panel hp-box settings-card">
+          <h3 class="hp-card-title">${uiIcon("shield", 22)} ${gT("security_title")}</h3>
+          <div class="admin-form-grid">
+            <label>${gT("new_pin")}<input id="settingNewPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${gT("new_pin_placeholder")}"></label>
             <label><span class="field-title">${gT("auto_logout")} ${infoTip(t("admin.general.auto_logout_tip"))}</span>
               <select id="settingAutoLogout">
                 ${[5, 15, 30, 60].map((n) => autoLogoutOption(n, gT("after_minutes", { n }))).join("")}
                 ${autoLogoutOption(0, gT("never"))}
               </select>
             </label>
-            <label>${gT("logo")}<input id="settingLogo" type="file" accept="image/png,image/jpeg,image/webp"></label>
           </div>
-          <h3 class="settings-subtitle">${gT("formats_title")}</h3>
+          ${saveButton}
+        </form>
+
+        <form id="settingsFormatsForm" class="admin-form-panel hp-box settings-card">
+          <h3 class="hp-card-title">${uiIcon("calendar-clock", 22)} ${gT("formats_title")}</h3>
           <p class="settings-note">${gT("formats_note")}</p>
           <div class="admin-form-grid">
             <label>${gT("time_zone")}
@@ -56,9 +102,7 @@ function renderHelperTab() {
             </label>
           </div>
           <p class="settings-note">${gT("formats_now", { example: formatsExample() })}</p>
-          <menu style="margin-top: 15px;">
-            <button class="button primary" type="submit">${uiIcon("save", 16)} ${gT("save")}</button>
-          </menu>
+          ${saveButton}
         </form>
       </section>
     </div>
@@ -89,8 +133,31 @@ function formatsExample() {
 const FORMAT_KEYS = ["timeZone", "dateFormat", "decimal", "temperatureUnit"];
 
 function bindHelperEvents() {
-  document.querySelector("#settingsForm")?.addEventListener("submit", saveSettings);
+  document.querySelector("#settingsAppearanceForm")?.addEventListener("submit", saveAppearanceCard);
+  document.querySelector("#settingsSiteForm")?.addEventListener("submit", saveSiteCard);
+  document.querySelector("#settingsSecurityForm")?.addEventListener("submit", saveSecurityCard);
+  document.querySelector("#settingsFormatsForm")?.addEventListener("submit", saveFormatsCard);
+  // Podgląd nagłówka na żywo: tytuł, slogan, logo i ich wielkości.
+  ["#settingTitle", "#settingSubtitle", "#settingTitleSize", "#settingSubtitleSize", "#settingLogoSize"].forEach((id) =>
+    document.querySelector(id)?.addEventListener("input", updateHeaderPreview));
+  document.querySelector("#settingLogo")?.addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    if (file) document.querySelector("#previewLogo").src = await fileToDataUrl(file);
+  });
+  updateHeaderPreview();
   loadLanguageChoices();
+}
+
+function updateHeaderPreview() {
+  const preview = document.querySelector("#settingsHeaderPreview");
+  if (!preview) return;
+  document.querySelector("#previewTitle").textContent = document.querySelector("#settingTitle").value;
+  document.querySelector("#previewSubtitle").textContent = document.querySelector("#settingSubtitle").value;
+  [["#settingTitleSize", "--title-size"], ["#settingSubtitleSize", "--subtitle-size"], ["#settingLogoSize", "--logo-size"]].forEach(([id, cssVar]) => {
+    const input = document.querySelector(id);
+    preview.style.setProperty(cssVar, `${input.value}px`);
+    input.nextElementSibling.textContent = `${input.value} px`;
+  });
 }
 
 // Lista języków (plan „Język”, Etap 4): angielski, dostarczone ze stroną i własne tłumaczenia.
@@ -107,57 +174,102 @@ async function loadLanguageChoices() {
   }
 }
 
-async function saveSettings(e) {
+// Zapis jednego kafla: serwer trzyma ustawienia w jednym pliku, więc wysyłamy całość z podmienionymi polami kafla.
+async function putSettings(changes) {
+  const { newPin, logoData, ...fields } = changes;
+  const body = { ...state.settings, ...fields };
+  if (newPin) body.newPin = newPin;
+  if (logoData) body.logoData = logoData;
+  const data = await request("/api/dashboard/settings", { method: "PUT", body: JSON.stringify(body) });
+  const previous = state.settings;
+  state.settings = { ...(data.settings || body), appearance: body.appearance };
+  return previous;
+}
+
+function reloadAfter(messageKey) {
+  showToast(t(messageKey));
+  setTimeout(() => window.location.reload(), 800);
+}
+
+async function saveAppearanceCard(e) {
   e.preventDefault();
-  const settings = {
+  const changes = {
+    appearance: document.querySelector("#settingAppearance").value,
     title: document.querySelector("#settingTitle").value.trim(),
     subtitle: document.querySelector("#settingSubtitle").value.trim(),
+    titleSize: Number(document.querySelector("#settingTitleSize").value),
+    subtitleSize: Number(document.querySelector("#settingSubtitleSize").value),
+    logoSize: Number(document.querySelector("#settingLogoSize").value)
+  };
+  const logoFile = document.querySelector("#settingLogo").files[0];
+  if (logoFile) changes.logoData = await fileToDataUrl(logoFile);
+  try {
+    const previous = await putSettings(changes);
+    // Zmiana palety: nowe kolory i menu (Wygląd Zaplecza) — wczytanie od nowa.
+    if ((previous.appearance || "graphite-amber") !== changes.appearance) return reloadAfter("admin.messages.appearance_changed");
+    showToast(t("admin.messages.settings_saved"));
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function saveSiteCard(e) {
+  e.preventDefault();
+  const changes = {
     defaultHost: document.querySelector("#settingDefaultHost").value.trim(),
-    logo: state.settings.logo,
+    translatorEnabled: document.querySelector("#settingTranslator").checked
+  };
+  try {
+    const previous = await putSettings(changes);
+    // Zmiana języka: zapis wyboru i ponowne wczytanie (napisy przychodzą z /lang.js przy wczytaniu strony).
+    const language = document.querySelector("#settingLanguage");
+    if (language?.dataset.current && language.value !== language.dataset.current) {
+      await request("/api/language", { method: "PUT", body: JSON.stringify({ code: language.value }) });
+      return reloadAfter("admin.messages.language_changed");
+    }
+    // Włączenie / wyłączenie Tłumacza zmienia menu strony (ikonka tłumacza) i Moduły — wczytanie od nowa.
+    if (Boolean(previous.translatorEnabled) !== changes.translatorEnabled) return reloadAfter("admin.messages.translator_changed");
+    showToast(t("admin.messages.settings_saved"));
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function saveSecurityCard(e) {
+  e.preventDefault();
+  const changes = {
     newPin: document.querySelector("#settingNewPin").value.trim(),
-    autoLogoutMinutes: Number(document.querySelector("#settingAutoLogout").value),
-    translatorEnabled: document.querySelector("#settingTranslator").checked,
+    autoLogoutMinutes: Number(document.querySelector("#settingAutoLogout").value)
+  };
+  try {
+    await putSettings(changes);
+    try { localStorage.setItem("ifs.autoLogoutMinutes", String(changes.autoLogoutMinutes)); } catch {}
+    // Po zmianie PIN-u wylogowanie — logujesz się od nowa nowym PIN-em. Inaczej
+    // przeglądarka wysyłałaby stary PIN i serwer odrzucałby kolejne zapisy.
+    if (changes.newPin) {
+      logoutAdmin();
+      showToast(t("admin.messages.pin_changed"));
+      return;
+    }
+    showToast(t("admin.messages.settings_saved"));
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function saveFormatsCard(e) {
+  e.preventDefault();
+  const changes = {
     timeZone: document.querySelector("#settingTimeZone").value,
     dateFormat: document.querySelector("#settingDateFormat").value,
     decimal: document.querySelector("#settingDecimal").value,
     temperatureUnit: document.querySelector("#settingTemperature").value
   };
   const defaults = { timeZone: "", dateFormat: "auto", decimal: "auto", temperatureUnit: "c" };
-  const formatsChanged = FORMAT_KEYS.some((key) => (state.settings[key] || defaults[key]) !== (settings[key] || defaults[key]));
-  const translatorChanged = Boolean(state.settings.translatorEnabled) !== settings.translatorEnabled;
-
-  const logoFile = document.querySelector("#settingLogo").files[0];
-  if (logoFile) {
-    settings.logoData = await fileToDataUrl(logoFile);
-  }
-
   try {
-    const data = await request("/api/dashboard/settings", {
-      method: "PUT",
-      body: JSON.stringify(settings)
-    });
-    state.settings = data.settings || settings;
-    try { localStorage.setItem("ifs.autoLogoutMinutes", String(settings.autoLogoutMinutes)); } catch {}
-    // Po zmianie PIN-u wylogowanie — logujesz się od nowa nowym PIN-em. Inaczej
-    // przeglądarka wysyłałaby stary PIN i serwer odrzucałby kolejne zapisy.
-    if (settings.newPin) {
-      logoutAdmin();
-      showToast(t("admin.messages.pin_changed"));
-      return;
-    }
-    // Zmiana języka: zapis wyboru i ponowne wczytanie (napisy przychodzą z /lang.js przy wczytaniu strony).
-    const language = document.querySelector("#settingLanguage");
-    if (language?.dataset.current && language.value !== language.dataset.current) {
-      await request("/api/language", { method: "PUT", body: JSON.stringify({ code: language.value }) });
-      showToast(t("admin.messages.language_changed"));
-      setTimeout(() => window.location.reload(), 800);
-      return;
-    }
-    // Włączenie / wyłączenie Tłumacza zmienia menu strony (ikonka tłumacza) i Moduły — wczytanie od nowa.
-    if (translatorChanged || formatsChanged) {
-      showToast(t("admin.messages.translator_changed"));
-      setTimeout(() => window.location.reload(), 800);
-      return;
+    const previous = await putSettings(changes);
+    if (FORMAT_KEYS.some((key) => (previous[key] || defaults[key]) !== (changes[key] || defaults[key]))) {
+      return reloadAfter("admin.messages.translator_changed");
     }
     showToast(t("admin.messages.settings_saved"));
   } catch (error) {

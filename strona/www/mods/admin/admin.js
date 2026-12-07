@@ -58,6 +58,12 @@ function switchTab(tabId) {
   }
   window.__activeTabCleanup = null;
 
+  // „Wygląd Zaplecza” tylko przy wyglądzie „Własny” (Ustawienia ogólne → Wygląd strony).
+  const customLook = (state.settings?.appearance || "custom") === "custom";
+  const adminThemeButton = document.querySelector("#tab-admin-theme");
+  if (adminThemeButton) adminThemeButton.hidden = !customLook;
+  if (tabId === "admin-theme" && !customLook) tabId = "helper";
+
   state.activeTab = tabId;
   sessionStorage.setItem("homedash.admin.activeTab", tabId);
 
