@@ -3,6 +3,11 @@ const gT = (key, vars) => escapeHtml(t(`admin.general.${key}`, vars));
 
 // Cztery kafle (Darek 6.12.2026): Wygląd strony, Strona, Bezpieczeństwo, Formaty i jednostki — każdy z własnym „Zapisz”.
 const SITE_SIZE_DEFAULTS = { titleSize: 36, subtitleSize: 13, logoSize: 52 };
+// Obraz tła strony (Darek 7.12.2026): osobno dzień i noc; wartości jak w serwerze.
+const SITE_BG_DEFAULTS = { image: "", dim: 34, blur: 10, opacity: 55 };
+let helperBg = { d: {}, n: {} };
+let helperBgData = { d: null, n: null };
+let helperBgMode = "n";
 
 function renderHelperTab() {
   const saved = state.settings || {};
@@ -17,6 +22,14 @@ function renderHelperTab() {
   const autoLogoutOption = (value, label) =>
     `<option value="${value}"${Number(config.autoLogoutMinutes) === value ? " selected" : ""}>${label}</option>`;
   const saveButton = `<menu style="margin-top: 15px;"><button class="button primary" type="submit">${uiIcon("save", 16)} ${gT("save")}</button></menu>`;
+  helperBg = {
+    d: { ...SITE_BG_DEFAULTS, ...(saved.background?.d || {}) },
+    n: { ...SITE_BG_DEFAULTS, ...(saved.background?.n || {}) }
+  };
+  helperBgData = { d: null, n: null };
+  helperBgMode = typeof currentAdminMode === "function" ? currentAdminMode() : "n";
+  const bgRange = (id, key, min, max, unit) =>
+    `<label>${gT(`bg_${key}`)}<span class="settings-range"><input id="${id}" type="range" min="${min}" max="${max}" step="1"><output data-unit="${unit}"></output></span></label>`;
   const range = (id, key, min, max, step) =>
     `<label>${gT(`size_${key}`)}<span class="settings-range"><input id="${id}" type="range" min="${min}" max="${max}" step="${step}" value="${size(key)}"><output>${size(key)} px</output></span></label>`;
   return `
@@ -31,6 +44,9 @@ function renderHelperTab() {
               <select id="settingAppearance">${formatOptions(saved.appearance || "graphite-amber", [
                 ["graphite-amber", gT("appearance_graphite")], ["emerald-teal", gT("appearance_emerald")], ["custom", gT("appearance_custom")]])}</select>
             </label>
+            <label id="resetCustomBox"${saved.appearance === "custom" ? "" : " hidden"}><span class="field-title">${gT("reset_custom")} ${infoTip(t("admin.general.reset_custom_tip"))}</span>
+              <button class="button danger" id="resetCustomButton" type="button">${uiIcon("refresh", 16)} ${gT("reset_custom")}</button>
+            </label>
           </div>
           <p class="settings-note">${gT("appearance_note")}</p>
           <div class="admin-form-grid">
@@ -40,6 +56,7 @@ function renderHelperTab() {
           </div>
           <div class="settings-preview-label">${uiIcon("eye", 16)} ${gT("preview")}</div>
           <div class="settings-header-preview" id="settingsHeaderPreview">
+            <div class="settings-preview-bg" id="previewBg"></div><div class="settings-preview-dim" id="previewDim"></div>
             <div class="system-title">
               <span class="system-logo"><img id="previewLogo" src="${escapeHtml(saved.logo || "/images/logo.png")}" alt=""></span>
               <div><strong id="previewTitle"></strong><p id="previewSubtitle"></p></div>
@@ -49,6 +66,19 @@ function renderHelperTab() {
             ${range("settingTitleSize", "titleSize", 16, 52, 1)}
             ${range("settingSubtitleSize", "subtitleSize", 11, 28, 1)}
             ${range("settingLogoSize", "logoSize", 32, 260, 2)}
+          </div>
+          <h4 class="settings-subtitle">${uiIcon("image", 18)} ${gT("bg_title")}</h4>
+          <div class="admin-form-grid">
+            <label>${gT("bg_mode")}
+              <select id="settingBgMode">${formatOptions(helperBgMode, [["d", gT("bg_day")], ["n", gT("bg_night")]])}</select>
+            </label>
+            <label>${gT("bg_image")}
+              <select id="settingBgImage">${formatOptions("", [["", gT("bg_off")], ["default", gT("bg_default")], ["custom", gT("bg_custom")]])}</select>
+            </label>
+            <label>${gT("bg_upload")}<input id="settingBgUpload" type="file" accept="image/png,image/jpeg,image/webp"></label>
+            ${bgRange("settingBgDim", "dim", 0, 85, "%")}
+            ${bgRange("settingBgBlur", "blur", 0, 40, "px")}
+            ${bgRange("settingBgOpacity", "opacity", 0, 100, "%")}
           </div>
           ${saveButton}
         </form>
@@ -60,8 +90,18 @@ function renderHelperTab() {
             <label><span class="field-title">${gT("language")} ${infoTip(t("admin.general.language_tip"))}</span>
               <select id="settingLanguage"><option value="${escapeHtml(window.IF_LANG?.code || "en")}">${gT("language_loading")}</option></select>
             </label>
+          </div>
+          ${saveButton}
+        </form>
+
+        <form id="settingsModulesForm" class="admin-form-panel hp-box settings-card">
+          <h3 class="hp-card-title">${uiIcon("modules", 22)} ${gT("modules_title")}</h3>
+          <div class="admin-form-grid">
             <label><span class="field-title">${gT("translator")} ${infoTip(t("admin.general.translator_tip"))}</span>
               <span class="checkbox-row"><input id="settingTranslator" type="checkbox"${saved.translatorEnabled ? " checked" : ""}> ${gT("translator_on")}</span>
+            </label>
+            <label><span class="field-title">${escapeHtml(t("mods.notes.switch_label"))} ${infoTip(t("mods.notes.switch_tip"))}</span>
+              <span class="checkbox-row"><input id="settingNotes" type="checkbox"${saved.notesEnabled ? " checked" : ""}> ${gT("translator_on")}</span>
             </label>
           </div>
           ${saveButton}
@@ -135,11 +175,38 @@ const FORMAT_KEYS = ["timeZone", "dateFormat", "decimal", "temperatureUnit"];
 function bindHelperEvents() {
   document.querySelector("#settingsAppearanceForm")?.addEventListener("submit", saveAppearanceCard);
   document.querySelector("#settingsSiteForm")?.addEventListener("submit", saveSiteCard);
+  document.querySelector("#settingsModulesForm")?.addEventListener("submit", saveModulesCard);
   document.querySelector("#settingsSecurityForm")?.addEventListener("submit", saveSecurityCard);
   document.querySelector("#settingsFormatsForm")?.addEventListener("submit", saveFormatsCard);
   // Podgląd nagłówka na żywo: tytuł, slogan, logo i ich wielkości.
   ["#settingTitle", "#settingSubtitle", "#settingTitleSize", "#settingSubtitleSize", "#settingLogoSize"].forEach((id) =>
     document.querySelector(id)?.addEventListener("input", updateHeaderPreview));
+  // Obraz tła: przełącznik Dzień / Noc pokazuje ustawienia wybranego trybu; podgląd za nagłówkiem.
+  ["#settingBgImage", "#settingBgDim", "#settingBgBlur", "#settingBgOpacity"].forEach((id) =>
+    document.querySelector(id)?.addEventListener("input", () => { storeBgInputs(); updateBgPreview(); }));
+  document.querySelector("#settingBgMode")?.addEventListener("change", (event) => {
+    storeBgInputs();
+    helperBgMode = event.target.value === "d" ? "d" : "n";
+    fillBgInputs();
+  });
+  document.querySelector("#settingBgUpload")?.addEventListener("change", async (event) => {
+    const file = event.target.files[0];
+    if (!file) return;
+    try {
+      helperBgData[helperBgMode] = await fileToDataUrl(file);
+      document.querySelector("#settingBgImage").value = "custom";
+      storeBgInputs();
+      updateBgPreview();
+    } catch {
+      showToast(t("page.messages.bg_read_failed"));
+    }
+  });
+  document.querySelector("#settingAppearance")?.addEventListener("change", (event) => {
+    const box = document.querySelector("#resetCustomBox");
+    if (box) box.hidden = !(event.target.value === "custom" && (state.settings?.appearance || "") === "custom");
+  });
+  document.querySelector("#resetCustomButton")?.addEventListener("click", resetCustomLook);
+  fillBgInputs();
   document.querySelector("#settingLogo")?.addEventListener("change", async (event) => {
     const file = event.target.files[0];
     if (file) document.querySelector("#previewLogo").src = await fileToDataUrl(file);
@@ -160,6 +227,53 @@ function updateHeaderPreview() {
   });
 }
 
+function storeBgInputs() {
+  const bg = helperBg[helperBgMode];
+  bg.image = document.querySelector("#settingBgImage").value;
+  bg.dim = Number(document.querySelector("#settingBgDim").value);
+  bg.blur = Number(document.querySelector("#settingBgBlur").value);
+  bg.opacity = Number(document.querySelector("#settingBgOpacity").value);
+}
+
+function fillBgInputs() {
+  const bg = helperBg[helperBgMode];
+  if (!document.querySelector("#settingBgImage")) return;
+  document.querySelector("#settingBgImage").value = bg.image || "";
+  document.querySelector("#settingBgDim").value = bg.dim;
+  document.querySelector("#settingBgBlur").value = bg.blur;
+  document.querySelector("#settingBgOpacity").value = bg.opacity;
+  document.querySelector("#settingBgUpload").value = "";
+  updateBgPreview();
+}
+
+function updateBgPreview() {
+  const bg = helperBg[helperBgMode];
+  ["#settingBgDim", "#settingBgBlur", "#settingBgOpacity"].forEach((id) => {
+    const input = document.querySelector(id);
+    const output = input?.nextElementSibling;
+    if (output) output.textContent = `${input.value} ${output.dataset.unit}`;
+  });
+  const layer = document.querySelector("#previewBg");
+  const dim = document.querySelector("#previewDim");
+  if (!layer || !dim) return;
+  const url = bg.image === "default" ? "/images/background.jpg" : bg.image === "custom" ? (helperBgData[helperBgMode] || bg.url || "") : "";
+  layer.style.backgroundImage = url ? `url("${url}")` : "none";
+  layer.style.filter = `blur(${url ? bg.blur : 0}px)`;
+  layer.style.opacity = url ? String(bg.opacity / 100) : "0";
+  dim.style.background = `rgb(0 0 0 / ${url ? bg.dim / 100 : 0})`;
+}
+
+// „Wyzeruj własny”: własny wygląd strony i Zaplecza do kopii, „Własny” wraca do Graphite / Amber.
+async function resetCustomLook() {
+  if (!(await ifConfirm(t("admin.general.reset_custom_confirm"), { okLabel: t("admin.general.reset_custom"), danger: true }))) return;
+  try {
+    await request("/api/dashboard/appearance/reset-custom", { method: "POST", body: "{}" });
+    reloadAfter("admin.messages.custom_reset");
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
 // Lista języków (plan „Język”, Etap 4): angielski, dostarczone ze stroną i własne tłumaczenia.
 async function loadLanguageChoices() {
   const select = document.querySelector("#settingLanguage");
@@ -176,10 +290,11 @@ async function loadLanguageChoices() {
 
 // Zapis jednego kafla: serwer trzyma ustawienia w jednym pliku, więc wysyłamy całość z podmienionymi polami kafla.
 async function putSettings(changes) {
-  const { newPin, logoData, ...fields } = changes;
+  const { newPin, logoData, backgroundData, ...fields } = changes;
   const body = { ...state.settings, ...fields };
   if (newPin) body.newPin = newPin;
   if (logoData) body.logoData = logoData;
+  if (backgroundData) body.backgroundData = backgroundData;
   const data = await request("/api/dashboard/settings", { method: "PUT", body: JSON.stringify(body) });
   const previous = state.settings;
   state.settings = { ...(data.settings || body), appearance: body.appearance };
@@ -203,8 +318,21 @@ async function saveAppearanceCard(e) {
   };
   const logoFile = document.querySelector("#settingLogo").files[0];
   if (logoFile) changes.logoData = await fileToDataUrl(logoFile);
+  storeBgInputs();
+  for (const mode of ["d", "n"]) {
+    if (helperBg[mode].image === "custom" && !helperBg[mode].url && !helperBgData[mode]) {
+      helperBgMode = mode;
+      document.querySelector("#settingBgMode").value = mode;
+      fillBgInputs();
+      return showToast(t("page.messages.bg_choose"));
+    }
+  }
+  changes.background = { d: { ...helperBg.d }, n: { ...helperBg.n } };
+  if (helperBgData.d || helperBgData.n) changes.backgroundData = { ...helperBgData };
   try {
     const previous = await putSettings(changes);
+    helperBgData = { d: null, n: null };
+    for (const mode of ["d", "n"]) helperBg[mode] = { ...SITE_BG_DEFAULTS, ...(state.settings.background?.[mode] || {}) };
     // Zmiana palety: nowe kolory i menu (Wygląd Zaplecza) — wczytanie od nowa.
     if ((previous.appearance || "graphite-amber") !== changes.appearance) return reloadAfter("admin.messages.appearance_changed");
     showToast(t("admin.messages.settings_saved"));
@@ -216,19 +344,35 @@ async function saveAppearanceCard(e) {
 async function saveSiteCard(e) {
   e.preventDefault();
   const changes = {
-    defaultHost: document.querySelector("#settingDefaultHost").value.trim(),
-    translatorEnabled: document.querySelector("#settingTranslator").checked
+    defaultHost: document.querySelector("#settingDefaultHost").value.trim()
   };
   try {
-    const previous = await putSettings(changes);
+    await putSettings(changes);
     // Zmiana języka: zapis wyboru i ponowne wczytanie (napisy przychodzą z /lang.js przy wczytaniu strony).
     const language = document.querySelector("#settingLanguage");
     if (language?.dataset.current && language.value !== language.dataset.current) {
       await request("/api/language", { method: "PUT", body: JSON.stringify({ code: language.value }) });
       return reloadAfter("admin.messages.language_changed");
     }
-    // Włączenie / wyłączenie Tłumacza zmienia menu strony (ikonka tłumacza) i Moduły — wczytanie od nowa.
-    if (Boolean(previous.translatorEnabled) !== changes.translatorEnabled) return reloadAfter("admin.messages.translator_changed");
+    showToast(t("admin.messages.settings_saved"));
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+// Kafel „Moduły” (Darek 7.12.2026): wszystkie włączniki modułów w jednym miejscu.
+async function saveModulesCard(e) {
+  e.preventDefault();
+  const changes = {
+    translatorEnabled: document.querySelector("#settingTranslator").checked,
+    notesEnabled: document.querySelector("#settingNotes").checked
+  };
+  try {
+    const previous = await putSettings(changes);
+    // Włączenie / wyłączenie modułu zmienia menu strony (ikonki) i Zaplecze — wczytanie od nowa.
+    if (Boolean(previous.translatorEnabled) !== changes.translatorEnabled || Boolean(previous.notesEnabled) !== changes.notesEnabled) {
+      return reloadAfter("admin.messages.translator_changed");
+    }
     showToast(t("admin.messages.settings_saved"));
   } catch (error) {
     showToast(error.message);

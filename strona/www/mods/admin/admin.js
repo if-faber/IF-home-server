@@ -12,11 +12,11 @@ const state = {
 
 window.state = state;
 
-const TAB_IDS = ["helper", "alerts", "live", "homepage", "modules", "kiosk", "ports", "language", "apps", "backup", "admin-theme"];
+const TAB_IDS = ["helper", "alerts", "live", "homepage", "modules", "kiosk", "ports", "language", "notes", "apps", "backup", "admin-theme"];
 
 // Zakładki-moduły dostępne wyłącznie przez hub "Moduły" (tab-modules.js) —
 // nie mają własnego przycisku w sidebarze, więc podświetlają przycisk "tab-modules".
-const MODULE_SUBTAB_IDS = ["kiosk", "ports", "language"];
+const MODULE_SUBTAB_IDS = ["kiosk", "ports", "language", "notes"];
 
 // Moduł „Tłumacz” (mods/language) — skrypt wczytywany dopiero przy otwarciu karty i tylko gdy moduł jest włączony.
 const TRANSLATOR_SCRIPT = "../language/language.js?v=0.5-l3";
@@ -108,6 +108,17 @@ function switchTab(tabId) {
     setTabTitle("modules", t("admin.sidebar.title_ports"));
     content.innerHTML = renderPortsTab();
     bindPortsEvents();
+  } else if (tabId === "notes") {
+    // Szybkie notatki (Darek 7.12.2026): lista i ustawienia; wyłączony moduł — podpowiedź, gdzie włączyć.
+    setTabTitle("sticky-note", t("mods.notes.title"));
+    if (!state.settings?.notesEnabled) {
+      content.innerHTML = renderNotesDisabled();
+      if (typeof bindModulesBackLink === "function") bindModulesBackLink();
+      content.querySelector("[data-open-general]")?.addEventListener("click", () => switchTab("helper"));
+    } else {
+      content.innerHTML = renderNotesTab();
+      bindNotesTabEvents();
+    }
   } else if (tabId === "language") {
     setTabTitle("languages", t("admin.sidebar.title_language"));
     if (!state.settings?.translatorEnabled) {

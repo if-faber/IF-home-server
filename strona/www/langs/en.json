@@ -748,7 +748,8 @@
       "err_language_exists": "Language {code} already exists.",
       "err_language_bad_file": "This is not a language file (JSON with the groups page, admin, mods).",
       "err_language_nothing_to_delete": "This language has no own translation to delete.",
-      "err_language_delete_failed": "The translation could not be deleted."
+      "err_language_delete_failed": "The translation could not be deleted.",
+      "custom_reset": "Custom look moved to a copy — loading Graphite / Amber."
     },
     "icons": {
       "_desc": "Icon list window — opens from “Icon list” and “Choose icon” in Pages and sections.",
@@ -1134,7 +1135,8 @@
       "cat_administracja": "Administration & Tools",
       "cat_monitoring": "Monitoring & ESP",
       "cat_ha_iot": "Smart Home & IoT",
-      "cat_ai_testy": "Documents & Services"
+      "cat_ai_testy": "Documents & Services",
+      "job_not_picked_up": "The server did not pick up the request (the “if-aplikacje” task does not run for this page) — nothing was changed, the lock is released. Request moved to {folder}."
     },
     "backup": {
       "_desc": "Backup — Admin panel card: disk and schedule settings, making a backup, restoring.",
@@ -1370,7 +1372,23 @@
       "temperature": "Temperature",
       "temp_c": "Celsius — °C",
       "temp_f": "Fahrenheit — °F",
-      "formats_now": "Now: {example}"
+      "formats_now": "Now: {example}",
+      "bg_title": "Page background image",
+      "bg_mode": "Mode",
+      "bg_day": "Day",
+      "bg_night": "Night",
+      "bg_image": "Background image",
+      "bg_off": "No image",
+      "bg_default": "Default (background.jpg)",
+      "bg_custom": "Own image",
+      "bg_upload": "Upload background image (PNG/JPG/WEBP)",
+      "bg_dim": "Dimming",
+      "bg_blur": "Blur",
+      "bg_opacity": "Image visibility",
+      "reset_custom": "Reset custom",
+      "reset_custom_tip": "Moves your own page and Admin panel look to a copy in the configuration folder (wyglad-kopie) and starts “Custom” again from Graphite / Amber. Nothing is deleted.",
+      "reset_custom_confirm": "Reset your custom look? The current page and Admin panel look goes to a copy in the configuration folder (wyglad-kopie), and “Custom” starts again from Graphite / Amber.",
+      "modules_title": "Modules"
     }
   }
 }

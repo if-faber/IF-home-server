@@ -765,7 +765,8 @@
       "err_language_exists": "Język {code} już jest.",
       "err_language_bad_file": "To nie jest plik języka (JSON z grupami page, admin, mods).",
       "err_language_nothing_to_delete": "Ten język nie ma własnego tłumaczenia do usunięcia.",
-      "err_language_delete_failed": "Nie udało się usunąć tłumaczenia."
+      "err_language_delete_failed": "Nie udało się usunąć tłumaczenia.",
+      "custom_reset": "Własny wygląd odłożony do kopii — wczytuję Graphite / Amber."
     },
     "icons": {
       "_desc": "Okienko „Lista ikon” — otwiera się z „Lista ikon” i „Wybierz ikonę” w Stronach i sekcjach.",
@@ -1169,7 +1170,8 @@
       "cat_administracja": "Administracja & Narzędzia",
       "cat_monitoring": "Monitoring & ESP",
       "cat_ha_iot": "Smart Home & IoT",
-      "cat_ai_testy": "Dokumentacja & Usługi"
+      "cat_ai_testy": "Dokumentacja & Usługi",
+      "job_not_picked_up": "Serwer nie odebrał zlecenia (zadanie „if-aplikacje” nie działa dla tej strony) — nic nie zostało zmienione, blokada zdjęta. Zlecenie odłożone do {folder}."
     },
     "backup": {
       "_desc": "Kopia zapasowa — karta Zaplecza: dysk i harmonogram, robienie kopii, przywracanie.",
@@ -1405,7 +1407,23 @@
       "temperature": "Temperatura",
       "temp_c": "Stopnie Celsjusza — °C",
       "temp_f": "Stopnie Fahrenheita — °F",
-      "formats_now": "Teraz: {example}"
+      "formats_now": "Teraz: {example}",
+      "bg_title": "Obraz tła strony",
+      "bg_mode": "Tryb",
+      "bg_day": "Dzień",
+      "bg_night": "Noc",
+      "bg_image": "Obraz tła",
+      "bg_off": "Bez obrazu",
+      "bg_default": "Domyślny (background.jpg)",
+      "bg_custom": "Własny obraz",
+      "bg_upload": "Wgraj obraz tła (PNG/JPG/WEBP)",
+      "bg_dim": "Przyciemnienie",
+      "bg_blur": "Rozmycie",
+      "bg_opacity": "Widoczność obrazu",
+      "reset_custom": "Wyzeruj własny",
+      "reset_custom_tip": "Odkłada Twój własny wygląd strony i Zaplecza do kopii w folderze konfiguracji (wyglad-kopie) i zaczyna „Własny” od Graphite / Amber. Niczego nie kasuje.",
+      "reset_custom_confirm": "Wyzerować własny wygląd? Obecny wygląd strony i Zaplecza trafi do kopii w folderze konfiguracji (wyglad-kopie), a „Własny” zacznie od Graphite / Amber.",
+      "modules_title": "Moduły"
     }
   }
 }

@@ -1,0 +1,53 @@
+/* mods/notes/notes.css — moduł „Szybkie notatki” (Darek 7.12.2026). Kolory z bieżącej palety. */
+
+dialog.notes-edit-dialog { width: min(560px, calc(100vw - 28px)); }
+.notes-edit-dialog .modal-panel { display: grid; gap: 14px; min-width: 0; }
+.notes-edit-dialog label { display: grid; gap: 6px; }
+.notes-edit-dialog textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 110px; font: inherit; }
+.notes-text-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.notes-paste-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; font-size: 13px; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.notes-text-field { margin-top: -8px; }
+.notes-edit-dialog .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.notes-counter { justify-self: end; color: var(--muted); font-size: 12px; font-weight: 700; }
+.notes-counter.is-full { color: var(--accent); }
+.notes-edit-row { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: end; }
+.notes-flag-field .checkbox-row { display: flex; align-items: center; gap: 8px; min-height: 42px; cursor: pointer; }
+.notes-flag-field .ui-icon { color: var(--accent); }
+
+dialog.notes-dialog { width: min(1000px, calc(100vw - 28px)); }
+.notes-dialog .modal-panel { display: grid; gap: 14px; min-width: 0; }
+.notes-tabs { display: flex; flex-wrap: wrap; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.notes-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.notes-tabs button.active { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.notes-tabs .notes-add-button { margin-left: auto; }
+
+.notes-search { display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line); border-radius: 12px; color: var(--muted); }
+.notes-search input { flex: 1; border: 0; background: transparent; box-shadow: none; padding: 10px 0; }
+
+.notes-table-wrap { max-height: 56vh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; }
+.notes-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.notes-table th { position: sticky; top: 0; z-index: 1; padding: 10px 12px; background: var(--panel-strong); color: var(--muted); font-size: 12px; text-align: left; text-transform: uppercase; letter-spacing: .04em; }
+.notes-table td { padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: top; }
+.notes-no { width: 48px; color: var(--muted); font-weight: 700; }
+.notes-date { width: 150px; color: var(--muted); white-space: nowrap; }
+.notes-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.notes-tag { width: 130px; }
+.notes-flag { width: 56px; text-align: center; }
+.notes-ops { width: 140px; white-space: nowrap; text-align: right; }
+.notes-table td button { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 8px; }
+.notes-ops button + button { margin-left: 4px; }
+.notes-tag-chip { border-radius: 999px; font-size: 12px; background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.notes-flag-btn { color: var(--muted); opacity: .55; }
+.notes-flag-btn.is-on { color: var(--accent); opacity: 1; border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.notes-flag-btn.is-on .ui-icon { fill: currentColor; }
+.notes-empty { padding: 22px; color: var(--muted); text-align: center; }
+.notes-summary { margin: 0; color: var(--muted); font-size: 13px; }
+
+.notes-settings { display: grid; gap: 14px; }
+.notes-flag-info { display: flex; align-items: flex-start; gap: 8px; grid-column: 1 / -1; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; }
+.notes-flag-info .ui-icon { flex-shrink: 0; color: var(--accent); }
+.notes-settings-note { margin: 0; color: var(--muted); font-size: 13px; }
+
+@media (max-width: 640px) {
+  .notes-edit-row { grid-template-columns: 1fr; }
+}

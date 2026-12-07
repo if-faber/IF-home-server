@@ -104,7 +104,7 @@
     }
     const escapedPrimary = escapeHtml(primarySrc);
     const escapedBase = escapeHtml(icon.replace(/^(\.\.\/|icons\/)/, ""));
-    return `<img src="${escapedPrimary}" alt="" onerror="if(!this.dataset.triedFallback){this.dataset.triedFallback='1';this.src='../icons/${escapedBase}';}else{this.style.display='none';this.parentNode.innerHTML='🔘';}">`;
+    return `<img src="${escapedPrimary}" alt="" onerror="if(!this.dataset.triedFallback){this.dataset.triedFallback='1';this.src='/icons/${escapedBase}';}else{this.style.display='none';this.parentNode.innerHTML='🔘';}">`;
   }
 
   function renderLollipopMenu(items) {

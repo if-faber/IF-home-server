@@ -5,6 +5,29 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.2 — 2026-12-07
+
+**Szybkie notatki, kafel „Moduły” i obraz tła strony w Ustawieniach ogólnych.**
+
+- **Szybkie notatki** — nowy moduł (folder `www/mods/notes/`). Ikonka w menu strony obok Tłumacza: **Dodaj**
+  i **Notatki**. Notatka ma treść, tag i flagę „ważne”; lista z wyszukiwarką (LP, data, treść, tag, flaga),
+  kopiowanie, edycja i usuwanie, „Wklej ze schowka” przy dodawaniu. Przeglądanie i dodawanie bez PIN-u.
+  Ustawienia (maks. znaków, maks. notatek, życie notatki do 90 dni) tylko w Zaplecze → Moduły → Szybkie notatki.
+  Po przekroczeniu limitu znika najstarsza notatka bez flagi; notatki z flagą usuwa się tylko ręcznie.
+- **Kafel „Moduły”** w Ustawieniach ogólnych — wszystkie włączniki modułów w jednym miejscu (Tłumacz, Szybkie notatki).
+  Reguła: każdy moduł ma swój folder `www/mods/<moduł>/`, swój kafel w Zaplecze → Moduły i włącznik w tym kaflu.
+- **Obraz tła strony** przeniesiony z „Wygląd (na żywo)” do kafla **Wygląd strony** — osobno dzień i noc,
+  z przyciemnieniem, rozmyciem i przezroczystością. Zaplecze bez obrazu tła (poza paletą „Własny”).
+- **„Własny”** wygląd zaczyna się od palety Graphite / Amber, potem pamięta własne kolory;
+  nowy przycisk **„Wyzeruj własny”** (poprzednie pliki wyglądu trafiają do kopii w `config/wyglad-kopie/`).
+- **Kiosk** przeniesiony do `www/mods/kiosk/` — nowy adres **`/mods/kiosk/`**; karta Kiosku w Zapleczu pokazuje
+  adres z przyciskami „Kopiuj” i „Otwórz”.
+- Aplikacje: zlecenie instalacji / aktualizacji, którego zadanie serwera nie odebrało w 2 minuty, jest odkładane
+  do `config/aplikacje-kopie/` z komunikatem — panel nie blokuje się już na „trwa”.
+- „Wygląd Zaplecza” ukryty przy paletach (był widoczny mimo ukrycia).
+
+---
+
 ## v0.7.1 — 2026-12-07
 
 **Wygląd strony i porządek w Ustawieniach ogólnych.**

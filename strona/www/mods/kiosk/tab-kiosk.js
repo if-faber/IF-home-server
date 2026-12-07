@@ -11,10 +11,40 @@ let editingMenuItemId = null;
 // Typy natywnych paneli statusu serwera (bez URL, renderowane bezpośrednio w Kiosku)
 const KIOSK_NATIVE_PANEL_TYPES = ["server-status", "live", "docker-status"];
 
+// Adres kiosku: nazwa serwera z Ustawień ogólnych (Strona → Adres strony startowej) i port, na którym działa strona.
+function kioskAddress() {
+  const host = (state.settings || {}).defaultHost || window.location.hostname;
+  return `${window.location.protocol}//${host}${window.location.port ? `:${window.location.port}` : ""}/mods/kiosk/`;
+}
+
+function bindKioskAddress() {
+  document.querySelector("#kioskAddressCopy")?.addEventListener("click", async () => {
+    const input = document.querySelector("#kioskAddress");
+    try {
+      await navigator.clipboard.writeText(input.value);
+    } catch {
+      // Bez HTTPS przeglądarka nie daje schowka przez navigator.clipboard — kopiujemy po staremu.
+      input.select();
+      document.execCommand("copy");
+    }
+    showToast("Skopiowano adres kiosku.");
+  });
+}
+
 function renderKioskTab() {
   return `
     <div class="admin-tab-container">
       <a href="#" class="button module-back-link" data-modules-back>← Wróć do Modułów</a>
+      <!-- Adres kiosku (Darek 7.12.2026): ten link wpisujesz na tablecie. -->
+      <section class="admin-section-card kiosk-address-card">
+        <h2>${uiIcon("link", 22)} Adres kiosku</h2>
+        <p class="settings-note">Ten adres otwierasz na tablecie albo ekranie kiosku.</p>
+        <div class="kiosk-address-row">
+          <input id="kioskAddress" readonly value="${escapeHtml(kioskAddress())}">
+          <button type="button" class="button" id="kioskAddressCopy">${uiIcon("copy", 16)} Kopiuj</button>
+          <a class="button" href="${escapeHtml(kioskAddress())}" target="_blank" rel="noopener">${uiIcon("external-link", 16)} Otwórz</a>
+        </div>
+      </section>
       <!-- Sekcja 1: Podstawowe Ustawienia Kiosku -->
       <section class="admin-section-card">
         <h2>${uiIcon("monitor", 22)} Podstawowe Ustawienia Kiosku</h2>
@@ -58,7 +88,7 @@ function renderKioskTab() {
               <label style="grid-column: 1 / -1;" id="kioskItemUrlGroup">Adres URL (http://... lub https://...)
                 <input type="url" id="kioskItemUrl" placeholder="http://192.168.1.100:3000/">
               </label>
-              <label style="grid-column: 1 / -1;">Nazwa ikony (z katalogu www/kiosk/icons/ lub pełny URL)
+              <label style="grid-column: 1 / -1;">Nazwa ikony (z katalogu www/mods/kiosk/icons/ lub pełny URL)
                 <input type="text" id="kioskItemIcon" placeholder="np. immich.png, weather.png...">
               </label>
             </div>
@@ -368,7 +398,7 @@ function renderKioskMenuItems() {
     <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: rgba(255,255,255,0.02);">
       <div style="display: flex; align-items: center; gap: 12px;">
         <span style="font-size: 20px; width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.2); border-radius: 8px;">
-          ${item.icon ? `<img src="../../kiosk/icons/${item.icon}" alt="" style="width: 24px; height: 24px; object-fit: contain;" onerror="this.style.display='none'">` : uiIcon("monitor", 22)}
+          ${item.icon ? `<img src="../kiosk/icons/${item.icon}" alt="" style="width: 24px; height: 24px; object-fit: contain;" onerror="this.style.display='none'">` : uiIcon("monitor", 22)}
         </span>
         <div>
           <strong style="display: block; font-size: 14px;">${escapeHtml(item.title)}</strong>
@@ -389,6 +419,7 @@ function renderKioskMenuItems() {
 
 function bindKioskEvents() {
   loadKioskTabConfig();
+  bindKioskAddress();
   if (typeof bindModulesBackLink === "function") bindModulesBackLink();
 
   // Nasłuchiwanie zmian na żywo dla podglądu (Live Preview)

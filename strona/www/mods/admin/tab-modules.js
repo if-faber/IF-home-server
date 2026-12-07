@@ -22,6 +22,14 @@ const MODULES_REGISTRY = [
     isOff: () => !state.settings?.translatorEnabled
   },
   {
+    id: "notes",
+    icon: "sticky-note",
+    name: "Szybkie notatki",
+    desc: "Krótkie notatki z tagiem i flagą „Ważne” — lista z wyszukiwarką i ustawienia (limit, czas życia).",
+    // Włącznik w Ustawieniach ogólnych → Moduły (Darek 7.12.2026).
+    isOff: () => !state.settings?.notesEnabled
+  },
+  {
     id: "ports",
     icon: "search",
     name: "Tester portów",
@@ -33,8 +41,8 @@ function renderModulesHubTab() {
   const tiles = MODULES_REGISTRY.map((mod) => `
     <button type="button" class="module-tile" data-module="${escapeHtml(mod.id)}">
       <span class="module-tile-icon">${uiIcon(mod.icon, 28)}</span>
-      <span class="module-tile-name">${escapeHtml(IF_I18N.has(`admin.modules.${mod.id}_name`) ? t(`admin.modules.${mod.id}_name`) : mod.name)}</span>
-      <span class="module-tile-desc">${escapeHtml(IF_I18N.has(`admin.modules.${mod.id}_desc`) ? t(`admin.modules.${mod.id}_desc`) : mod.desc)}</span>
+      <span class="module-tile-name">${escapeHtml(IF_I18N.has(`admin.modules.${mod.id}_name`) ? t(`admin.modules.${mod.id}_name`) : IF_I18N.has(`mods.${mod.id}.title`) ? t(`mods.${mod.id}.title`) : mod.name)}</span>
+      <span class="module-tile-desc">${escapeHtml(IF_I18N.has(`admin.modules.${mod.id}_desc`) ? t(`admin.modules.${mod.id}_desc`) : IF_I18N.has(`mods.${mod.id}.module_desc`) ? t(`mods.${mod.id}.module_desc`) : mod.desc)}</span>
       ${mod.isOff?.() ? `<span class="backup-badge">${escapeHtml(t("admin.modules.off"))}</span>` : ""}
     </button>
   `).join("");

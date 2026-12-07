@@ -1,5 +1,5 @@
 /* ==========================================================================
-   www/kiosk/status-panels.js — Natywne zakładki statusu serwera w Kiosku
+   www/mods/kiosk/status-panels.js — Natywne zakładki statusu serwera w Kiosku
    Status serwera / Live / Status kontenerów. Bez iframe, bez PIN-a —
    dane pobierane bezpośrednio z tych samych publicznych endpointów co
    Zaplecze (/api/system/top, /api/alerts/summary, /api/docker/containers),

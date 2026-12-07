@@ -229,6 +229,25 @@ const TEMPERATURE_UNITS = ["c", "f"];
 const PALETTES = ["graphite-amber", "emerald-teal"];
 const APPEARANCES = [...PALETTES, "custom"];
 const SITE_SIZE_LIMITS = { titleSize: [16, 52], subtitleSize: [11, 28], logoSize: [32, 260] };
+// Obraz tła strony (Darek 7.12.2026): kafel „Wygląd strony”, osobno dzień (d) i noc (n), przy każdej palecie.
+const SITE_BACKGROUND_LIMITS = { dim: [0, 85], blur: [0, 40], opacity: [0, 100] };
+const SITE_BACKGROUND_DEFAULTS = { dim: 34, blur: 10, opacity: 55 };
+
+function sanitizeSiteBackground(input) {
+  const output = {};
+  for (const mode of ["d", "n"]) {
+    const source = input?.[mode];
+    if (!source || typeof source !== "object") continue;
+    const entry = { image: ["default", "custom"].includes(source.image) ? source.image : "" };
+    for (const [key, [min, max]] of Object.entries(SITE_BACKGROUND_LIMITS)) {
+      const value = Number(source[key]);
+      if (source[key] !== undefined && source[key] !== "" && Number.isInteger(value) && value >= min && value <= max) entry[key] = value;
+    }
+    if (typeof source.url === "string" && /^\/uploads\/background-site-[dn]\.(png|jpg|webp)(\?v=\d+)?$/.test(source.url)) entry.url = source.url;
+    output[mode] = entry;
+  }
+  return output;
+}
 
 function validTimeZone(zone) {
   if (!zone) return false;
@@ -255,8 +274,13 @@ function sanitizeDashboardSettings(input) {
 
   // Moduł „Tłumacz” (plan „Język”, Etap 4): włącznik w Ustawieniach ogólnych; brak wpisu = wyłączony.
   if (typeof input?.translatorEnabled === "boolean") output.translatorEnabled = input.translatorEnabled;
+  // Moduł „Szybkie notatki” (Darek 7.12.2026): włącznik w kaflu „Moduły”; brak wpisu = wyłączony.
+  if (typeof input?.notesEnabled === "boolean") output.notesEnabled = input.notesEnabled;
 
   if (APPEARANCES.includes(input?.appearance)) output.appearance = input.appearance;
+  if (input?.background && typeof input.background === "object") output.background = sanitizeSiteBackground(input.background);
+  // Znacznik: „Własny” był już wybrany (pierwszy raz zaczyna od Graphite / Amber).
+  if (input?.customStarted === true) output.customStarted = true;
 
   // Wielkość nazwy serwisu, sloganu i logo (px) — kafel „Wygląd strony”, przy każdej palecie.
   for (const [key, [min, max]] of Object.entries(SITE_SIZE_LIMITS)) {
@@ -1368,9 +1392,33 @@ app.put("/api/dashboard/settings", (req, res) => {
     return apiError(res, 403, "pin_invalid", "Niepoprawny PIN");
   }
 
+  const previous = loadDashboardSettings();
+  const appearanceBefore = currentAppearance();
   const settings = sanitizeDashboardSettings(req.body || {});
   const newPin = normalizeText(req.body?.newPin);
   const logoData = normalizeText(req.body?.logoData);
+
+  // Obraz tła wgrany w kaflu „Wygląd strony” — osobny plik dla dnia i nocy.
+  for (const mode of ["d", "n"]) {
+    const data = normalizeText(req.body?.backgroundData?.[mode]);
+    if (!data) continue;
+    try {
+      const url = saveUploadedImage(data, `background-site-${mode}`, "Niepoprawny format obrazu tła.");
+      settings.background = settings.background || {};
+      settings.background[mode] = { ...(settings.background[mode] || {}), image: "custom", url };
+    } catch (error) {
+      return apiError(res, 400, "bg_bad_format", error.message);
+    }
+  }
+
+  // Pierwszy „Własny” zaczyna od Graphite / Amber (Darek 7.12.2026): wcześniejszy własny wygląd
+  // (np. sprzed palet) idzie do kopii w config/wyglad-kopie/. Potem „Własny” pamięta to, co ustawisz.
+  if (previous.customStarted) settings.customStarted = true;
+  else delete settings.customStarted;
+  if (settings.appearance === "custom" && appearanceBefore !== "custom" && !previous.customStarted) {
+    archiveOwnLook("pierwszy-wlasny");
+    settings.customStarted = true;
+  }
 
   if (logoData) {
     try {
@@ -1388,6 +1436,119 @@ app.put("/api/dashboard/settings", (req, res) => {
   if (newPin) saveDashboardPin(newPin);
 
   res.json({ success: true, settings });
+});
+
+// ─── Szybkie notatki (Darek 7.12.2026) ───────────────────────────────────────────────────────
+// Ikonka w menu strony (Dodaj / Notatki / Ustawienia). Notatka: treść, tag, flaga „ważne”.
+// Bez flagi: umiera po „życiu” (dni) albo gdy notatek jest więcej niż limit (najpierw najstarsza).
+// Z flagą: tylko ręcznie. Dodawanie, przeglądanie i edycja bez PIN-u; ustawienia z PIN-em.
+const NOTES_FILE = path.join(CONFIG_DIR, "notatki.json");
+const NOTES_LIFE_CHOICES = [1, 3, 7, 14, 30, 60, 90];
+const NOTES_SETTINGS_DEFAULTS = { maxChars: 500, maxNotes: 100, lifeDays: 30 };
+const NOTES_SETTINGS_LIMITS = { maxChars: [20, 5000], maxNotes: [5, 1000] };
+const NOTE_TAG_MAX = 40;
+
+function sanitizeNotesSettings(input) {
+  const output = { ...NOTES_SETTINGS_DEFAULTS };
+  for (const [key, [min, max]] of Object.entries(NOTES_SETTINGS_LIMITS)) {
+    const value = Number(input?.[key]);
+    if (Number.isInteger(value) && value >= min && value <= max) output[key] = value;
+  }
+  const life = Number(input?.lifeDays);
+  if (NOTES_LIFE_CHOICES.includes(life)) output.lifeDays = life;
+  return output;
+}
+
+function loadNotes() {
+  const data = readJsonFile(NOTES_FILE) || {};
+  const notes = Array.isArray(data.notes) ? data.notes.filter((note) => note && typeof note.id === "string" && typeof note.text === "string") : [];
+  return { notes, settings: sanitizeNotesSettings(data.settings) };
+}
+
+function saveNotes(data) {
+  writeJsonFile(NOTES_FILE, { notes: data.notes, settings: data.settings });
+}
+
+// Usuwa notatki bez flagi: po czasie życia, potem najstarsze ponad limit (oprócz właśnie dodanej).
+function pruneNotes(data, keepId = null) {
+  const deadline = Date.now() - data.settings.lifeDays * 24 * 60 * 60 * 1000;
+  let notes = data.notes.filter((note) => note.flag || note.id === keepId || Date.parse(note.created) >= deadline);
+  const oldestFirst = notes.filter((note) => !note.flag && note.id !== keepId).sort((a, b) => Date.parse(a.created) - Date.parse(b.created));
+  while (notes.length > data.settings.maxNotes && oldestFirst.length) {
+    const victim = oldestFirst.shift();
+    notes = notes.filter((note) => note.id !== victim.id);
+  }
+  const changed = notes.length !== data.notes.length;
+  data.notes = notes;
+  return changed;
+}
+
+function notesModuleOn(res) {
+  if (loadDashboardSettings().notesEnabled === true) return true;
+  apiError(res, 403, "notes_off", "Moduł „Szybkie notatki” jest wyłączony (Ustawienia ogólne → Moduły).");
+  return false;
+}
+
+function noteFields(body, settings) {
+  const text = String(body?.text ?? "").trim();
+  const tag = String(body?.tag ?? "").trim().replace(/[\u0000-\u001f]/g, "");
+  if (!text) return { error: ["note_empty", "Notatka jest pusta."] };
+  if (text.length > settings.maxChars) return { error: ["note_too_long", `Notatka ma ${text.length} znaków — można najwyżej ${settings.maxChars}.`, { length: text.length, max: settings.maxChars }] };
+  if (tag.length > NOTE_TAG_MAX) return { error: ["note_tag_too_long", `Tag może mieć najwyżej ${NOTE_TAG_MAX} znaków.`, { max: NOTE_TAG_MAX }] };
+  return { text, tag, flag: body?.flag === true };
+}
+
+app.get("/api/notes", (req, res) => {
+  if (!notesModuleOn(res)) return;
+  const data = loadNotes();
+  if (pruneNotes(data)) saveNotes(data);
+  res.set("cache-control", "no-store");
+  res.json({ notes: data.notes, settings: data.settings, lifeChoices: NOTES_LIFE_CHOICES, limits: NOTES_SETTINGS_LIMITS });
+});
+
+app.post("/api/notes", (req, res) => {
+  if (!notesModuleOn(res)) return;
+  const data = loadNotes();
+  const fields = noteFields(req.body, data.settings);
+  if (fields.error) return apiError(res, 400, ...fields.error);
+  const note = { id: crypto.randomUUID(), created: new Date().toISOString(), ...fields };
+  data.notes.push(note);
+  pruneNotes(data, note.id);
+  if (data.notes.length > data.settings.maxNotes) {
+    return apiError(res, 409, "notes_full", "Limit notatek osiągnięty, a zostały same notatki z flagą — usuń którąś ręcznie albo zwiększ limit.");
+  }
+  saveNotes(data);
+  res.json({ ok: true, note });
+});
+
+app.put("/api/notes/settings", requirePin, (req, res) => {
+  const data = loadNotes();
+  data.settings = sanitizeNotesSettings(req.body);
+  pruneNotes(data);
+  saveNotes(data);
+  res.json({ ok: true, settings: data.settings, count: data.notes.length });
+});
+
+app.put("/api/notes/:id", (req, res) => {
+  if (!notesModuleOn(res)) return;
+  const data = loadNotes();
+  const note = data.notes.find((item) => item.id === req.params.id);
+  if (!note) return apiError(res, 404, "note_not_found", "Nie ma takiej notatki (mogła już zniknąć).");
+  const fields = noteFields(req.body, data.settings);
+  if (fields.error) return apiError(res, 400, ...fields.error);
+  Object.assign(note, fields, { updated: new Date().toISOString() });
+  saveNotes(data);
+  res.json({ ok: true, note });
+});
+
+app.delete("/api/notes/:id", (req, res) => {
+  if (!notesModuleOn(res)) return;
+  const data = loadNotes();
+  const before = data.notes.length;
+  data.notes = data.notes.filter((item) => item.id !== req.params.id);
+  if (data.notes.length === before) return apiError(res, 404, "note_not_found", "Nie ma takiej notatki (mogła już zniknąć).");
+  saveNotes(data);
+  res.json({ ok: true });
 });
 
 app.get("/api/dashboard/theme", (req, res) => {
@@ -1898,14 +2059,33 @@ app.put("/api/language", requirePin, (req, res) => {
   res.json({ ok: true, current: code });
 });
 
-// Wybrany wygląd strony. Brak wyboru: „Własny”, gdy są już własne ustawienia wyglądu
-// (instalacja sprzed palet zachowuje swój wygląd), inaczej Graphite / Amber.
+// Wybrany wygląd strony. Brak wyboru (także instalacja sprzed palet): Graphite / Amber (Darek 7.12.2026).
 function currentAppearance() {
   const chosen = loadDashboardSettings().appearance;
-  if (APPEARANCES.includes(chosen)) return chosen;
-  const ownLook = fs.existsSync(customCssPath("d")) || fs.existsSync(customCssPath("n")) || fs.existsSync(THEME_FILE)
-    || Object.keys(loadAdminThemes().d).length > 0 || Object.keys(loadAdminThemes().n).length > 0;
-  return ownLook ? "custom" : PALETTES[0];
+  return APPEARANCES.includes(chosen) ? chosen : PALETTES[0];
+}
+
+// Odkłada własny wygląd (pliki trybów strony, stary theme.json, wygląd Zaplecza) do kopii
+// config/wyglad-kopie/<data>-<powód>/ — niczego nie kasuje. Zwraca folder kopii albo null.
+function archiveOwnLook(reason) {
+  const files = [customCssPath("d"), customCssPath("n"), THEME_FILE, ADMIN_THEME_FILE].filter((file) => fs.existsSync(file));
+  if (!files.length) return null;
+  const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
+  let dir = path.join(CONFIG_DIR, "wyglad-kopie", `${stamp}-${reason}`);
+  for (let n = 2; fs.existsSync(dir); n += 1) dir = path.join(CONFIG_DIR, "wyglad-kopie", `${stamp}-${reason}-${n}`);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const file of files) fs.renameSync(file, path.join(dir, path.basename(file)));
+  return dir;
+}
+
+// Obraz tła z ustawień — doklejany na końcu pliku trybu, więc ważniejszy od palety i od edytora 🎨.
+function siteBackgroundCss(mode) {
+  const bg = { ...SITE_BACKGROUND_DEFAULTS, ...(loadDashboardSettings().background?.[mode] || {}) };
+  const url = bg.image === "default" ? "/images/background.jpg" : bg.image === "custom" ? bg.url : "";
+  const vars = url
+    ? `--background-image: url("${url}"); --background-image-opacity: ${bg.opacity / 100}; --background-image-blur: ${bg.blur}px; --background-image-dim: ${bg.dim / 100};`
+    : "--background-image: none; --background-image-opacity: 0; --background-image-blur: 0px; --background-image-dim: 0;";
+  return `\n/* Obraz tła — Ustawienia ogólne → Wygląd strony */\nhtml[data-mode="${mode}"] body { ${vars} }\n`;
 }
 
 function paletteFile(name) {
@@ -1918,18 +2098,24 @@ app.get("/custom/:file", (req, res) => {
   res.setHeader("Cache-Control", "no-cache");
   res.type("text/css");
   if (req.params.file === "palette-admin.css") {
-    const adminFile = paletteFile("admin.css");
-    return res.send(adminFile && fs.existsSync(adminFile) ? fs.readFileSync(adminFile, "utf8") : "");
+    // Przy „Własny” podstawą Zaplecza jest Graphite / Amber; „Wygląd Zaplecza” nakłada się na nią.
+    const adminFile = paletteFile("admin.css") || path.join(WWW_DIR, "palettes", PALETTES[0], "admin.css");
+    return res.send(fs.existsSync(adminFile) ? fs.readFileSync(adminFile, "utf8") : "");
   }
   const match = /^custom-(d|n)\.css$/.exec(req.params.file);
   if (!match) return res.status(404).end();
-  const palette = paletteFile(`custom-${match[1]}.css`);
-  if (palette && fs.existsSync(palette)) return res.send(fs.readFileSync(palette, "utf8"));
-  const userFile = customCssPath(match[1]);
-  const defaultFile = path.join(CUSTOM_DEFAULTS_DIR, `custom-${match[1]}.css`);
-  if (fs.existsSync(userFile)) return res.send(fs.readFileSync(userFile, "utf8"));
-  if (fs.existsSync(defaultFile)) return res.send(fs.readFileSync(defaultFile, "utf8"));
-  res.send("");
+  const mode = match[1];
+  const palette = paletteFile(`custom-${mode}.css`);
+  const userFile = customCssPath(mode);
+  const defaultFile = path.join(CUSTOM_DEFAULTS_DIR, `custom-${mode}.css`);
+  const source = [palette, userFile, defaultFile].find((file) => file && fs.existsSync(file));
+  res.send((source ? fs.readFileSync(source, "utf8") : "") + siteBackgroundCss(mode));
+});
+
+// „Wyzeruj własny” (kafel Wygląd strony): własny wygląd do kopii, „Własny” wraca do Graphite / Amber.
+app.post("/api/dashboard/appearance/reset-custom", requirePin, (req, res) => {
+  const dir = archiveOwnLook("wyzeruj-wlasny");
+  res.json({ success: true, archived: dir ? path.relative(CONFIG_DIR, dir) : null });
 });
 
 // Czy użytkownik ma już własne pliki trybów (strona używa tego do zgodności ze starym theme.json).
@@ -2066,7 +2252,7 @@ app.put("/api/admin/theme", (req, res) => {
   res.json({ success: true, mode, theme });
 });
 
-// --- Ustawienia Kiosku (www/kiosk/) — podstawowe ustawienia, motyw i przyciski menu ---
+// --- Ustawienia Kiosku (www/mods/kiosk/) — podstawowe ustawienia, motyw i przyciski menu ---
 
 const KIOSK_MENU_ITEM_TYPES = new Set(["iframe", "link", "server-status", "live", "docker-status"]);
 
@@ -3289,6 +3475,27 @@ app.get("/api/system/if-server", async (req, res) => {
 const APPS_REQUEST_FILE = path.join(CONFIG_DIR, "aplikacje-zlecenie.json");
 const APPS_STATE_FILE = path.join(CONFIG_DIR, "aplikacje-stan.json");
 const APP_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
+// Zlecenie, którego zadanie if-aplikacje nie odebrało w tym czasie, nie blokuje dalej pracy (Darek 7.12.2026):
+// np. kopia strony bez własnego zadania na serwerze (8090) — karteczka leżała tam od 6.12 i blokowała aktualizacje.
+const APPS_REQUEST_PICKUP_MS = 2 * 60 * 1000;
+
+function releaseUnpickedAppsRequest() {
+  if (!fs.existsSync(APPS_REQUEST_FILE)) return false;
+  if (Date.now() - fs.statSync(APPS_REQUEST_FILE).mtimeMs < APPS_REQUEST_PICKUP_MS) return false;
+  const state = readJsonFile(APPS_STATE_FILE) || {};
+  const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
+  let dir = path.join(CONFIG_DIR, "aplikacje-kopie", `${stamp}-nieodebrane`);
+  for (let n = 2; fs.existsSync(dir); n += 1) dir = path.join(CONFIG_DIR, "aplikacje-kopie", `${stamp}-nieodebrane-${n}`);
+  fs.mkdirSync(dir, { recursive: true });
+  fs.renameSync(APPS_REQUEST_FILE, path.join(dir, path.basename(APPS_REQUEST_FILE)));
+  if (fs.existsSync(APPS_STATE_FILE)) fs.copyFileSync(APPS_STATE_FILE, path.join(dir, path.basename(APPS_STATE_FILE)));
+  writeJsonFile(APPS_STATE_FILE, {
+    stan: "blad", rodzaj: state.rodzaj, nazwa: state.nazwa, komunikat_kod: "not_picked_up",
+    komunikat: "Serwer nie odebrał zlecenia — nic nie zostało zmienione, blokada zdjęta.",
+    zmienne: { folder: path.relative(CONFIG_DIR, dir) }, czas: new Date().toISOString()
+  });
+  return true;
+}
 const INSTALLER_TZ_FALLBACK = "Europe/Warsaw";
 
 // Strefa czasowa wpisywana aplikacjom (TZ): z Ustawień ogólnych (Formaty i jednostki), a gdy tam
@@ -3620,6 +3827,7 @@ app.post("/api/apps/installer/commit", requirePin, (req, res) => {
     const compose = String(req.body?.compose || "");
     const doc = YAML.parseDocument(compose);
     if (doc.errors.length) return apiError(res, 400, "compose_error", `Compose ma błąd: ${doc.errors[0].message}`, { error: doc.errors[0].message });
+    releaseUnpickedAppsRequest();
     if (fs.existsSync(APPS_REQUEST_FILE)) return apiError(res, 409, "apps_busy_install", "Serwer jeszcze zakłada poprzednią aplikację — chwilę poczekaj.");
     writeJsonFile(APPS_STATE_FILE, { stan: "trwa", nazwa: name, komunikat: "Serwer zakłada foldery i sprawdza compose…", czas: new Date().toISOString() });
     writeJsonFile(APPS_REQUEST_FILE, { akcja: "zaloz", nazwa: name, compose, env: String(req.body?.env || ""), zlecono: new Date().toISOString() });
@@ -3641,6 +3849,7 @@ app.post("/api/apps/update", requirePin, async (req, res) => {
     if (!APP_NAME_RE.test(stack) || !isSafeName(service)) return apiError(res, 400, "app_bad_name", "Niepoprawna nazwa kontenera lub stosu.");
     const composePath = findComposeFile(stack);
     if (!composePath) return apiError(res, 404, "compose_not_found", `Nie znaleziono pliku compose w ${path.join(HOST_APPS_DIR, stack)}.`, { path: path.join(HOST_APPS_DIR, stack) });
+    releaseUnpickedAppsRequest();
     if ((readJsonFile(APPS_STATE_FILE) || {}).stan === "trwa" || fs.existsSync(APPS_REQUEST_FILE)) {
       return apiError(res, 409, "apps_busy", "Trwa inna praca z aplikacjami — poczekaj na jej koniec.");
     }
@@ -3658,6 +3867,7 @@ app.post("/api/apps/update", requirePin, async (req, res) => {
 });
 
 app.get("/api/apps/installer/status", requirePin, (req, res) => {
+  releaseUnpickedAppsRequest();
   const state = readJsonFile(APPS_STATE_FILE) || { stan: "brak" };
   // Karteczka leży długo — zadanie if-aplikacje na serwerze nie działa.
   const waiting = fs.existsSync(APPS_REQUEST_FILE) ? Date.now() - fs.statSync(APPS_REQUEST_FILE).mtimeMs : 0;

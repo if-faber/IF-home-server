@@ -181,9 +181,11 @@ function appShell() {
             <div class="sidebar-menu-sep" role="separator"></div>
             <button type="button" role="menuitem" data-menu-action="lock" id="sidebarMenuLock" title="${escapeHtml(t("page.sidebar.menu_lock_title"))}">${uiIcon("lock", 18)} <span>${escapeHtml(t("page.sidebar.menu_lock"))}</span></button>
           </div>
+          ${dashboardConfig.notesEnabled && typeof notesMenuHtml === "function" ? notesMenuHtml() : ""}
           <div class="sidebar-tools">
             <button type="button" class="sidebar-icon-btn" id="sidebarIconMode" title="${escapeHtml(t("page.sidebar.mode_title"))}" aria-label="${escapeHtml(t("page.sidebar.mode_label"))}">${modeToggleIcon()}</button>
             ${dashboardConfig.translatorEnabled ? `<a class="sidebar-icon-btn" id="sidebarTranslatorButton" href="./mods/admin/?tab=language" title="${escapeHtml(t("page.sidebar.translator_title"))}" aria-label="${escapeHtml(t("page.sidebar.translator_title"))}">${uiIcon("languages", 20)}</a>` : ""}
+            ${dashboardConfig.notesEnabled && typeof notesButtonHtml === "function" ? notesButtonHtml() : ""}
             <button type="button" class="sidebar-icon-btn" id="sidebarHelpButton" title="${escapeHtml(t("page.sidebar.help_title"))}" aria-label="${escapeHtml(t("page.sidebar.help_label"))}">${uiIcon("help", 20)}</button>
             <button type="button" class="sidebar-icon-btn" id="sidebarMenuButton" title="${escapeHtml(t("page.sidebar.settings"))}" aria-label="${escapeHtml(t("page.sidebar.settings"))}" aria-haspopup="menu" aria-expanded="false">${uiIcon("settings", 20)}</button>
           </div>
@@ -258,11 +260,6 @@ function appShell() {
               <label>${escapeHtml(t("page.appearance.muted"))}<input id="themeMutedColor" type="color"></label>
               <label>${escapeHtml(t("page.appearance.on_accent"))}<input id="themeOnAccentColor" type="color"></label>
               <label><span class="field-title">${escapeHtml(t("page.appearance.input_text"))} ${infoTip(t("page.appearance.input_text_tip"))}</span><input id="themeInputTextColor" type="color"></label>
-              <label>${escapeHtml(t("page.appearance.bg_image"))}<select id="themeBackgroundImage"><option value="">${escapeHtml(t("page.appearance.bg_image_off"))}</option><option value="default">./images/background.jpg</option><option value="custom">${escapeHtml(t("page.appearance.bg_image_custom"))}</option></select></label>
-              <label>${escapeHtml(t("page.appearance.bg_upload"))}<input id="themeBackgroundUpload" type="file" accept="image/png,image/jpeg,image/webp"></label>
-              <label>${escapeHtml(t("page.appearance.bg_dim"))}<input id="themeBackgroundDim" type="range" min="0" max="85" step="1"><span></span></label>
-              <label>${escapeHtml(t("page.appearance.bg_blur"))}<input id="themeBackgroundBlur" type="range" min="0" max="40" step="1"><span></span></label>
-              <label>${escapeHtml(t("page.appearance.bg_opacity"))}<input id="themeBackgroundOpacity" type="range" min="0" max="100" step="1"><span></span></label>
             </div>
           </section>
 
@@ -371,31 +368,19 @@ function appShell() {
 }
 
 function bindShell() {
+  if (dashboardConfig.notesEnabled && typeof bindNotesModule === "function") bindNotesModule();
   document.querySelector("#menuToggle")?.addEventListener("click", toggleSidebar);
   document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => button.closest("dialog")?.close()));
   document.querySelector("#pinForm")?.addEventListener("submit", unlockAdminPanel);
   document.querySelector("#appearanceForm")?.addEventListener("submit", saveThemeSettings);
   const onAppearanceEdit = (event) => {
-    if (!event.target || event.target.id === "themeEditMode" || event.target.id === "themeBackgroundUpload") return;
+    if (!event.target || event.target.id === "themeEditMode") return;
     if (event.target.matches("input[type=range]")) updateRangeValue(event.target);
     state.appearanceDirty = true;
     previewTheme();
   };
   document.querySelector("#appearanceForm")?.addEventListener("input", onAppearanceEdit);
   document.querySelector("#appearanceForm")?.addEventListener("change", onAppearanceEdit);
-  document.querySelector("#themeBackgroundUpload")?.addEventListener("change", async (event) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
-    try {
-      state.pendingBackground = await readFileAsDataUrl(file);
-      const bgSelect = document.querySelector("#themeBackgroundImage");
-      if (bgSelect) bgSelect.value = "custom";
-      state.appearanceDirty = true;
-      previewTheme();
-    } catch (err) {
-      showToast(t("page.messages.bg_read_failed"));
-    }
-  });
   document.querySelector("#themeEditMode")?.addEventListener("change", async (event) => {
     const mode = event.target.value;
     if (state.appearanceDirty && !(await ifConfirm(t("page.appearance.switch_confirm"), { okLabel: t("page.appearance.switch_ok"), danger: true }))) {
@@ -870,6 +855,8 @@ function applyDashboardSettings(settings) {
   if (settings.logo) dashboardConfig.logo = settings.logo;
   // Moduł „Tłumacz” włączony → ikonka tłumacza (Lucide „languages”) na pasku (otwiera kartę w Zapleczu, z PIN-em).
   dashboardConfig.translatorEnabled = settings.translatorEnabled === true;
+  // Moduł „Szybkie notatki” (mods/notes/notes.js) włączony → ikonka z menu Dodaj / Notatki / Ustawienia.
+  dashboardConfig.notesEnabled = settings.notesEnabled === true;
   // Wygląd strony: przy palecie nie ma edytora „Wygląd (na żywo)” w menu.
   dashboardConfig.appearance = settings.appearance || "custom";
   applySiteSizes(settings);
@@ -895,16 +882,9 @@ function applySiteSizes(settings) {
 }
 
 function openAppearancePanel() {
-  const backgroundCss = cssValue("--background-image");
-  const backgroundImageValue = backgroundCss.includes("background-custom") ? "custom" : backgroundCss.includes("background.jpg") ? "default" : "";
   state.appearanceDirty = false;
-  state.pendingBackground = null;
-  const bgMatch = backgroundCss.match(/url\(["']?([^"')]+)["']?\)/);
-  state.currentBackgroundUrl = bgMatch && !bgMatch[1].startsWith("data:") ? bgMatch[1] : "";
   const modeSelect = document.querySelector("#themeEditMode");
   if (modeSelect) modeSelect.value = currentMode();
-  const uploadInput = document.querySelector("#themeBackgroundUpload");
-  if (uploadInput) uploadInput.value = "";
   const fields = {
     themeTextColor: rgbToHex(cssValue("--text")),
     themeMutedColor: rgbToHex(cssValue("--muted")),
@@ -927,10 +907,6 @@ function openAppearancePanel() {
     themeFontCard: fontValueFromStack(cssValue("--font-card")),
     themeFontDescription: fontValueFromStack(cssValue("--font-description")),
     themeBg: rgbToHex(cssValue("--page-bg")),
-    themeBackgroundImage: backgroundImageValue,
-    themeBackgroundBlur: backgroundImageValue ? (parseInt(cssValue("--background-image-blur"), 10) || 10) : 10,
-    themeBackgroundOpacity: backgroundImageValue ? (Math.round(Number(cssValue("--background-image-opacity")) * 100) || 55) : 55,
-    themeBackgroundDim: backgroundImageValue ? (Math.round(Number(cssValue("--background-image-dim")) * 100) || 34) : 34,
     themeSidebarWidth: parseInt(cssValue("--sidebar-width") || "300", 10),
     themeTitleColor: rgbToHex(cssValue("--title-color") || cssValue("--text")),
     themeTitleShadowBlur: parseInt(cssValue("--title-shadow-blur") || "0", 10),
@@ -974,7 +950,7 @@ function updateRangeValue(input) {
   if (input.type !== "range") return;
   const target = input.nextElementSibling?.matches?.("span:not(.info-tip)") ? input.nextElementSibling : null;
   if (!target) return;
-  const percentFields = new Set(["themeLolliGlass", "themeBackgroundOpacity", "themeBackgroundDim", "themeSidebarPanelAlpha", "themePanelAlpha", "themeGlassSaturation", "themeBorderAlpha", "themeAdminPanelAlpha", "themeModalAlpha", "themeModalBackdropAlpha"]);
+  const percentFields = new Set(["themeLolliGlass", "themeSidebarPanelAlpha", "themePanelAlpha", "themeGlassSaturation", "themeBorderAlpha", "themeAdminPanelAlpha", "themeModalAlpha", "themeModalBackdropAlpha"]);
   target.textContent = percentFields.has(input.id) ? `${input.value}%` : `${input.value}px`;
 }
 
@@ -1001,10 +977,6 @@ function collectTheme() {
     fontCard: document.querySelector("#themeFontCard").value,
     fontDescription: document.querySelector("#themeFontDescription").value,
     bg: document.querySelector("#themeBg").value,
-    backgroundImage: document.querySelector("#themeBackgroundImage").value,
-    backgroundBlur: `${document.querySelector("#themeBackgroundBlur").value}px`,
-    backgroundOpacity: String(Number(document.querySelector("#themeBackgroundOpacity").value) / 100),
-    backgroundDim: String(Number(document.querySelector("#themeBackgroundDim").value) / 100),
     sidebarWidth: `${document.querySelector("#themeSidebarWidth").value}px`,
     titleColor: document.querySelector("#themeTitleColor").value,
     titleShadowBlur: document.querySelector("#themeTitleShadowBlur").value,
@@ -1067,8 +1039,7 @@ function reloadModeCss(mode) {
 // Zmienne CSS, którymi steruje edytor — wszystkie, żeby podgląd dało się w całości zdjąć.
 const THEME_VARS = [
   "--accent", "--accent-alt", "--accent-soft", "--glow-start", "--glow-end", "--on-accent", "--text", "--muted",
-  "--page-bg", "--surface-base-rgb", "--panel-strong", "--background-image", "--background-image-opacity", "--background-image-blur",
-  "--background-image-dim", "--title-color", "--title-size", "--title-shadow", "--title-shadow-blur", "--subtitle-color",
+  "--page-bg", "--surface-base-rgb", "--panel-strong", "--title-color", "--title-size", "--title-shadow", "--title-shadow-blur", "--subtitle-color",
   "--subtitle-size", "--subtitle-shadow", "--subtitle-shadow-blur", "--logo-size", "--page-title-size", "--page-title-shadow",
   "--page-title-shadow-blur", "--page-title-color", "--section-title-color", "--section-title-size", "--section-title-shadow",
   "--section-title-shadow-blur", "--sidebar-panel-rgb", "--sidebar-panel-alpha", "--sidebar-width", "--sidebar-toggle-color",
@@ -1111,20 +1082,7 @@ function themeToVars(theme) {
     set("--panel-strong", `rgb(${hexToRgb(theme.surfaceColor)} / 0.94)`);
   }
 
-  let backgroundUrl = "";
-  if (theme.backgroundImage === "default") backgroundUrl = "/images/background.jpg";
-  if (theme.backgroundImage === "custom") backgroundUrl = theme.backgroundUrl || "";
-  if (backgroundUrl) {
-    set("--background-image", `url("${backgroundUrl}")`);
-    set("--background-image-opacity", theme.backgroundOpacity || "0.55");
-    set("--background-image-blur", cssPx(theme.backgroundBlur || "10px"));
-    set("--background-image-dim", theme.backgroundDim || "0.34");
-  } else {
-    set("--background-image", "none");
-    set("--background-image-opacity", "0");
-    set("--background-image-blur", "0px");
-    set("--background-image-dim", "0");
-  }
+  // Obraz tła: Ustawienia ogólne → Wygląd strony (serwer dokleja go do pliku trybu), nie edytor.
 
   set("--title-color", theme.titleColor);
   if (theme.titleSize) set("--title-size", cssPx(theme.titleSize));
@@ -1215,14 +1173,12 @@ function applyLegacyThemeIfNeeded() {
 // Podgląd na żywo w edytorze — style tymczasowe, zdejmowane przy Anuluj/zapisie.
 function previewTheme() {
   const theme = collectTheme();
-  if (theme.backgroundImage === "custom") theme.backgroundUrl = state.pendingBackground || state.currentBackgroundUrl || "";
   clearTheme();
   setThemeVars(themeToVars(theme));
 }
 
 function discardThemePreview() {
   state.appearanceDirty = false;
-  state.pendingBackground = null;
   clearTheme();
   if (state.legacyTheme && currentMode() === "n") applyTheme(state.legacyTheme);
 }
@@ -1231,16 +1187,11 @@ async function saveThemeSettings(event) {
   event.preventDefault();
   const mode = document.querySelector("#themeEditMode")?.value === "d" ? "d" : "n";
   const theme = collectTheme();
-  if (theme.backgroundImage === "custom") theme.backgroundUrl = state.currentBackgroundUrl || "";
   const vars = themeToVars(theme);
-  if (theme.backgroundImage === "custom" && !theme.backgroundUrl && !state.pendingBackground) {
-    showToast(t("page.messages.bg_choose"));
-    return;
-  }
   try {
     await request(`${dashboardConfig.apiUrl}/api/dashboard/custom-css`, {
       method: "PUT",
-      body: JSON.stringify({ mode, vars, backgroundData: state.pendingBackground || null })
+      body: JSON.stringify({ mode, vars })
     });
     if (mode === "n") state.legacyTheme = null;
     reloadModeCss(mode);
