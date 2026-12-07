@@ -1,0 +1,16 @@
+/* mods/ports/ports.css — moduł „Tester portów” (przeniesione ze styles.css, reguła modułów 7.12.2026). */
+.port-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--card-gap); }
+.port-layout label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.port-layout .port-result, .port-layout button { grid-column: 1 / -1; }
+.port-result { display: grid; gap: 5px; min-height: 72px; padding: 13px; border: 1px solid var(--line); border-radius: 14px; background: rgb(255 255 255 / 0.045); }
+.port-result strong, .port-result span { display: block; }
+.port-result span { color: var(--muted); font-size: 12px; }
+.port-result.is-free strong { color: var(--accent); }
+.port-result.is-busy strong, .port-result.is-error strong { color: var(--danger); }
+.port-result.is-pending strong { color: var(--warning); }
+.port-result.is-info strong { color: var(--accent); }
+
+@media (max-width: 700px) {
+  .port-layout { grid-template-columns: 1fr; }
+  .port-layout > * { grid-column: 1 !important; }
+}

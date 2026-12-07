@@ -14,9 +14,10 @@ function renderNotesDisabled() {
   return `
     <div class="admin-tab-container">
       <a href="#" class="button module-back-link" data-modules-back>${escapeHtml(t("mods.language.back"))}</a>
+      ${moduleSwitchHtml("notesEnabled", t("mods.notes.switch_tip"))}
       <section class="admin-section-card">
+        <h2>${uiIcon("sticky-note", 22)} ${anT("title")}</h2>
         <p class="settings-note">${escapeHtml(t("mods.notes.disabled"))}</p>
-        <button type="button" class="button primary" data-open-general>${uiIcon("settings", 16)} ${escapeHtml(t("mods.language.open_general"))}</button>
       </section>
     </div>`;
 }
@@ -81,7 +82,8 @@ function renderAdminNotesBody() {
     const s = adminNotes.settings;
     const [minChars, maxChars] = adminNotes.limits.maxChars || [20, 5000];
     const [minNotes, maxNotes] = adminNotes.limits.maxNotes || [5, 1000];
-    body.innerHTML = `
+    // Włącznik modułu w zakładce Ustawienia (Darek 7.12.2026).
+    body.innerHTML = `${moduleSwitchHtml("notesEnabled", t("mods.notes.switch_tip"), true)}
       <form id="adminNotesSettingsForm" class="admin-form-panel hp-box notes-settings">
         <div class="admin-form-grid">
           <label>${anT("set_max_chars")}<input id="anMaxChars" type="number" min="${minChars}" max="${maxChars}" step="1" value="${s.maxChars}" required></label>
@@ -94,6 +96,7 @@ function renderAdminNotesBody() {
         <p class="settings-note">${anT("set_note")}</p>
         <menu style="margin-top: 6px;"><button class="button primary" type="submit">${uiIcon("save", 16)} ${anT("save")}</button></menu>
       </form>`;
+    bindModuleSwitches();
     return;
   }
   body.innerHTML = `

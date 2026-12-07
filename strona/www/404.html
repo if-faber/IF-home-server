@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="pl" data-reason="not-found">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>404</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/images/favicon-32.png?v=if2">
+    <script>
+      // Strona 404 (Darek 7.12.2026): zły adres albo wyłączony moduł. Kolory z palety strony, tryb dzień/noc jak na stronie.
+      try { document.documentElement.dataset.mode = localStorage.getItem("ifs.mode") === "d" ? "d" : "n"; }
+      catch (e) { document.documentElement.dataset.mode = "n"; }
+    </script>
+    <link rel="stylesheet" href="/styles.css?v=0.7-p2">
+    <link rel="stylesheet" id="customCss-d" href="/custom/custom-d.css">
+    <link rel="stylesheet" id="customCss-n" href="/custom/custom-n.css">
+    <script src="/lang.js"></script>
+    <script src="/i18n.js"></script>
+    <style>
+      html[data-mode="d"] #customCss-n, html[data-mode="n"] #customCss-d { display: none; }
+      .e404 { min-height: 100vh; display: grid; place-items: center; padding: 24px; box-sizing: border-box; }
+      .e404-card { width: min(520px, 100%); padding: 34px 30px; border: 1px solid var(--line); border-radius: var(--card-radius, 18px); background: var(--panel-strong); box-shadow: var(--shadow); text-align: center; display: grid; gap: 14px; justify-items: center; }
+      .e404-code { font-size: 64px; font-weight: 900; line-height: 1; color: var(--accent); letter-spacing: .04em; }
+      .e404-card h1 { margin: 0; font-size: 22px; }
+      .e404-card p { margin: 0; color: var(--muted); line-height: 1.5; }
+      .e404-path { font-family: ui-monospace, monospace; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+      .e404-card .button { margin-top: 8px; text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <main class="e404">
+      <section class="e404-card">
+        <div class="e404-code">404</div>
+        <h1 id="e404Title">Nie ma takiej strony</h1>
+        <p id="e404Text">Ten adres nie prowadzi do żadnej strony serwera.</p>
+        <p class="e404-path" id="e404Path"></p>
+        <a class="button primary" href="/" id="e404Home">Strona główna</a>
+      </section>
+    </main>
+    <script>
+      (function () {
+        var off = document.documentElement.dataset.reason === "module-off";
+        var tr = function (key, fallback) {
+          try { if (window.IF_I18N && IF_I18N.has(key)) return t(key); } catch (e) {}
+          return fallback;
+        };
+        try { if (window.IF_I18N && IF_I18N.language) document.documentElement.lang = IF_I18N.language; } catch (e) {}
+        document.getElementById("e404Path").textContent = location.pathname;
+        document.getElementById("e404Title").textContent = off ? tr("page.not_found.module_title", "Moduł jest wyłączony") : tr("page.not_found.title", "Nie ma takiej strony");
+        document.getElementById("e404Text").textContent = off ? tr("page.not_found.module_text", "Ten moduł jest wyłączony. Włączysz go w Zaplecze → Moduły.") : tr("page.not_found.text", "Ten adres nie prowadzi do żadnej strony serwera.");
+        document.getElementById("e404Home").textContent = tr("page.not_found.home", "Strona główna");
+        document.title = "404 — " + document.getElementById("e404Title").textContent;
+      })();
+    </script>
+  </body>
+</html>

@@ -5,6 +5,22 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.3 — 2026-12-07
+
+**Włączniki modułów na kaflach, strona 404.**
+
+- **Moduły** (Zaplecze → Moduły): każdy moduł — Kiosk, Tester portów, Tłumacz, Szybkie notatki — ma włącznik on/off
+  na swoim kaflu i w swoich ustawieniach (karta bez zakładek — u góry karty, Szybkie notatki — zakładka Ustawienia).
+  Kafel uruchomionego modułu: zielona ramka i poświata; wyłączonego: bursztynowa, z czerwonym napisem „Wyłączony”.
+  Kafel „Moduły” w Ustawieniach ogólnych usunięty — wszystko, co dotyczy modułów, jest w Modułach.
+- Kiosk i Tester portów można wyłączyć (dotąd działały zawsze; po aktualizacji zostają włączone).
+- **Strona 404** w kolorach strony: zły adres — „Nie ma takiej strony”, strona wyłączonego modułu
+  (np. `/mods/kiosk/`) — „Moduł jest wyłączony”, z przyciskiem „Strona główna”.
+- Tester portów w swoim folderze `www/mods/ports/` (karta i style).
+- Pomoc (okienko ❓): aktualne wpisy Menu, Strony i sekcje, Moduły, Ustawienia ogólne; na dole link do wiki IdeaForge.
+
+---
+
 ## v0.7.2 — 2026-12-07
 
 **Szybkie notatki, kafel „Moduły” i obraz tła strony w Ustawieniach ogólnych.**

@@ -34,7 +34,8 @@ function bindKioskAddress() {
 function renderKioskTab() {
   return `
     <div class="admin-tab-container">
-      <a href="#" class="button module-back-link" data-modules-back>← Wróć do Modułów</a>
+      <a href="#" class="button module-back-link" data-modules-back>${escapeHtml(t("mods.language.back"))}</a>
+      ${typeof moduleSwitchHtml === "function" ? moduleSwitchHtml("kioskEnabled", t("admin.modules.kiosk_desc")) : ""}
       <!-- Adres kiosku (Darek 7.12.2026): ten link wpisujesz na tablecie. -->
       <section class="admin-section-card kiosk-address-card">
         <h2>${uiIcon("link", 22)} Adres kiosku</h2>

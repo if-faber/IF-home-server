@@ -94,19 +94,6 @@ function renderHelperTab() {
           ${saveButton}
         </form>
 
-        <form id="settingsModulesForm" class="admin-form-panel hp-box settings-card">
-          <h3 class="hp-card-title">${uiIcon("modules", 22)} ${gT("modules_title")}</h3>
-          <div class="admin-form-grid">
-            <label><span class="field-title">${gT("translator")} ${infoTip(t("admin.general.translator_tip"))}</span>
-              <span class="checkbox-row"><input id="settingTranslator" type="checkbox"${saved.translatorEnabled ? " checked" : ""}> ${gT("translator_on")}</span>
-            </label>
-            <label><span class="field-title">${escapeHtml(t("mods.notes.switch_label"))} ${infoTip(t("mods.notes.switch_tip"))}</span>
-              <span class="checkbox-row"><input id="settingNotes" type="checkbox"${saved.notesEnabled ? " checked" : ""}> ${gT("translator_on")}</span>
-            </label>
-          </div>
-          ${saveButton}
-        </form>
-
         <form id="settingsSecurityForm" class="admin-form-panel hp-box settings-card">
           <h3 class="hp-card-title">${uiIcon("shield", 22)} ${gT("security_title")}</h3>
           <div class="admin-form-grid">
@@ -175,7 +162,6 @@ const FORMAT_KEYS = ["timeZone", "dateFormat", "decimal", "temperatureUnit"];
 function bindHelperEvents() {
   document.querySelector("#settingsAppearanceForm")?.addEventListener("submit", saveAppearanceCard);
   document.querySelector("#settingsSiteForm")?.addEventListener("submit", saveSiteCard);
-  document.querySelector("#settingsModulesForm")?.addEventListener("submit", saveModulesCard);
   document.querySelector("#settingsSecurityForm")?.addEventListener("submit", saveSecurityCard);
   document.querySelector("#settingsFormatsForm")?.addEventListener("submit", saveFormatsCard);
   // Podgląd nagłówka na żywo: tytuł, slogan, logo i ich wielkości.
@@ -353,25 +339,6 @@ async function saveSiteCard(e) {
     if (language?.dataset.current && language.value !== language.dataset.current) {
       await request("/api/language", { method: "PUT", body: JSON.stringify({ code: language.value }) });
       return reloadAfter("admin.messages.language_changed");
-    }
-    showToast(t("admin.messages.settings_saved"));
-  } catch (error) {
-    showToast(error.message);
-  }
-}
-
-// Kafel „Moduły” (Darek 7.12.2026): wszystkie włączniki modułów w jednym miejscu.
-async function saveModulesCard(e) {
-  e.preventDefault();
-  const changes = {
-    translatorEnabled: document.querySelector("#settingTranslator").checked,
-    notesEnabled: document.querySelector("#settingNotes").checked
-  };
-  try {
-    const previous = await putSettings(changes);
-    // Włączenie / wyłączenie modułu zmienia menu strony (ikonki) i Zaplecze — wczytanie od nowa.
-    if (Boolean(previous.translatorEnabled) !== changes.translatorEnabled || Boolean(previous.notesEnabled) !== changes.notesEnabled) {
-      return reloadAfter("admin.messages.translator_changed");
     }
     showToast(t("admin.messages.settings_saved"));
   } catch (error) {

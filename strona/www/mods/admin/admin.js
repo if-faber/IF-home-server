@@ -19,7 +19,7 @@ const TAB_IDS = ["helper", "alerts", "live", "homepage", "modules", "kiosk", "po
 const MODULE_SUBTAB_IDS = ["kiosk", "ports", "language", "notes"];
 
 // Moduł „Tłumacz” (mods/language) — skrypt wczytywany dopiero przy otwarciu karty i tylko gdy moduł jest włączony.
-const TRANSLATOR_SCRIPT = "../language/language.js?v=0.5-l3";
+const TRANSLATOR_SCRIPT = "../language/language.js?v=0.7-m1";
 let translatorLoading = null;
 
 function loadTranslatorModule() {
@@ -40,9 +40,10 @@ function renderLanguageDisabled() {
   return `
     <div class="admin-tab-container">
       <a href="#" class="button module-back-link" data-modules-back>${escapeHtml(t("mods.language.back"))}</a>
+      ${moduleSwitchHtml("translatorEnabled", t("admin.general.translator_tip"))}
       <section class="admin-section-card">
+        <h2>${uiIcon("languages", 22)} ${escapeHtml(t("admin.sidebar.title_language"))}</h2>
         <p class="settings-note">${escapeHtml(t("mods.language.disabled"))}</p>
-        <button type="button" class="button primary" data-open-general>${uiIcon("settings", 16)} ${escapeHtml(t("mods.language.open_general"))}</button>
       </section>
     </div>`;
 }
@@ -102,32 +103,45 @@ function switchTab(tabId) {
     bindModulesHubEvents();
   } else if (tabId === "kiosk") {
     setTabTitle("modules", t("admin.sidebar.title_kiosk"));
-    content.innerHTML = renderKioskTab();
-    bindKioskEvents();
+    if (!moduleIsOn("kioskEnabled")) {
+      content.innerHTML = renderModuleDisabled("monitor", t("admin.sidebar.title_kiosk"), "kioskEnabled", t("admin.modules.kiosk_desc"), t("admin.modules.kiosk_off_note"));
+      bindModulesBackLink();
+    } else {
+      content.innerHTML = renderKioskTab();
+      bindKioskEvents();
+    }
+    bindModuleSwitches();
   } else if (tabId === "ports") {
     setTabTitle("modules", t("admin.sidebar.title_ports"));
-    content.innerHTML = renderPortsTab();
-    bindPortsEvents();
+    if (!moduleIsOn("portsEnabled")) {
+      content.innerHTML = renderModuleDisabled("search", t("admin.sidebar.title_ports"), "portsEnabled", t("admin.modules.ports_desc"));
+      bindModulesBackLink();
+    } else {
+      content.innerHTML = renderPortsTab();
+      bindPortsEvents();
+    }
+    bindModuleSwitches();
   } else if (tabId === "notes") {
-    // Szybkie notatki (Darek 7.12.2026): lista i ustawienia; wyłączony moduł — podpowiedź, gdzie włączyć.
+    // Szybkie notatki (Darek 7.12.2026): włącznik, lista i ustawienia; wyłączony moduł — sam włącznik.
     setTabTitle("sticky-note", t("mods.notes.title"));
     if (!state.settings?.notesEnabled) {
       content.innerHTML = renderNotesDisabled();
       if (typeof bindModulesBackLink === "function") bindModulesBackLink();
-      content.querySelector("[data-open-general]")?.addEventListener("click", () => switchTab("helper"));
     } else {
       content.innerHTML = renderNotesTab();
       bindNotesTabEvents();
     }
+    bindModuleSwitches();
   } else if (tabId === "language") {
     setTabTitle("languages", t("admin.sidebar.title_language"));
     if (!state.settings?.translatorEnabled) {
       content.innerHTML = renderLanguageDisabled();
       if (typeof bindModulesBackLink === "function") bindModulesBackLink();
-      content.querySelector("[data-open-general]")?.addEventListener("click", () => switchTab("helper"));
+      bindModuleSwitches();
     } else if (typeof renderLanguageTab === "function") {
       content.innerHTML = renderLanguageTab();
       bindLanguageEvents();
+      bindModuleSwitches();
     } else {
       content.innerHTML = `<div class="admin-tab-container"><div class="empty">${escapeHtml(t("mods.language.loading"))}</div></div>`;
       loadTranslatorModule()

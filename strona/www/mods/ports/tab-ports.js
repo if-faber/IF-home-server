@@ -1,4 +1,4 @@
-// tab-ports.js — Moduł „Tester portów” (Zaplecze → Moduły). Do 0.3.5 strona Narzędzia
+// mods/ports/tab-ports.js — Moduł „Tester portów” (Zaplecze → Moduły). Do 0.3.5 strona Narzędzia
 // na stronie głównej; Darek 9.11.2026: moduł, strona Narzędzia usunięta.
 
 // Pule portów hosta wg kategorii aplikacji (te same podpowiada Instalator).
@@ -29,6 +29,7 @@ function renderPortsTab() {
   return `
     <div class="admin-tab-container">
       <a href="#" class="button module-back-link" data-modules-back>${portsT("back")}</a>
+      ${typeof moduleSwitchHtml === "function" ? moduleSwitchHtml("portsEnabled", t("admin.modules.ports_desc")) : ""}
       <section class="admin-section-card">
         <h2>${uiIcon("search", 22)} ${portsT("title")}</h2>
         <p class="settings-note">${portsT("intro")}</p>

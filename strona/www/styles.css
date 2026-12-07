@@ -532,16 +532,6 @@ a.incident-bar:hover { transform: translateY(-1px); }
 .stat-progress { height: 4px; margin-top: 6px; overflow: hidden; background: rgb(255 255 255 / 0.18); }
 .stat-progress span { display: block; height: 100%; background: #9bc7ff; }
 .disk-row + .disk-row { margin-top: 12px; }
-.port-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--card-gap); }
-.port-layout label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; }
-.port-layout .port-result, .port-layout button { grid-column: 1 / -1; }
-.port-result { display: grid; gap: 5px; min-height: 72px; padding: 13px; border: 1px solid var(--line); border-radius: 14px; background: rgb(255 255 255 / 0.045); }
-.port-result strong, .port-result span { display: block; }
-.port-result span { color: var(--muted); font-size: 12px; }
-.port-result.is-free strong { color: var(--accent); }
-.port-result.is-busy strong, .port-result.is-error strong { color: var(--danger); }
-.port-result.is-pending strong { color: var(--warning); }
-.port-result.is-info strong { color: var(--accent); }
 
 .frame-panel { overflow: hidden; }
 .frame-panel > div { display: flex; align-items: center; gap: 10px; padding: 10px; border-bottom: 1px solid var(--line); }
@@ -664,8 +654,6 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin: 4px 0 
   .metrics { grid-template-columns: repeat(2, minmax(100px, 1fr)); }
   .inline-form, .settings-grid, .appearance-grid, .appearance-section-grid { grid-template-columns: 1fr; }
   .settings-grid label:nth-child(2) { grid-column: auto; }
-  .port-layout { grid-template-columns: 1fr; }
-  .port-layout > * { grid-column: 1 !important; }
 }
 
 /* Kondycja Kontenerów & Logi Modal */
@@ -1024,3 +1012,4 @@ dialog.if-confirm.informator { width: min(720px, calc(100vw - 28px)); }
 .informator-body a { color: var(--accent); text-decoration: none; }
 .informator-body a:hover { text-decoration: underline; }
 .informator .modal-heading h2 { display: flex; align-items: center; gap: 8px; }
+.informator-wiki { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 18px 0 2px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }

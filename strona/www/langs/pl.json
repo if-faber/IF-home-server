@@ -417,7 +417,7 @@
       "close": "Zamknij",
       "h_home": "Strona główna",
       "menu_name": "Menu ⚙️",
-      "menu_text": "(w pasku bocznym i na dole strony) — dodaj link, dodaj sekcję, wygląd, Wyloguj / Odblokuj.",
+      "menu_text": "(w pasku bocznym i na dole strony) — dodaj link, dodaj sekcję, Wyloguj / Odblokuj; „Wygląd (na żywo)” tylko przy palecie „Własny”. Na dole paska ikonki włączonych modułów: Tłumacz i Szybkie notatki.",
       "pages_name": "Strony w menu",
       "pages_text": "(Home, Ulubione…) — na nich sekcje z kafelkami linków.",
       "status_name": "Status serwera",
@@ -436,16 +436,18 @@
       "alerts_name": "Centrum Alertów",
       "alerts_text": "— kontenery, logi, progi temperatur i obciążenia.",
       "homepage_name": "Strony i sekcje",
-      "homepage_text": "— nazwy, kolejność, usuwanie stron, sekcji i linków.",
+      "homepage_text": "— kafel „Strony - Wygląd i zawartość”: nazwy, kolejność, usuwanie stron, sekcji i linków, wielkość kafelków S / M / L.",
       "modules_name": "Moduły",
-      "modules_text": "— Kiosk, Tester portów, Tłumacz (włączany w Ustawieniach ogólnych).",
+      "modules_text": "— Kiosk, Tester portów, Tłumacz, Szybkie notatki. Każdy moduł ma kafel z włącznikiem on/off (zielony — działa, bursztynowy — wyłączony) i swoje ustawienia.",
       "general_name": "Ustawienia ogólne",
-      "general_text": "— tytuł strony, adres strony startowej (nazwa serwera), PIN, wylogowanie po braku aktywności, logo.",
+      "general_text": "— kafle: Wygląd strony (paleta, tytuł, opis, logo i ich wielkość, obraz tła na dzień i noc), Strona (adres strony startowej, język), Bezpieczeństwo (PIN, wylogowanie), Formaty i jednostki.",
       "h_outside": "Poza stroną",
       "dockge_text": "(port 5001) — stosy aplikacji (compose), uruchamianie, logi.",
       "cockpit_text": "(port 9090) — system: aktualizacje Debiana, dyski, udostępnianie plików.",
       "terminal_name": "Terminal serwera:",
-      "terminal_text": "{command} — aktualizacja programu serwera, Upgrade (naprawa i nowe składniki), Stan serwera."
+      "terminal_text": "{command} — aktualizacja programu serwera, Upgrade (naprawa i nowe składniki), Stan serwera.",
+      "wiki_text": "Pełne instrukcje:",
+      "wiki_link": "wiki IdeaForge"
     },
     "messages": {
       "_desc": "Komunikaty — krótkie dymki w rogu strony (np. „Link dodany.”), okienka pytań i podsumowanie kopii / przywracania.",
@@ -506,6 +508,14 @@
       "bkp_msg_backup_unexpected": "Kopia nie powiodła się (szczegóły: journalctl -u if-backup).",
       "bkp_msg_restore_unexpected": "Przywracanie nie powiodło się (szczegóły: journalctl -u if-backup).",
       "restore_all_apps": "wszystkie aplikacje"
+    },
+    "not_found": {
+      "_desc": "Strona 404 — zły adres albo wyłączony moduł",
+      "title": "Nie ma takiej strony",
+      "text": "Ten adres nie prowadzi do żadnej strony serwera.",
+      "module_title": "Moduł jest wyłączony",
+      "module_text": "Ten moduł jest wyłączony. Włączysz go w Zaplecze → Moduły.",
+      "home": "Strona główna"
     }
   },
   "admin": {
@@ -1290,7 +1300,15 @@
       "ports_desc": "Pule portów według rodzaju aplikacji i sprawdzenie, czy port na serwerze jest wolny.",
       "language_name": "Tłumacz",
       "language_desc": "Tłumaczenie strony i Zaplecza, nowe języki, eksport i wgrywanie plików języka.",
-      "off": "Wyłączony"
+      "off": "Wyłączony",
+      "switch_on": "Moduł włączony",
+      "switch_off": "Moduł wyłączony",
+      "switch_on_hint": "Moduł działa na stronie. Wyłączenie ukrywa go, dane zostają.",
+      "switch_off_hint": "Włącz przełącznikiem, aby moduł pojawił się na stronie.",
+      "switched_on": "Moduł włączony.",
+      "switched_off": "Moduł wyłączony — dane zostają na serwerze.",
+      "disabled_note": "Moduł jest wyłączony. Włączysz go przełącznikiem powyżej albo na kaflu w Modułach.",
+      "kiosk_off_note": "Kiosk jest wyłączony — strona /mods/kiosk/ się nie otwiera. Ustawienia kiosku zostają. Włączysz go przełącznikiem powyżej."
     },
     "admin_theme": {
       "_desc": "Wygląd Zaplecza — karta: kolory, czcionki, panele, tapeta, pasek boczny i przyciski, osobno dzień i noc.",
@@ -1380,9 +1398,7 @@
       "never": "nigdy",
       "logo": "Upload logo (PNG/JPG)",
       "save": "Zapisz",
-      "translator": "Moduł „Tłumacz”",
       "translator_tip": "Karta do tłumaczenia strony i zarządzania językami (edytor, nowy język, eksport, wgrywanie pliku). Włączony — ikonka {icon:languages} w menu strony (na dole paska bocznego) i kafel w Modułach. Wybór języka działa także bez modułu.",
-      "translator_on": "Włączony",
       "appearance_title": "Wygląd strony",
       "appearance_note": "Gotowa paleta koloruje stronę i Zaplecze, w dzień i w nocy. „Własny” — kolory ustawiasz sam: w menu strony pojawia się „Wygląd (na żywo)”, a w Zapleczu „Wygląd Zaplecza”. Twoje kolory zostają zapamiętane także wtedy, gdy wybierzesz paletę.",
       "appearance": "Paleta",
@@ -1422,8 +1438,7 @@
       "bg_opacity": "Widoczność obrazu",
       "reset_custom": "Wyzeruj własny",
       "reset_custom_tip": "Odkłada Twój własny wygląd strony i Zaplecza do kopii w folderze konfiguracji (wyglad-kopie) i zaczyna „Własny” od Graphite / Amber. Niczego nie kasuje.",
-      "reset_custom_confirm": "Wyzerować własny wygląd? Obecny wygląd strony i Zaplecza trafi do kopii w folderze konfiguracji (wyglad-kopie), a „Własny” zacznie od Graphite / Amber.",
-      "modules_title": "Moduły"
+      "reset_custom_confirm": "Wyzerować własny wygląd? Obecny wygląd strony i Zaplecza trafi do kopii w folderze konfiguracji (wyglad-kopie), a „Własny” zacznie od Graphite / Amber."
     }
   }
 }

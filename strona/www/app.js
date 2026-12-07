@@ -1712,6 +1712,7 @@ function openInformator() {
           <li><a href="https://${host}:9090" target="_blank" rel="noopener"><strong>Cockpit</strong></a> ${T("cockpit_text")}</li>
           <li><strong>${T("terminal_name")}</strong> ${T("terminal_text").replace("{command}", "<code>sudo if-server</code>")}</li>
         </ul>
+        <p class="informator-wiki">${uiIcon("external", 16)} ${T("wiki_text")} <a href="https://ideaforge.pl/wiki/" target="_blank" rel="noopener"><strong>${T("wiki_link")}</strong></a></p>
       </div>
     </div>`;
   dialog.querySelector("[data-close]").addEventListener("click", () => dialog.close());

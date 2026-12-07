@@ -121,6 +121,7 @@ function renderLanguageTab() {
   return `
     <div class="admin-tab-container">
       <a href="#" class="button module-back-link" data-modules-back>${langT("back")}</a>
+      ${typeof moduleSwitchHtml === "function" ? moduleSwitchHtml("translatorEnabled", t("admin.general.translator_tip")) : ""}
       <section class="admin-section-card">
         <h2>${uiIcon("languages", 22)} ${langT("title")}</h2>
         <p class="settings-note">${langT("intro")}</p>

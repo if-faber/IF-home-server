@@ -402,7 +402,7 @@
       "close": "Close",
       "h_home": "Home page",
       "menu_name": "Menu ⚙️",
-      "menu_text": "(in the sidebar and at the bottom of the page) — add a link, add a section, appearance, Log out / Unlock.",
+      "menu_text": "(in the sidebar and at the bottom of the page) — add a link, add a section, Log out / Unlock; “Appearance (live)” only with the “Custom” palette. At the bottom of the sidebar: icons of the modules that are on — Translator and Quick notes.",
       "pages_name": "Pages in the menu",
       "pages_text": "(Home, Favorites…) — they hold sections with link tiles.",
       "status_name": "Server status",
@@ -421,16 +421,18 @@
       "alerts_name": "Alert center",
       "alerts_text": "— containers, logs, temperature and load thresholds.",
       "homepage_name": "Pages and sections",
-      "homepage_text": "— names, order, deleting pages, sections and links.",
+      "homepage_text": "— the “Pages - Look and content” card: names, order, deleting pages, sections and links, tile size S / M / L.",
       "modules_name": "Modules",
-      "modules_text": "— Kiosk, Port tester, Translator (turned on in General settings).",
+      "modules_text": "— Kiosk, Port tester, Translator, Quick notes. Each module has a card with an on/off switch (green — on, amber — off) and its own settings.",
       "general_name": "General settings",
-      "general_text": "— page title, start page address (server name), PIN, logout after inactivity, logo.",
+      "general_text": "— cards: Site look (palette, title, tagline, logo and their size, background image for day and night), Site (start page address, language), Security (PIN, logout), Formats and units.",
       "h_outside": "Outside the page",
       "dockge_text": "(port 5001) — app stacks (compose), starting, logs.",
       "cockpit_text": "(port 9090) — system: Debian updates, disks, file sharing.",
       "terminal_name": "Server terminal:",
-      "terminal_text": "{command} — update the server program, Upgrade (repair and new components), Server status."
+      "terminal_text": "{command} — update the server program, Upgrade (repair and new components), Server status.",
+      "wiki_text": "Full instructions:",
+      "wiki_link": "IdeaForge wiki"
     },
     "messages": {
       "_desc": "Messages — short notes in the corner of the page (e.g. “Link added.”), confirmation windows and the backup / restore summary.",
@@ -491,6 +493,14 @@
       "bkp_msg_backup_unexpected": "The backup failed (details: journalctl -u if-backup).",
       "bkp_msg_restore_unexpected": "The restore failed (details: journalctl -u if-backup).",
       "restore_all_apps": "all apps"
+    },
+    "not_found": {
+      "_desc": "404 page — wrong address or a module that is off",
+      "title": "Page not found",
+      "text": "This address does not lead to any page on the server.",
+      "module_title": "The module is off",
+      "module_text": "This module is turned off. Turn it on in Admin → Modules.",
+      "home": "Home page"
     }
   },
   "admin": {
@@ -1255,7 +1265,15 @@
       "ports_desc": "Port ranges by app type and a check whether a port on the server is free.",
       "language_name": "Translator",
       "language_desc": "Translating the page and the Admin panel, new languages, exporting and uploading language files.",
-      "off": "Off"
+      "off": "Off",
+      "switch_on": "Module on",
+      "switch_off": "Module off",
+      "switch_on_hint": "The module works on the page. Turning it off hides it; the data stays.",
+      "switch_off_hint": "Turn on the switch to show the module on the page.",
+      "switched_on": "Module turned on.",
+      "switched_off": "Module turned off — the data stays on the server.",
+      "disabled_note": "The module is off. Turn it on with the switch above or on its card in Modules.",
+      "kiosk_off_note": "The kiosk is off — the /mods/kiosk/ page does not open. Kiosk settings stay. Turn it on with the switch above."
     },
     "admin_theme": {
       "_desc": "Admin panel appearance — card: colours, fonts, panels, wallpaper, sidebar and buttons, day and night separately.",
@@ -1345,9 +1363,7 @@
       "never": "never",
       "logo": "Upload logo (PNG/JPG)",
       "save": "Save",
-      "translator": "“Translator” module",
       "translator_tip": "A card for translating the page and managing languages (editor, new language, export, file upload). When on — the {icon:languages} icon in the page menu (bottom of the sidebar) and a tile in Modules. Choosing a language works without the module too.",
-      "translator_on": "On",
       "appearance_title": "Site appearance",
       "appearance_note": "A ready-made palette colours the site and the admin panel, by day and by night. “Custom” — you set the colours yourself: “Appearance (live)” appears in the site menu and “Admin panel appearance” in the admin panel. Your colours are kept even when you pick a palette.",
       "appearance": "Palette",
@@ -1387,8 +1403,7 @@
       "bg_opacity": "Image visibility",
       "reset_custom": "Reset custom",
       "reset_custom_tip": "Moves your own page and Admin panel look to a copy in the configuration folder (wyglad-kopie) and starts “Custom” again from Graphite / Amber. Nothing is deleted.",
-      "reset_custom_confirm": "Reset your custom look? The current page and Admin panel look goes to a copy in the configuration folder (wyglad-kopie), and “Custom” starts again from Graphite / Amber.",
-      "modules_title": "Modules"
+      "reset_custom_confirm": "Reset your custom look? The current page and Admin panel look goes to a copy in the configuration folder (wyglad-kopie), and “Custom” starts again from Graphite / Amber."
     }
   }
 }

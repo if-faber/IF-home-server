@@ -80,6 +80,21 @@ app.use("/icons", express.static(ICONS_DIR, {
     if (/\.svg$/i.test(filePath)) res.setHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox");
   }
 }));
+// Strona 404 (Darek 7.12.2026): zły adres albo wyłączony moduł — www/404.html w kolorach strony.
+function sendNotFoundPage(res, reason = "not-found") {
+  let html = "";
+  try { html = fs.readFileSync(path.join(WWW_DIR, "404.html"), "utf8"); } catch {}
+  if (!html) return res.status(404).type("text").send("404");
+  res.status(404).set("Cache-Control", "no-store").type("html").send(html.replace('data-reason="not-found"', `data-reason="${reason}"`));
+}
+
+// Wyłączony Kiosk: strony kiosku (/mods/kiosk, /mods/kiosk/radio/) dają stronę 404 „Moduł jest wyłączony”;
+// skrypty i ikony zostają — karta Kiosku w Zapleczu je wczytuje.
+app.use("/mods/kiosk", (req, res, next) => {
+  if (!/(^|\/)$|\.html$|^\/radio$/i.test(req.path)) return next();
+  if (loadDashboardSettings().kioskEnabled !== false) return next();
+  sendNotFoundPage(res, "module-off");
+});
 app.use(express.static(WWW_DIR, {
   setHeaders: (res) => {
     res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
@@ -276,6 +291,9 @@ function sanitizeDashboardSettings(input) {
   if (typeof input?.translatorEnabled === "boolean") output.translatorEnabled = input.translatorEnabled;
   // Moduł „Szybkie notatki” (Darek 7.12.2026): włącznik w kaflu „Moduły”; brak wpisu = wyłączony.
   if (typeof input?.notesEnabled === "boolean") output.notesEnabled = input.notesEnabled;
+  // Kiosk i Tester portów (Darek 7.12.2026): włącznik na kaflu w Zaplecze → Moduły; brak wpisu = włączony (były zawsze).
+  if (typeof input?.kioskEnabled === "boolean") output.kioskEnabled = input.kioskEnabled;
+  if (typeof input?.portsEnabled === "boolean") output.portsEnabled = input.portsEnabled;
 
   if (APPEARANCES.includes(input?.appearance)) output.appearance = input.appearance;
   if (input?.background && typeof input.background === "object") output.background = sanitizeSiteBackground(input.background);
@@ -4093,6 +4111,12 @@ app.get("/api/app/version", async (req, res) => {
   } catch {
     res.json({ version: null, local: false });
   }
+});
+
+// Na końcu tras: nieznany adres strony → strona 404 (API zostaje przy odpowiedzi JSON).
+app.use((req, res) => {
+  if (req.method === "GET" && !req.path.startsWith("/api/") && req.accepts("html")) return sendNotFoundPage(res);
+  apiError(res, 404, "not_found", "Nie ma takiego adresu.");
 });
 
 const server = app.listen(PORT, "0.0.0.0", () => {
