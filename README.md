@@ -9,8 +9,8 @@ Part of the **IdeaForge** package.
 - `if-server` — a program that stays on the server (`sudo if-server`): it installs, completes
   and updates all components (similar to KIAUH for Klipper).
 - [`strona/`](strona/) — the server's start page in the browser (`http://<server-address>`),
-  with a PIN-protected Admin panel, server status, alerts, updates, an app installer
-  and backup.
+  with a PIN-protected Admin panel, server status, alerts, updates, an app installer,
+  backup and modules switched on their tiles (Server kiosk, Port tester, Translator, Quick notes).
 
 **Languages:** the `if-server` program speaks English or Polish (chosen on the first screen).
 Since 0.6 the start page and Admin panel are in English or Polish too (Admin panel → General

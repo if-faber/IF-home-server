@@ -1,0 +1,164 @@
+name: My module
+name_native: Mój moduł
+description: One sentence: what the module does.
+description_native: Jedno zdanie: co robi moduł.
+native_language: pl
+version: 1.0.0
+icon: puzzle
+author: Your name
+author_url: https://example.com
+license: MIT
+requires_startpage: 0.8.0
+modal: true
+
+==============================================================================
+ ENGLISH — HOW TO MAKE A MODULE FOR IF-STARTPAGE
+==============================================================================
+
+The lines above are read by the Module Installer. Keep each one in the form
+"field: value". Everything below the line of "=" signs is only a guide for you.
+
+FIELDS
+  name                English name, shown on the module card.
+  name_native         Name in your own language (can be empty).
+  description         English description, shown on the module card.
+  description_native  Description in your own language (can be empty).
+  native_language     Code of your language, e.g. pl, de, cs.
+                      The page shows the native name and description when it
+                      works in this language, otherwise the English ones.
+                      If the English ones are empty, the native ones are shown.
+  version             Version of the module, e.g. 1.0.0. A higher number
+                      means a newer module — the Installer offers an update.
+  icon                Name of a Lucide icon (https://lucide.dev), e.g. monitor.
+  author, author_url  Who made the module and where to find help.
+  license             Licence of the module, e.g. MIT.
+  requires_startpage  The lowest version of the startpage the module works on.
+  modal               true or false. With true the person can open the module
+                      in a window on the start page (switch "Window" on the
+                      module tile). Write false when the module has too much
+                      for a window, e.g. many settings — the switch is then off.
+
+MODULE FOLDER
+  The folder name is the module name: small letters, digits and "_",
+  e.g. my_module. Do not rename the folders inside. Do not add new folders
+  next to them — the Installer will refuse the module. Put your own files
+  that fit nowhere else into custom/.
+
+  install.txt   REQUIRED  this file
+  module.js     REQUIRED  main script of the module
+  module.html   optional  own page of the module (/mods/<module>/)
+  module.css    optional  look of module.html (the card uses the page styles)
+  AGENTS.md     optional  guide for an AI agent: give the package to an agent
+                          and just tell it what the module should do
+
+  langs/    texts of the module: en.json (English) and other languages,
+            e.g. { "hello": "Hello!" } — in module.js: ctx.t("hello")
+  assets/   other files the module needs
+  images/   pictures
+  icons/    own icons (you can also use the icons of the startpage)
+  pages/    more pages of the module
+  css/      more style files
+  js/       more scripts
+  fonts/    fonts
+  sounds/   sounds
+  data/     starting data delivered with the module
+  docs/     guide and screenshots for users
+  vendor/   libraries of other authors, with their licences
+  custom/   your own files for the module
+
+  Every folder has an index.html protection file. Leave it there — it hides
+  the folder contents from browsing. A folder may stay empty.
+
+  The Installer checks only the folders and the main files. What you put
+  inside the folders is up to you.
+
+HOW THE MODULE WORKS WITH THE PAGE
+  The page makes everything common: the tile, switches (on/off, PIN, +menu),
+  the card frame, the menu entry, the PIN window and the texts from langs/.
+  The module only fills its card — see the example in module.js.
+  From the menu the page opens module.html if the module has it,
+  otherwise the card in the Admin panel.
+  The page shows the icon and name above the card — do not repeat them.
+  module.html reads the saved data from /api/mods/<module>/data.
+  Update keeps the data; uninstall removes the module and its data.
+  Details for AI agents: AGENTS.md.
+
+INSTALLING
+  Pack the module folder into a ZIP file and install it in
+  Admin panel -> Modules -> Installer.
+
+==============================================================================
+ POLSKI — JAK ZROBIĆ MODUŁ DO IF-STARTPAGE
+==============================================================================
+
+Linijki na górze czyta Instalator Modułów. Każda ma postać „pole: wartość”.
+Wszystko pod linią ze znaków „=” to tylko instrukcja dla Ciebie.
+
+POLA
+  name                nazwa po angielsku, widoczna na kaflu modułu.
+  name_native         nazwa w Twoim języku (może być pusta).
+  description         opis po angielsku, widoczny na kaflu modułu.
+  description_native  opis w Twoim języku (może być pusty).
+  native_language     kod Twojego języka, np. pl, de, cs.
+                      Strona pokazuje nazwę i opis w Twoim języku, gdy działa
+                      w tym języku, a w każdym innym — angielskie.
+                      Gdy angielskie są puste — pokazuje te w Twoim języku.
+  version             wersja modułu, np. 1.0.0. Wyższy numer to nowszy
+                      moduł — Instalator zaproponuje aktualizację.
+  icon                nazwa ikony Lucide (https://lucide.dev), np. monitor.
+  author, author_url  kto zrobił moduł i gdzie szukać pomocy.
+  license             licencja modułu, np. MIT.
+  requires_startpage  najniższa wersja strony startowej, na której moduł działa.
+  modal               true albo false. Przy true można otworzyć moduł w okienku
+                      na stronie głównej (przełącznik „Okienko” na kaflu
+                      modułu). Wpisz false, gdy moduł ma za dużo jak na okienko,
+                      np. wiele ustawień — przełącznik jest wtedy zablokowany.
+
+FOLDER MODUŁU
+  Nazwa folderu to nazwa modułu: małe litery, cyfry i „_”, np. my_module.
+  Nie zmieniaj nazw folderów w środku. Nie dodawaj obok nich nowych folderów
+  — Instalator nie przepuści takiego modułu. Własne pliki, które nigdzie
+  nie pasują, wkładaj do custom/.
+
+  install.txt   WYMAGANY  ten plik
+  module.js     WYMAGANY  główny skrypt modułu
+  module.html   może być  własna strona modułu (/mods/<moduł>/)
+  module.css    może być  wygląd module.html (karta używa stylów strony)
+  AGENTS.md     może być  instrukcja dla agenta AI: podepnij paczkę pod agenta
+                          i powiedz mu tylko, co moduł ma robić
+
+  langs/    napisy modułu: en.json (angielski) i inne języki,
+            np. { "hello": "Cześć!" } — w module.js: ctx.t("hello")
+  assets/   inne pliki potrzebne modułowi
+  images/   obrazki
+  icons/    własne ikony (możesz też używać ikon strony startowej)
+  pages/    kolejne strony modułu
+  css/      kolejne pliki stylów
+  js/       kolejne skrypty
+  fonts/    czcionki
+  sounds/   dźwięki
+  data/     dane startowe dostarczane z modułem
+  docs/     instrukcja i zrzuty ekranu dla użytkownika
+  vendor/   biblioteki innych autorów, z ich licencjami
+  custom/   Twoje własne pliki do modułu
+
+  W każdym folderze jest plik zabezpieczający index.html. Zostaw go — ukrywa
+  zawartość folderu przed podglądem. Folder może zostać pusty.
+
+  Instalator sprawdza tylko foldery i pliki główne. Co włożysz do środka
+  folderów — Twoja sprawa.
+
+JAK MODUŁ WSPÓŁPRACUJE ZE STRONĄ
+  Strona robi wszystko, co wspólne: kafel, przełączniki (wł./wył., PIN,
+  +menu), ramkę karty, pozycję w menu, okienko PIN i napisy z langs/.
+  Moduł wypełnia tylko swoją kartę — przykład w module.js.
+  Z menu strona otwiera module.html, jeśli moduł go ma, a jeśli nie —
+  kartę w Zapleczu.
+  Ikonę i nazwę nad kartą pokazuje strona — nie powtarzaj ich.
+  module.html czyta zapisane dane z /api/mods/<moduł>/data.
+  Aktualizacja zachowuje dane; odinstalowanie usuwa moduł i jego dane.
+  Szczegóły dla agentów AI: AGENTS.md.
+
+INSTALACJA
+  Spakuj folder modułu do pliku ZIP i zainstaluj go w
+  Zaplecze -> Moduły -> Instalator.

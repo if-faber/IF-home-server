@@ -219,13 +219,17 @@ function ifAlert(message, options = {}) {
   return ifDialog(message, { title: uiT("info_title"), cancel: false, ...options });
 }
 
-// ─── Zamek czasowy: wylogowanie po braku aktywności (Darek 10.11.2026) ──────────
-// Ustawienie: Zaplecze → Ustawienia ogólne (5 / 15 / 30 / 60 min albo „Nigdy”), domyślnie 30 min.
-// Ostatnia aktywność (ruch myszy, klawiatura, dotyk) jest wspólna dla wszystkich kart przeglądarki.
-// Klucze zapamiętanego PIN-u takie same jak w app.js / shared.js (get/set/clearStoredAdminPin).
+// ─── Zamek czasowy: sesja Zaplecza wygasa po stałym czasie (Darek 9.12.2026) ─────
+// Wcześniej (10.11.2026) wylogowanie po braku aktywności; od 9.12.2026 — bez względu na aktywność.
+// Ustawienie: Zaplecze → Ustawienia ogólne (10 / 15 / 30 / 45 / 60 min), domyślnie 30 min.
+// Sesja liczy się od wpisania PIN-u (setStoredAdminPin zapisuje „ifs.lastActivity” — klucz z dawnego zamka,
+// dziś znaczy „początek sesji”), wspólnie dla wszystkich kart przeglądarki. Minutę przed końcem pasek
+// w nagłówku „Sesja wygasa za 1 min” z przyciskiem „Restartuj” — sesja liczy się od nowa.
 const IDLE_ACTIVITY_KEY = "ifs.lastActivity";
 const IDLE_MINUTES_KEY = "ifs.autoLogoutMinutes";
 const IDLE_DEFAULT_MINUTES = 30;
+const IDLE_CHOICES = [10, 15, 30, 45, 60];
+const IDLE_WARN_MS = 60000;
 
 function idleStore(action, key, value) {
   try {
@@ -236,9 +240,8 @@ function idleStore(action, key, value) {
 }
 
 function idleMinutes() {
-  const saved = idleStore("get", IDLE_MINUTES_KEY);
-  const minutes = Number(saved);
-  return saved !== null && Number.isFinite(minutes) ? minutes : IDLE_DEFAULT_MINUTES;
+  const minutes = Number(idleStore("get", IDLE_MINUTES_KEY));
+  return IDLE_CHOICES.includes(minutes) ? minutes : IDLE_DEFAULT_MINUTES;
 }
 
 function idleHasPin() {
@@ -250,51 +253,67 @@ function idleTouch() {
   idleStore("set", IDLE_ACTIVITY_KEY, String(Date.now()));
 }
 
-// Czy minął czas? Zwraca liczbę minut, po których wylogowano, albo 0.
-function idleExpired() {
-  const minutes = idleMinutes();
-  if (!minutes || !idleHasPin()) return 0;
-  const last = Number(idleStore("get", IDLE_ACTIVITY_KEY)) || 0;
-  if (!last) { idleTouch(); return 0; }
-  return Date.now() - last > minutes * 60000 ? minutes : 0;
+// Ile milisekund zostało do końca sesji (Infinity, gdy nikt nie jest zalogowany).
+function idleRemaining() {
+  if (!idleHasPin()) return Infinity;
+  const start = Number(idleStore("get", IDLE_ACTIVITY_KEY)) || 0;
+  if (!start) { idleTouch(); return idleMinutes() * 60000; }
+  return start + idleMinutes() * 60000 - Date.now();
 }
 
-// Przy wczytaniu strony — zanim strona albo Zaplecze użyje zapamiętanego PIN-u: po długiej przerwie
+// Przy wczytaniu strony — zanim strona albo Zaplecze użyje zapamiętanego PIN-u: po końcu sesji
 // (np. przeglądarka zamknięta na noc) PIN jest zapominany od razu.
 (function idleStartupCheck() {
-  if (!idleExpired()) return;
+  if (idleRemaining() > 0) return;
   try {
     localStorage.removeItem("myhome.admin.pin");
     sessionStorage.removeItem("homedash.admin.pin");
   } catch {}
-  idleTouch();
 })();
+
+// Pasek „Sesja wygasa za 1 min · Restartuj” w nagłówku (strona: nad paskami alarmów, Zaplecze: na górze treści).
+function idleWarning(show) {
+  let bar = document.querySelector("#sessionWarning");
+  if (!show) { if (bar) bar.remove(); return; }
+  if (bar) return;
+  bar = document.createElement("div");
+  bar.id = "sessionWarning";
+  bar.className = "incident-bar warning session-warning";
+  bar.setAttribute("role", "alert");
+  bar.innerHTML = `<span class="incident-bar-icon">${uiIcon("clock", 22)}</span>
+    <span class="incident-bar-text"><strong>${t("page.header.session_expiring")}</strong></span>
+    <button type="button" class="incident-bar-btn" data-session-restart>${t("page.header.session_restart")}</button>`;
+  bar.querySelector("[data-session-restart]").addEventListener("click", () => {
+    idleTouch();
+    idleWarning(false);
+  });
+  const pageAlert = document.querySelector("#headerAlert");
+  if (pageAlert) pageAlert.before(bar);
+  else (document.querySelector(".admin-main") || document.body).prepend(bar);
+}
 
 // Włączenie zamka na stronie / w Zapleczu. onLock(minuty) — co pokazać po wylogowaniu.
 function initIdleLock(onLock) {
   const check = () => {
-    const minutes = idleExpired();
-    if (!minutes) return false;
-    if (typeof clearStoredAdminPin === "function") clearStoredAdminPin();
-    idleTouch();
-    onLock(minutes);
-    return true;
+    const left = idleRemaining();
+    if (left <= 0) {
+      idleWarning(false);
+      if (typeof clearStoredAdminPin === "function") clearStoredAdminPin();
+      onLock(idleMinutes());
+      return;
+    }
+    idleWarning(left <= IDLE_WARN_MS);
   };
-  let lastWrite = 0;
-  const activity = () => {
-    const now = Date.now();
-    if (now - lastWrite < 5000) return;
-    lastWrite = now;
-    if (!check()) idleTouch();
-  };
-  ["mousemove", "mousedown", "keydown", "touchstart", "wheel"].forEach((name) => window.addEventListener(name, activity, { passive: true }));
-  setInterval(check, 20000);
+  setInterval(check, 5000);
+  // Inna karta zrestartowała albo zakończyła sesję — od razu ten sam stan tutaj.
+  window.addEventListener("storage", (event) => { if (event.key === IDLE_ACTIVITY_KEY || event.key === "myhome.admin.pin") check(); });
   // Aktualne ustawienie z serwera (bez PIN-u) — zapamiętane na następne wczytanie.
   fetch("/api/dashboard/settings").then((res) => res.json()).then((data) => {
     const minutes = Number(data?.settings?.autoLogoutMinutes);
-    idleStore("set", IDLE_MINUTES_KEY, String([0, 5, 15, 30, 60].includes(minutes) ? minutes : IDLE_DEFAULT_MINUTES));
+    idleStore("set", IDLE_MINUTES_KEY, String(IDLE_CHOICES.includes(minutes) ? minutes : IDLE_DEFAULT_MINUTES));
     check();
   }).catch(() => {});
+  check();
 }
 
 // ─── Teksty z serwera w wybranym języku (USTALENIA 11.11.2026) ───────────────────

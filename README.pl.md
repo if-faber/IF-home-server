@@ -9,8 +9,8 @@ Część pakietu **IdeaForge**.
 - `if-server` — program, który zostaje na serwerze (`sudo if-server`): instaluje, uzupełnia
   i aktualizuje wszystkie składniki (podobnie jak KIAUH dla Klippera).
 - [`strona/`](strona/) — strona startowa serwera w przeglądarce (`http://<adres-serwera>`),
-  z Zapleczem (PIN), stanem serwera, alertami, aktualizacjami, Instalatorem aplikacji
-  i kopią zapasową.
+  z Zapleczem (PIN), stanem serwera, alertami, aktualizacjami, Instalatorem aplikacji,
+  kopią zapasową i modułami włączanymi na kaflach (Kiosk, Tester portów, Tłumacz, Szybkie notatki).
 
 **Języki:** program `if-server` mówi po polsku albo po angielsku (wybór na pierwszym ekranie).
 Od 0.6 strona startowa i Zaplecze też są po polsku albo po angielsku (Zaplecze → Ustawienia

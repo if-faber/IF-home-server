@@ -1,7 +1,8 @@
 # IF-startpage
 
 Samodzielna, lekka strona startowa domowego serwera: Strona Główna z kafelkami usług,
-Zaplecze administracyjne chronione PIN-em i Kiosk statusu serwera.
+Zaplecze administracyjne chronione PIN-em i moduły (Kiosk statusu serwera, Tester portów, Tłumacz,
+Szybkie notatki).
 Część pakietu **Idea Forge** dla serwerów domowych.
 
 > **Nazwa:** projekt nazywa się `IF-startpage`, a nie „Homepage”, żeby nie mylić go
@@ -24,10 +25,13 @@ strony (0.3.1, 0.3.2…).
   Zaplecze, blokada edycji), menu ⚙️ na dole strony (dodaj link, dodaj sekcję, Zarządzanie),
   chowany pasek boczny, kafelki CPU i RAM w nagłówku (kolor wg progów) i dzwonek alertów.
   Awarie i przekroczone progi temperatur pokazuje pasek na górze strony (zamykany ✕).
-  Ikonka **?** w pasku bocznym — **Informator**: skrócona obsługa, gdzie co jest.
+  Ikonka **?** w pasku bocznym — **Informator**: skrócona obsługa, gdzie co jest, na dole odnośnik
+  do instrukcji na [wiki IdeaForge](https://ideaforge.pl/wiki/).
   Ikonka tłumacza <img src="docs/ikony/tlumacz.svg" alt="ikonka tłumacza" height="16"> (gdy włączony Tłumacz) — tłumaczenie strony.
+  Ikonka **Szybkich notatek** (gdy włączone) — Dodaj i Notatki.
 - **Zaplecze** (chronione PIN-em, tryb dzień/noc wspólny ze Stroną Główną):
-  - Ustawienia ogólne — m.in. **język strony** (angielski, polski, własne) i włącznik Tłumacza,
+  - Ustawienia ogólne — m.in. wygląd strony (paleta, obraz tła dzień/noc), **język strony** (angielski,
+    polski, własne), PIN, formaty i jednostki,
   - Centrum Alertów — stan kontenerów, temperatury, RAM, dyski, logi kontenerów;
     progi temperatur dla każdego czujnika i progi obciążenia CPU/RAM,
   - Statystyki Live — CPU, temperatury wszystkich czujników, RAM, dyski, sieć, procesy,
@@ -36,9 +40,12 @@ strony (0.3.1, 0.3.2…).
     sprawdzenie, przy błędzie powrót z danymi),
   - Aplikacje → Instalator — dostosowuje compose aplikacji do serwera i zakłada ją,
   - Kopia zapasowa i przywracanie,
-  - Moduły (Kiosk, Tester portów, Tłumacz), edytor wyglądu Zaplecza (osobno dzień i noc).
-- **Kiosk statusu serwera** — Status serwera, Live (zużycie per kontener),
-  Status kontenerów, Radio.
+  - Moduły (Kiosk, Tester portów, Tłumacz, Szybkie notatki) — każdy z włącznikiem, opis niżej,
+  - edytor wyglądu Zaplecza (osobno dzień i noc, przy palecie „Własny”).
+- **Kiosk statusu serwera** (`http://adres-serwera/mods/kiosk/`) — Status serwera, Live (zużycie
+  per kontener), Status kontenerów, Radio.
+- **Strona 404** w kolorach strony — przy złym adresie („Nie ma takiej strony”) i przy stronie
+  wyłączonego modułu („Moduł jest wyłączony”), z przyciskiem „Strona główna”.
 
 ## Wymagania
 
@@ -242,14 +249,33 @@ Kopie robi serwer (zadanie `if-backup`, ustawia je `if-server`) według Twoich u
 
 Brak kopii, kopia za stara albo nieudana — alert w Centrum Alertów.
 
+## Moduły (Zaplecze → Moduły)
+
+Każdy moduł ma swój folder `www/mods/<moduł>/` (kod, style, napisy w `langs/`), swój kafel w Zapleczu → Moduły
+i włącznik on/off — na kaflu i w ustawieniach modułu. Kafel włączonego modułu ma zieloną ramkę, wyłączonego —
+bursztynową i czerwony napis „Wyłączony”. Ustawienie zapisuje się w `config/dashboard.json`.
+
+| Moduł | Folder | Włącznik (`dashboard.json`) | Po włączeniu | Fabrycznie |
+|---|---|---|---|---|
+| Kiosk | `mods/kiosk/` | `kioskEnabled` | strona `/mods/kiosk/` (wyłączony — strona 404) | włączony |
+| Tester portów | `mods/ports/` | `portsEnabled` | karta w Zapleczu → Moduły | włączony |
+| Tłumacz | `mods/language/` | `translatorEnabled` | ikonka tłumacza na stronie i karta w Modułach | wyłączony |
+| Szybkie notatki | `mods/notes/` | `notesEnabled` | ikonka notatek na stronie i karta w Modułach | wyłączony |
+
+**Szybkie notatki** — ikonka w menu strony: **Dodaj** i **Notatki**. Notatka ma treść, tag i flagę „ważne”;
+lista z wyszukiwarką, kopiowaniem, edycją i usuwaniem (✕). Przeglądanie i dodawanie bez PIN-u.
+Ustawienia (maks. znaków, maks. notatek, życie notatki do 90 dni) — Zaplecze → Moduły → Szybkie notatki.
+Po przekroczeniu limitu znika najstarsza notatka bez flagi; notatki z flagą usuwa się tylko ręcznie.
+Notatki leżą w `config/notatki.json`, więc obejmuje je kopia zapasowa.
+
 ## Języki i Tłumacz (Zaplecze → Ustawienia ogólne, Moduły → Tłumacz)
 
 Strona i Zaplecze są **po angielsku albo po polsku** — wybór w Ustawieniach ogólnych → Język / Language
 (jeden dla całości). Angielski jest językiem bazowym: napis bez tłumaczenia pokazuje się po angielsku.
 Tego, co wpisujesz sam (tytuł, nazwy stron, sekcji i linków), nie tłumaczymy.
 
-Inne języki dodajesz w module **Tłumacz** (włącznik w Ustawieniach ogólnych; potem kafel w Modułach
-i ikonka tłumacza <img src="docs/ikony/tlumacz.svg" alt="ikonka tłumacza" height="16"> na Stronie Głównej):
+Inne języki dodajesz w module **Tłumacz** (włącznik na jego kaflu w Zapleczu → Moduły; po włączeniu karta
+w Modułach i ikonka tłumacza <img src="docs/ikony/tlumacz.svg" alt="ikonka tłumacza" height="16"> na Stronie Głównej):
 
 - **lista języków** z postępem tłumaczenia, **eksport** i **usuwanie** (do `config/langs/deleted`, da się odzyskać),
 - **nowy język** (kod i nazwa), **wgranie pliku** języka, **wzór angielski** (`en.json`) do tłumaczenia poza stroną,
@@ -293,7 +319,7 @@ W Zaplecze → Centrum alertów:
 
 ## Dokumentacja i pytania
 
-Pełna dokumentacja krok po kroku, ze zdjęciami, jest w przygotowaniu.
+Instrukcje krok po kroku, ze zdjęciami, powstają na [wiki IdeaForge](https://ideaforge.pl/wiki/).
 Coś jest niejasne albo nie działa? Zgłoś to w [Issues](https://github.com/if-faber/IF-home-server/issues).
 Odpowiadam zwykle raz w tygodniu.
 

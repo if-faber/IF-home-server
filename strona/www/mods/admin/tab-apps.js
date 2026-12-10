@@ -5,6 +5,18 @@
 // Napisy karty (plan „Język”, Etap 3): sekcja admin.apps; błędy z serwera: admin.messages.
 const appsT = (key, vars) => escapeHtml(t(`admin.apps.${key}`, vars));
 
+// Pule portów hosta wg kategorii aplikacji. Do 0.8.0 brane z Testera portów; Tester jest teraz paczką
+// (ports.zip), więc Instalator ma własną kopię listy (Darek 9.12.2026). Nazwy: admin.apps.cat_<id>.
+const APP_PORT_RANGES = {
+  system: { label: "System & Sieć", range: "2000-2099" },
+  dashboard: { label: "Dashboard & Aplikacje", range: "3000-3099" },
+  media: { label: "Media & Galeria", range: "4000-4099" },
+  administracja: { label: "Administracja & Narzędzia", range: "5000-5099" },
+  monitoring: { label: "Monitoring & ESP", range: "6000-6099" },
+  ha_iot: { label: "Smart Home & IoT", range: "7000-7099" },
+  ai_testy: { label: "Dokumentacja & Usługi", range: "8000-8099" }
+};
+
 const APPS_SUBTABS = [
   { id: "updates", label: "sub_updates", icon: "refresh" },
   { id: "installer", label: "sub_installer", icon: "plus" }
@@ -59,9 +71,8 @@ function installerChangeText(text, index) {
 }
 
 function renderAppsInstaller() {
-  const categories = typeof PORT_HINTS === "object" ? PORT_HINTS : {};
-  const options = Object.entries(categories).map(([id, hint]) =>
-    `<option value="${escapeHtml(id)}"${id === installerDraft.category ? " selected" : ""}>${escapeHtml(typeof portHintLabel === "function" ? portHintLabel(id, "admin.apps") : hint.label)} (${escapeHtml(hint.range)})</option>`).join("");
+  const options = Object.entries(APP_PORT_RANGES).map(([id, hint]) =>
+    `<option value="${escapeHtml(id)}"${id === installerDraft.category ? " selected" : ""}>${escapeHtml(IF_I18N.has(`admin.apps.cat_${id}`) ? t(`admin.apps.cat_${id}`) : hint.label)} (${escapeHtml(hint.range)})</option>`).join("");
   return `
       <section class="admin-section-card installer">
         <h2>${uiIcon("plus", 22)} ${appsT("inst_title")}</h2>
@@ -133,7 +144,7 @@ function bindInstallerEvents() {
           name: installerDraft.name,
           compose: installerDraft.compose,
           env: installerDraft.env,
-          range: PORT_HINTS[installerDraft.category]?.range,
+          range: APP_PORT_RANGES[installerDraft.category]?.range,
           host: (state.settings || {}).defaultHost || window.location.hostname,
           timeZone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { return ""; } })()
         })

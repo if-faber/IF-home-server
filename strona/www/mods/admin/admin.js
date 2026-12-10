@@ -2,7 +2,7 @@
 
 const state = {
   adminPin: null,
-  activeTab: "homepage", // helper, alerts, homepage, modules, kiosk, apps, admin-theme
+  activeTab: "homepage", // helper, alerts, homepage, modules, apps, admin-theme
   theme: {},
   settings: {},
 
@@ -12,11 +12,11 @@ const state = {
 
 window.state = state;
 
-const TAB_IDS = ["helper", "alerts", "live", "homepage", "modules", "kiosk", "ports", "language", "notes", "apps", "backup", "admin-theme"];
+const TAB_IDS = ["helper", "alerts", "live", "homepage", "modules", "widgets", "language", "notes", "apps", "backup", "configs", "quantum", "siec", "admin-theme"];
 
 // Zakładki-moduły dostępne wyłącznie przez hub "Moduły" (tab-modules.js) —
 // nie mają własnego przycisku w sidebarze, więc podświetlają przycisk "tab-modules".
-const MODULE_SUBTAB_IDS = ["kiosk", "ports", "language", "notes"];
+const MODULE_SUBTAB_IDS = ["widgets", "language", "notes"];
 
 // Moduł „Tłumacz” (mods/language) — skrypt wczytywany dopiero przy otwarciu karty i tylko gdy moduł jest włączony.
 const TRANSLATOR_SCRIPT = "../language/language.js?v=0.7-m1";
@@ -68,7 +68,9 @@ function switchTab(tabId) {
   state.activeTab = tabId;
   sessionStorage.setItem("homedash.admin.activeTab", tabId);
 
-  const activeNavId = MODULE_SUBTAB_IDS.includes(tabId) ? "modules" : tabId;
+  // Strony konfiguracji aplikacji (Quantum…) podświetlają w menu „Konfiguracje”.
+  const CONFIG_SUBTAB_IDS = ["quantum", "siec"];
+  const activeNavId = MODULE_SUBTAB_IDS.includes(tabId) ? "modules" : CONFIG_SUBTAB_IDS.includes(tabId) ? "configs" : tabId;
   TAB_IDS.forEach((id) => {
     const btn = document.querySelector(`#tab-${id}`);
     if (btn) btn.classList.toggle("active", id === activeNavId);
@@ -101,26 +103,11 @@ function switchTab(tabId) {
     setTabTitle("modules", t("admin.sidebar.title_modules"));
     content.innerHTML = renderModulesHubTab();
     bindModulesHubEvents();
-  } else if (tabId === "kiosk") {
-    setTabTitle("modules", t("admin.sidebar.title_kiosk"));
-    if (!moduleIsOn("kioskEnabled")) {
-      content.innerHTML = renderModuleDisabled("monitor", t("admin.sidebar.title_kiosk"), "kioskEnabled", t("admin.modules.kiosk_desc"), t("admin.modules.kiosk_off_note"));
-      bindModulesBackLink();
-    } else {
-      content.innerHTML = renderKioskTab();
-      bindKioskEvents();
-    }
-    bindModuleSwitches();
-  } else if (tabId === "ports") {
-    setTabTitle("modules", t("admin.sidebar.title_ports"));
-    if (!moduleIsOn("portsEnabled")) {
-      content.innerHTML = renderModuleDisabled("search", t("admin.sidebar.title_ports"), "portsEnabled", t("admin.modules.ports_desc"));
-      bindModulesBackLink();
-    } else {
-      content.innerHTML = renderPortsTab();
-      bindPortsEvents();
-    }
-    bindModuleSwitches();
+  } else if (tabId === "widgets") {
+    // Tablica widżetów (mods/widgets, Darek 9.12.2026): zakładki Widżety i Ustawienia.
+    setTabTitle("columns", t("mods.widgets.title"));
+    content.innerHTML = renderWidgetsTab();
+    bindWidgetsTabEvents();
   } else if (tabId === "notes") {
     // Szybkie notatki (Darek 7.12.2026): włącznik, lista i ustawienia; wyłączony moduł — sam włącznik.
     setTabTitle("sticky-note", t("mods.notes.title"));
@@ -156,6 +143,21 @@ function switchTab(tabId) {
     setTabTitle("save", t("admin.sidebar.title_backup"));
     content.innerHTML = renderBackupTab();
     bindBackupEvents();
+  } else if (tabId === "configs") {
+    // Konfiguracje (Darek 10.12.2026): kafelki aplikacji serwera (mods/admin/tab-configs.js).
+    setTabTitle("sliders-horizontal", t("admin.sidebar.title_configs"));
+    content.innerHTML = renderConfigsTab();
+    bindConfigsTabEvents();
+  } else if (tabId === "quantum") {
+    // Konfiguracje → kafelek Quantum: panel z zakładkami (mods/quantum).
+    setTabTitle("folder-open", t("mods.quantum.title"));
+    content.innerHTML = renderQuantumTab();
+    bindQuantumTabEvents();
+  } else if (tabId === "siec") {
+    // Konfiguracje → kafelek Sieć domowa: krąg domowych serwerów (mods/siec).
+    setTabTitle("monitor", t("mods.siec.title"));
+    content.innerHTML = renderSiecTab();
+    bindSiecTabEvents();
   } else if (tabId === "admin-theme") {
     setTabTitle("appearance", t("admin.sidebar.title_admin_theme"));
     content.innerHTML = renderAdminThemeTab();

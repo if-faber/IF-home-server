@@ -1,0 +1,117 @@
+/* mods/widgets/board.css — moduł „Tablica widżetów”: tablica na widżety po prawej (Darek 9.12.2026): ciemna szyba z kratownicą 6 kratek, chowana,
+   wysuwana chwytakiem w połowie prawej krawędzi. */
+:root { --widget-board-width: min(960px, calc(100vw - 48px)); }
+
+.widget-board {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 25;
+  width: var(--widget-board-width);
+  padding: 22px;
+  box-sizing: border-box;
+  border-left: 1px solid var(--line);
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(var(--glass-blur, 14px)) saturate(var(--glass-saturation, 100%));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px)) saturate(var(--glass-saturation, 100%));
+  box-shadow: -18px 0 40px rgb(0 0 0 / 0.35);
+  transform: translateX(100%);
+  visibility: hidden;
+  transition: transform .28s ease, visibility 0s linear .28s;
+}
+.widget-board.is-open { transform: translateX(0); visibility: visible; transition: transform .28s ease, visibility 0s; }
+
+.widget-board { --wb-cols: 6; --wb-gap: 12px; }
+/* Kratownica jak w Androidzie (Darek 9.12.2026): 6 kwadratowych kratek w poprzek, rzędy w dół.
+   Widżet: grid-column: span <szer>; grid-row: span <wys> (1x1, 2x1, 3x2…). Puste kratki tylko pokazują siatkę. */
+.widget-board-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--wb-cols), minmax(0, 1fr));
+  grid-auto-rows: calc((var(--widget-board-width) - 44px - (var(--wb-cols) - 1) * var(--wb-gap)) / var(--wb-cols));
+  gap: var(--wb-gap);
+  height: 100%;
+  align-content: start;
+  overflow: auto;
+}
+.widget-board-cell {
+  border: 1px dashed rgb(255 255 255 / 0.10);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.025);
+}
+
+/* Widżet na tablicy: ta sama szyba, trochę jaśniejsza; zajmuje w × h kratek. */
+.wb-widget {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--text);
+  overflow: hidden;
+}
+.wb-widget { align-content: center; justify-items: center; text-align: center; }
+.wb-clock-time { font-size: clamp(32px, 4.2vw, 52px); font-weight: 800; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.wb-clock-date { color: var(--muted); font-size: 13px; font-weight: 700; }
+/* Wielka tylko pierwsza litera („Środa, 9 grudnia”), nie każdego słowa. */
+.wb-clock-date::first-letter { text-transform: uppercase; }
+
+.wb-weather { gap: 4px; }
+.wb-weather-place { color: var(--muted); font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+.wb-weather-main { display: flex; align-items: center; gap: 10px; }
+.wb-weather-emoji { font-size: 34px; line-height: 1; }
+.wb-weather-temp { font-size: clamp(28px, 3.6vw, 44px); font-weight: 800; line-height: 1; color: var(--accent); }
+.wb-weather-desc, .wb-weather-note { color: var(--muted); font-size: 13px; font-weight: 700; }
+
+.wb-rates { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+.wb-rate { display: grid; gap: 2px; }
+.wb-rate span { color: var(--muted); font-size: 12px; font-weight: 800; }
+.wb-rate strong { color: var(--accent); font-size: clamp(18px, 2.2vw, 26px); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+.wb-camera { padding: 0; place-items: center; }
+.wb-camera-img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.wb-camera-img[hidden] { display: none; }
+.wb-camera .wb-weather-note { padding: 14px; }
+
+.wb-wpsite { align-content: start; justify-items: stretch; text-align: left; gap: 6px; }
+.wb-wpsite .wb-weather-place { text-align: center; }
+.wb-wp-head { color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
+.wb-wp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.wb-wp-list li { display: flex; justify-content: space-between; gap: 10px; min-width: 0; font-size: 13px; font-weight: 700; }
+.wb-wp-list a { color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-wp-list a:hover { color: var(--accent); }
+.wb-wp-list span { color: var(--muted); flex: none; font-size: 12px; }
+.wb-wp-muted { color: var(--muted); }
+
+/* Chwytak — wąski uchwyt na prawej krawędzi, w połowie wysokości; przy otwartej tablicy jedzie z nią. */
+.widget-board-handle {
+  position: fixed;
+  top: 50%;
+  right: 0;
+  z-index: 26;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 88px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-right: 0;
+  border-radius: 12px 0 0 12px;
+  background: rgb(0 0 0 / 0.55);
+  backdrop-filter: blur(var(--glass-blur, 14px));
+  -webkit-backdrop-filter: blur(var(--glass-blur, 14px));
+  color: var(--sidebar-toggle-color, var(--accent));
+  cursor: pointer;
+  transform: translateY(-50%);
+  transition: right .28s ease, color .16s ease, width .16s ease;
+}
+.widget-board-handle:hover { width: 28px; color: var(--lolli-hover, var(--accent)); }
+.widget-board-handle.is-open { right: var(--widget-board-width); }
+
+@media (max-width: 700px) {
+  .widget-board { padding: 14px; --wb-gap: 8px; }
+  .widget-board-grid { grid-auto-rows: calc((var(--widget-board-width) - 28px - (var(--wb-cols) - 1) * var(--wb-gap)) / var(--wb-cols)); }
+}

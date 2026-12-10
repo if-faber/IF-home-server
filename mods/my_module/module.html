@@ -1,0 +1,29 @@
+<!doctype html>
+<!-- module.html — own page of the module, opened at /mods/<module>/ (OPTIONAL).
+     Delete it if the module has no own page. More pages go to pages/.
+     It has no ctx: data from /api/mods/<module>/data, language from /lang.js (see AGENTS.md).
+     module.html — własna strona modułu pod adresem /mods/<moduł>/ (MOŻE BYĆ).
+     Usuń, jeśli moduł nie ma własnej strony. Więcej stron — w pages/.
+     Nie ma ctx: dane z /api/mods/<moduł>/data, język z /lang.js (zob. AGENTS.md). -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My module</title>
+  <link rel="stylesheet" href="module.css">
+  <script src="/lang.js"></script>
+</head>
+<body>
+  <h1 id="hello">My module</h1>
+  <script>
+    (async () => {
+      const code = window.IF_LANG?.code || "en";
+      const load = async (file) => { try { const r = await fetch(file); return r.ok ? await r.json() : {}; } catch { return {}; } };
+      const texts = { ...(await load("langs/en.json")), ...(code === "en" ? {} : await load(`langs/${code}.json`)) };
+      const data = await load("/api/mods/my_module/data");   // what the card saved with ctx.save()
+      document.documentElement.lang = code;
+      document.querySelector("#hello").textContent = texts.hello || "My module";
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+name: NBP exchange rates
+name_native: Kursy walut NBP
+description: Average euro and dollar rate, NBP table A.
+description_native: Średni kurs euro i dolara, tabela A NBP.
+native_language: pl
+version: 1.0.0
+icon: dollar-sign
+author: Idea Forge
+author_url: https://ideaforge.pl
+license: MIT
+type: widget
+requires_startpage: 0.8.0
+
+==============================================================================
+Widżet wbudowany w moduł Tablica widżetów (IF-Home-Server) — wzór dla autorów widżetów.
+Folder widżetu: install.txt (pola nad linią „=”) i widget.js, który woła IFWidgets.add("<rodzaj>", {...}).

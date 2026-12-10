@@ -544,6 +544,107 @@ function renderNavigation() {
     });
     nav.appendChild(button);
   });
+
+  renderModulesMenu(nav);
+}
+
+// Przycisk „Moduły” w menu strony (Darek 9.12.2026): pod stronami, nad stopką, za kreską. Kliknięcie nazwy prowadzi
+// na stronę Moduły w Zapleczu, strzałka rozwija listę modułów z włączonym „+menu” (Zaplecze → Moduły, kafel).
+// Włącznik modułu jest nadrzędny — wyłączony moduł nie pokazuje się na liście.
+// Lista modułów na razie tutaj; po Instalatorze Modułów przyjdzie z install.txt każdego modułu.
+const PAGE_MODULES = [
+  { id: "language", icon: "languages", on: () => dashboardConfig.translatorEnabled === true, href: "./mods/admin/?tab=language" },
+  { id: "notes", icon: "sticky-note", on: () => dashboardConfig.notesEnabled === true, href: "./mods/admin/?tab=notes",
+    open: () => (typeof openNotesDialog === "function" ? (openNotesDialog(), true) : false) }
+  // Tester portów od 9.12.2026 jest paczką (ports.zip) — przychodzi z listą zainstalowanych modułów.
+];
+let modulesMenuOpen = false;
+// Moduły zainstalowane Instalatorem (Darek 9.12.2026): nazwa i ikona z install.txt; module.html → jego strona,
+// bez niej → karta modułu w Zapleczu.
+let installedPageModules = null;
+
+function loadInstalledPageModules() {
+  if (installedPageModules) return;
+  installedPageModules = [];
+  fetch("/api/mods/installed").then((res) => res.json()).then((data) => {
+    installedPageModules = (Array.isArray(data.modules) ? data.modules : []).map((mod) => ({
+      id: mod.id,
+      icon: mod.icon || "puzzle",
+      label: mod.native_language && window.IF_I18N?.language === mod.native_language && mod.name_native ? mod.name_native : (mod.name || mod.name_native || mod.id),
+      on: () => !(Array.isArray(dashboardConfig.modulesOff) && dashboardConfig.modulesOff.includes(mod.id)),
+      href: mod.hasHtml ? `/mods/${encodeURIComponent(mod.id)}/` : `./mods/admin/?tab=modules&mod=${encodeURIComponent(mod.id)}`,
+      // Przełącznik „Okienko” na kaflu (Darek 9.12.2026): moduł otwiera się w okienku na stronie głównej
+      // (mods/admin/mod-popup.js), chyba że install.txt ma „modal: false”.
+      open() {
+        const inModal = Array.isArray(dashboardConfig.modalModules) && dashboardConfig.modalModules.includes(mod.id);
+        if (!inModal || typeof openModulePopup !== "function" || modulePopupNoModal(mod)) return false;
+        return openModulePopup({ id: mod.id, version: mod.version, hasHtml: mod.hasHtml, label: this.label });
+      }
+    }));
+    if (installedPageModules.length) renderNavigation();
+  }).catch(() => {});
+}
+
+function pageModuleName(id) {
+  for (const key of [`admin.modules.${id}_name`, `mods.${id}.title`]) {
+    if (window.IF_I18N?.has?.(key)) return t(key);
+  }
+  return id;
+}
+
+function renderModulesMenu(nav) {
+  const separator = document.createElement("div");
+  separator.className = "nav-separator nav-separator-modules";
+  nav.appendChild(separator);
+
+  const menuIds = Array.isArray(dashboardConfig.menuModules) ? dashboardConfig.menuModules : [];
+  loadInstalledPageModules();
+  const items = [...PAGE_MODULES, ...(installedPageModules || [])].filter((mod) => menuIds.includes(mod.id) && mod.on());
+
+  const row = document.createElement("div");
+  row.className = "nav-modules-row";
+  const link = document.createElement("a");
+  link.className = "lolli";
+  link.href = "./mods/admin/?tab=modules";
+  link.innerHTML = `<span class="lolli-head">${uiIcon("modules", 18)}</span><span class="lolli-stem"><span>${escapeHtml(t("page.sidebar.modules"))}</span></span>`;
+  row.appendChild(link);
+  if (items.length) {
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "nav-modules-toggle";
+    toggle.setAttribute("aria-expanded", String(modulesMenuOpen));
+    toggle.setAttribute("aria-label", t("page.sidebar.modules_expand"));
+    toggle.title = t("page.sidebar.modules_expand");
+    toggle.innerHTML = uiIcon(modulesMenuOpen ? "chevron-down" : "chevron-right", 18);
+    toggle.addEventListener("click", () => {
+      modulesMenuOpen = !modulesMenuOpen;
+      renderNavigation();
+    });
+    row.appendChild(toggle);
+  }
+  nav.appendChild(row);
+
+  if (!items.length || !modulesMenuOpen) return;
+  const list = document.createElement("div");
+  list.className = "nav-modules-list";
+  items.forEach((mod) => {
+    const item = document.createElement("a");
+    item.className = "lolli";
+    item.href = mod.href;
+    item.innerHTML = `<span class="lolli-head">${uiIcon(mod.icon, 18)}</span><span class="lolli-stem"><span>${escapeHtml(mod.label || pageModuleName(mod.id))}</span></span>`;
+    // Przełącznik „PIN” na kaflu (Darek 9.12.2026): moduł otwiera się dopiero po PIN-ie Zaplecza (jeden PIN dla wszystkiego).
+    const withPin = Array.isArray(dashboardConfig.pinModules) && dashboardConfig.pinModules.includes(mod.id);
+    item.addEventListener("click", (event) => {
+      if (withPin) {
+        event.preventDefault();
+        withAdminPin(() => { if (!mod.open?.()) window.location.href = mod.href; });
+      } else if (mod.open?.()) {
+        event.preventDefault();
+      }
+    });
+    list.appendChild(item);
+  });
+  nav.appendChild(list);
 }
 
 // Menu ⚙️ na dole strony: szybkie dodawanie sekcji i linków, „Zarządzanie”
@@ -857,6 +958,14 @@ function applyDashboardSettings(settings) {
   dashboardConfig.translatorEnabled = settings.translatorEnabled === true;
   // Moduł „Szybkie notatki” (mods/notes/notes.js) włączony → ikonka z menu Dodaj / Notatki / Ustawienia.
   dashboardConfig.notesEnabled = settings.notesEnabled === true;
+  // Moduł „Tablica widżetów” (mods/widgets, Darek 9.12.2026): brak wpisu = włączony; wyłączony chowa chwytak.
+  window.widgetBoardEnabled = settings.widgetsEnabled !== false;
+  window.setWidgetBoardEnabled?.(window.widgetBoardEnabled);
+  // Lista modułów w menu strony (włącznik „+menu”, Darek 9.12.2026).
+  dashboardConfig.menuModules = Array.isArray(settings.menuModules) ? settings.menuModules : [];
+  dashboardConfig.pinModules = Array.isArray(settings.pinModules) ? settings.pinModules : [];
+  dashboardConfig.modalModules = Array.isArray(settings.modalModules) ? settings.modalModules : [];
+  dashboardConfig.modulesOff = Array.isArray(settings.modulesOff) ? settings.modulesOff : [];
   // Wygląd strony: przy palecie nie ma edytora „Wygląd (na żywo)” w menu.
   dashboardConfig.appearance = settings.appearance || "custom";
   applySiteSizes(settings);

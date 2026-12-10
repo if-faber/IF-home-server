@@ -730,7 +730,7 @@ dialog.if-confirm { width: min(440px, calc(100vw - 28px)); }
   .admin-layout .admin-main { min-width: 0; overflow-x: hidden; }
   .admin-tab-container, .admin-section-card { min-width: 0; max-width: 100%; }
   .admin-section-card { padding: 16px; }
-  /* Formularze w jednej kolumnie (także te z kolumnami wpisanymi wprost w kod karty, np. Kiosk). */
+  /* Formularze w jednej kolumnie (także te z kolumnami wpisanymi wprost w kod karty modułu). */
   .admin-form-grid, .admin-form-grid.three-cols { grid-template-columns: minmax(0, 1fr) !important; }
   /* Tabele (progi temperatur, aktualizacje aplikacji, lista ikon) przewijają się w bok wewnątrz karty. */
   .admin-content table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
@@ -839,9 +839,6 @@ dialog.if-confirm { width: min(440px, calc(100vw - 28px)); }
 .settings-subtitle { display: flex; align-items: center; gap: 8px; margin: 8px 0 0; padding-top: 14px; border-top: 1px solid var(--line); color: var(--accent); font-size: 15px; }
 .settings-header-preview .system-title { display: flex; align-items: center; gap: 14px; }
 .settings-header-preview .system-logo img { width: 100%; height: 100%; object-fit: contain; }
-/* Adres kiosku (karta Kiosku) */
-.kiosk-address-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
-.kiosk-address-row input { flex: 1 1 260px; font-family: ui-monospace, monospace; }
 
 /* Włącznik modułu (Darek 7.12.2026): u góry karty modułu i w rogu kafla w Zaplecze → Moduły. */
 .module-switch-card { padding-top: 14px; padding-bottom: 14px; }
@@ -876,3 +873,32 @@ input[role="switch"]:checked + .module-switch-track { background: var(--module-o
 .module-switch-card.is-on .module-switch-text strong { color: var(--module-on); }
 /* Napis „Wyłączony” na kaflu modułu — czerwony (Darek 7.12.2026). */
 .module-tile-wrap.is-off .backup-badge { color: #f87171; background: color-mix(in srgb, #ef4444 16%, transparent); border-color: color-mix(in srgb, #ef4444 35%, transparent); }
+
+/* Strona Moduły w zakładkach (Darek 9.12.2026): Moduły | Instalator | Instrukcja. */
+.modules-hub-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.modules-hub-tabs button { display: inline-flex; align-items: center; gap: 6px; }
+.modules-hub-tabs button.active { background: var(--accent-soft); color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+/* Włącznik „+menu” w dolnym rogu kafla (Darek 9.12.2026) — moduł w menu strony; nieaktywny przy wyłączonym module. */
+.module-tile-wrap > .module-tile { padding-bottom: 68px; }
+/* „PIN” i „+menu” w jednym rzędzie na dole kafla (Darek 9.12.2026). */
+.module-tile-options { position: absolute; left: 22px; right: 12px; bottom: 12px; z-index: 2; display: flex; justify-content: flex-end; gap: 16px; pointer-events: none; }
+/* Nazwa nad przełącznikiem (Darek 9.12.2026) — trzy przełączniki („PIN”, „+menu”, „Okienko”) mieszczą się w jednym rzędzie. */
+.module-tile-menu { pointer-events: auto; cursor: pointer; display: inline-flex; flex-direction: column; align-items: center; gap: 4px; }
+.module-tile-menu-text { font-size: 12px; font-weight: 700; color: var(--muted); }
+.module-tile-menu input[role="switch"] { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.module-tile-menu.is-disabled { cursor: not-allowed; }
+.module-tile-menu.is-disabled .module-tile-menu-text { opacity: .5; }
+/* Zakładka Instrukcja (Darek 9.12.2026): kroki, pliki główne i foldery paczki-wzoru. */
+.modules-guide-steps { margin: 0 0 18px; padding-left: 22px; line-height: 1.6; }
+.modules-guide-table { width: 100%; margin-bottom: 18px; border-collapse: collapse; font-size: 14px; }
+.modules-guide-table td { padding: 8px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+.modules-guide-table td:first-child { white-space: nowrap; width: 1%; }
+/* Zakładka Instalator (Darek 9.12.2026): plik albo adres, wynik sprawdzenia, lista modułów. */
+.mod-install-sources { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 10px 0; }
+.mod-install-sources .hp-box { display: grid; gap: 10px; align-content: start; }
+.mod-install-box { margin: 14px 0 22px; }
+.mod-install-box.is-bad { border-color: color-mix(in srgb, #ef4444 55%, transparent); }
+.mod-install-box.is-ok { border-color: color-mix(in srgb, var(--module-on, #3ec46d) 55%, transparent); }
+.mod-install-box ul { margin: 6px 0 0; padding-left: 20px; line-height: 1.6; }
+.mod-install-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 8px; }
+.mod-installed-table th { padding: 8px 10px; text-align: left; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }

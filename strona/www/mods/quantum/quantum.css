@@ -1,0 +1,58 @@
+/* mods/quantum/quantum.css — panel Quantum w Zapleczu (Konfiguracje → Quantum, Darek 9.12.2026).
+   Zakładki poziome, podkreślone: wybrana ma kreskę pod napisem. Tylko kolory strony (wszystkie motywy). */
+.quantum-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
+.quantum-tab {
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  padding: 8px 14px; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer;
+}
+.quantum-tab:hover { color: var(--text); }
+.quantum-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+.quantum-state { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; }
+.quantum-ok { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); }
+.quantum-bad { display: inline-flex; align-items: center; gap: 4px; color: var(--danger); }
+.quantum-home-box { padding: 14px 16px; }
+.quantum-path { font-size: 15px; word-break: break-all; }
+.quantum-points { margin: 8px 0 14px 18px; padding: 0; color: var(--muted); }
+.quantum-points li { margin: 3px 0; }
+.quantum-actions { display: flex; justify-content: flex-end; }
+.quantum-users { margin: 6px 0 10px 18px; padding: 0; }
+.quantum-users li { margin: 3px 0; }
+#quantumJob:not(:empty) { margin-top: 14px; }
+/* Zakładka Dyski (Darek 10.12.2026). */
+.quantum-disk-box, .quantum-password-box { padding: 14px 16px; margin: 0 0 14px; }
+.quantum-disk-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.quantum-disk-head span { display: inline-flex; align-items: center; gap: 6px; }
+.quantum-subtitle { margin: 14px 0 6px; font-size: 14px; }
+.quantum-access-admin { margin: 0 0 6px; color: var(--muted); }
+.quantum-access-list { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+.quantum-access-row { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.quantum-password-set { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.quantum-password-row, .quantum-mount-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.quantum-password-row label, .quantum-mount-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.quantum-mount { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; }
+.quantum-mount-head { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; }
+.quantum-mount-head span { color: var(--muted); }
+.quantum-scan-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 0; }
+/* Udostępnianie (Darek 10.12.2026) */
+.quantum-share { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; }
+.quantum-share-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin: 0 0 8px; }
+.quantum-share-head code { word-break: break-all; }
+.quantum-share-head span { color: var(--muted); }
+.quantum-share-note { margin: 0; display: flex; align-items: center; gap: 6px; }
+.quantum-share-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.quantum-share-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.quantum-share-fixed { font-size: 13px; color: var(--muted); align-self: center; }
+/* Użytkownicy SMB (Home) i Udziały SMB (Darek 10.12.2026) */
+.smb-card { padding: 14px 16px; margin: 16px 0; }
+.smb-users { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.smb-user { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.smb-user b { min-width: 120px; }
+.smb-user-pw label, .smb-add label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.smb-user-pw { align-items: flex-end; }
+.smb-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+.smb-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.smb-table th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.smb-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.smb-table td.smb-where { color: var(--muted); }
+.smb-table tr.smb-off td:nth-child(-n+3) { opacity: .5; }
+.smb-switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

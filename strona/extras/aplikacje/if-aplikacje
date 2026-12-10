@@ -342,6 +342,622 @@ def aktualizuj(config, zlecenie):
     return kopia
 
 
+# ─── Quantum (Zaplecze → Konfiguracje → Quantum, Darek 9–10.12.2026) ─────────────────────────────
+# Panel jest właścicielem ustawień Quantum (compose + config.yaml); zmiany robi to zadanie (root):
+#   „quantum_home”        — folder na pliki osobiste ~/pliki, każdy widzi tylko ~/pliki/<login>,
+#   „quantum_dysk_dodaj”  — dysk (albo folder na nim) jako dwa źródła: cały dysk i <dysk>/pliki
+#                           („mój folder”, każdy swój); konta z dostępem mają pełne prawa (Darek 10.12),
+#   „quantum_dysk_usun”   — dysk znika z Quantum (pliki na dysku zostają),
+#   „quantum_skanuj”      — lista dysków do wyboru (quantum-dyski.json w config strony).
+# Każda zmiana: compose od strony sprawdzany (wolno zmienić tylko to, co dotyczy tej akcji), kopia compose,
+# config.yaml i listy dysków do app/quantum/backup/, nowe pliki, up -d, sprawdzenie; gdy Quantum nie wstanie —
+# poprzednie pliki z powrotem. Opis: pamiec/projekty/home-server/zadania/2026-12-09-modul-quantum.md
+QUANTUM_STOS = "quantum"
+QUANTUM_HOME = "pliki"
+QUANTUM_CEL_HOME = "/pliki"
+QUANTUM_CEL_FABRYCZNY = "/srv"
+QUANTUM_CEL_DYSKI = "/dyski"
+QUANTUM_FOLDER_UZYTKOWNIKOW = "pliki"     # <dysk>/pliki/<login> — folder każdego na dysku
+QUANTUM_PLIKI_COMPOSE = ("compose.yaml", "compose.yml", "docker-compose.yml", "docker-compose.yaml")
+QUANTUM_LISTA = "if-quantum.json"          # w app/quantum — dyski dodane przez panel (strona też czyta)
+QUANTUM_SKAN = "quantum-dyski.json"        # w config strony — dyski do wyboru
+QUANTUM_MIEJSCA = ("/mnt/", "/media/", "/srv/")   # tylko takie punkty montowania można dodać
+QUANTUM_SYSTEMY_PLIKOW = ("ext4", "ext3", "xfs", "btrfs", "f2fs", "exfat", "vfat", "ntfs", "ntfs3", "fuseblk")
+QUANTUM_ID = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
+QUANTUM_MOJ = " – mój folder"
+
+PELNE_PRAWA = '{view: true, download: true, modify: true, delete: true, create: true, configured: true}'
+
+
+def quantum_config(dyski):
+    """config.yaml Quantum: fabryczny plik z obrazu (v2.1.0-stable) + źródła panelu."""
+    zrodla = [
+        "    # Home: ~/pliki na serwerze; każdy użytkownik dostaje folder <login> i widzi tylko swój.",
+        '    - path: "/pliki"',
+        '      name: "Home"',
+        "      config:",
+        "        defaultEnabled: true",
+        "        createUserDir: true",
+        "        # We własnym folderze użytkownik może wszystko, jak admin (Darek 9.12.2026).",
+        f"        defaultPermissions: {PELNE_PRAWA}",
+    ]
+    for d in dyski:
+        cel = f"{QUANTUM_CEL_DYSKI}/{d['id']}"
+        zrodla += [
+            f"    # Dysk {d['sciezka']}: cały — dostęp daje admin w panelu (pełne prawa; ograniczenia ręcznie w Quantum).",
+            f"    - path: {json.dumps(cel)}",
+            f"      name: {json.dumps(d['zrodlo'], ensure_ascii=False)}",
+            "      config:",
+            "        defaultEnabled: false",
+            f"        defaultPermissions: {PELNE_PRAWA}",
+            "        rules:",
+            f'          - folderPath: "/{QUANTUM_FOLDER_UZYTKOWNIKOW}"',
+            f"    # Ten sam dysk: {d['sciezka']}/{QUANTUM_FOLDER_UZYTKOWNIKOW}/<login> — każdy swój, pełne prawa.",
+            f"    - path: {json.dumps(cel + '/' + QUANTUM_FOLDER_UZYTKOWNIKOW)}",
+            f"      name: {json.dumps(d['zrodlo_moje'], ensure_ascii=False)}",
+            "      config:",
+            "        defaultEnabled: false",
+            "        createUserDir: true",
+            f"        defaultPermissions: {PELNE_PRAWA}",
+        ]
+    return "\n".join([
+        "# Ustawienia FileBrowser Quantum — zapisane przez IF-home-server",
+        "# (Zaplecze → Konfiguracje → Quantum). Poprzednie wersje: ~/docker/app/quantum/backup/",
+        "http:",
+        "  port: 80",
+        '  baseURL: "/"',
+        "server:",
+        "  logging:",
+        '    - levels: "info|error|warning|debug"',
+        "      apiFilter: 'disabled'",
+        "  sources:",
+        *zrodla,
+        "auth:",
+        "  methods:",
+        "    password:",
+        "      enabled: true",
+        "      minLength: 5",
+        "      signup: false",
+        "    passkey:",
+        "      enabled: false",
+    ]) + "\n"
+
+
+def jako_uzytkownik(uid, polecenie):
+    if os.geteuid() == 0:
+        return ["runuser", "-u", pwd.getpwuid(uid).pw_name, "--"] + polecenie
+    return polecenie
+
+
+def compose_json(folder, plik, uid):
+    """Pełny compose po rozwinięciu przez Dockera (jako użytkownik, nie root) — do porównania."""
+    wynik = subprocess.run(jako_uzytkownik(uid, ["docker", "compose", "--project-name", QUANTUM_STOS,
+                                                  "--project-directory", folder, "-f", plik, "config", "--format", "json"]),
+                           capture_output=True, text=True, timeout=60)
+    if wynik.returncode != 0:
+        opis = (wynik.stderr or wynik.stdout).strip().splitlines()
+        ostatnia = opis[-1] if opis else "nieznany błąd"
+        raise Blad("Docker nie przyjął compose: " + ostatnia, "compose_rejected", opis=ostatnia)
+    return json.loads(wynik.stdout or "{}")
+
+
+def zapisz_plik(sciezka, tekst, uid, gid, tryb=0o664):
+    # Nowy plik obok (mkstemp: zawsze nowy, nie pójdzie za podłożonym dowiązaniem), potem podmiana.
+    uchwyt, tymczasowy = tempfile.mkstemp(prefix=".if-nowy-", dir=os.path.dirname(sciezka))
+    with os.fdopen(uchwyt, "w", encoding="utf-8") as f:
+        f.write(tekst if tekst.endswith("\n") else tekst + "\n")
+    os.chmod(tymczasowy, tryb)
+    oddaj(tymczasowy, uid, gid)
+    os.replace(tymczasowy, sciezka)
+
+
+def nowy_folder(sciezka, uid, gid, blad_kod):
+    """Folder należący do użytkownika (775); gdy już jest — zostaje, jak jest. Dowiązań nie ruszamy."""
+    if os.path.islink(sciezka):
+        raise Blad(f"{sciezka} jest dowiązaniem, a nie folderem — nic nie zostało zmienione.", blad_kod, path=sciezka)
+    if not os.path.isdir(sciezka):
+        os.makedirs(sciezka)
+        os.chmod(sciezka, 0o775)
+        oddaj(sciezka, uid, gid)
+
+
+def quantum_pliki(config, zlecenie):
+    """Ścieżki Quantum (dom, uid, gid, folder app, plik compose, config.yaml, usługa) — sprawdzone."""
+    dom, uid, gid = wlasciciel(config)
+    folder = os.path.join(dom, "docker", "app", QUANTUM_STOS)
+    nazwa_pliku = str(zlecenie.get("plik") or "")
+    usluga = str(zlecenie.get("usluga") or "")
+    dane = os.path.join(dom, "docker", "app-data", QUANTUM_STOS, "data")
+    plik = os.path.join(folder, nazwa_pliku)
+    cfg = os.path.join(dane, "config.yaml")
+    lista = os.path.join(folder, QUANTUM_LISTA)
+    nie_ma = Blad("Nie znaleziono Quantum na serwerze (folder app/quantum albo ustawienia w app-data/quantum/data).", "quantum_not_found")
+    if nazwa_pliku not in QUANTUM_PLIKI_COMPOSE or not NAZWA_APLIKACJI.match(usluga) \
+            or not os.path.isfile(plik) or not os.path.isdir(dane):
+        raise nie_ma
+    # Root pracuje w folderach użytkownika — dowiązań (symlinków) nie ruszamy.
+    if any(os.path.islink(p) for p in (folder, plik, dane, cfg, lista)):
+        raise nie_ma
+    return dom, uid, gid, folder, plik, cfg, lista, usluga
+
+
+def quantum_dyski_lista(lista):
+    dyski = (czytaj_json(lista) or {}).get("dyski") or []
+    return [d for d in dyski if isinstance(d, dict) and QUANTUM_ID.match(str(d.get("id") or ""))]
+
+
+def quantum_zmien(config, zlecenie, rodzaj, wolumeny, dyski_po, przygotuj=None):
+    """Wspólny przebieg zmiany Quantum. wolumeny(stare) → oczekiwana lista wolumenów nowego compose."""
+    dom, uid, gid, folder, plik, cfg, lista, usluga = quantum_pliki(config, zlecenie)
+
+    # 1. Nowy compose różni się tylko tym, co dotyczy tej akcji — sprawdzane na pełnym compose od Dockera.
+    stan_aktualizacji(config, procent=10, etap="Sprawdzam ustawienia", etap_kod="check", etap_zmienne={})
+    nowy_tekst = str(zlecenie.get("compose") or "")
+    uchwyt, tymczasowy = tempfile.mkstemp(prefix=".if-quantum-", suffix=".yaml", dir=folder)
+    with os.fdopen(uchwyt, "w", encoding="utf-8") as f:
+        f.write(nowy_tekst)
+    oddaj(tymczasowy, uid, gid)
+    try:
+        stary = compose_json(folder, plik, uid)
+        nowy = compose_json(folder, tymczasowy, uid)
+    finally:
+        os.remove(tymczasowy)
+    zmienione = Blad("Zmiana ustawień zawiera coś więcej, niż wybrałeś — nic nie zostało zmienione.", "quantum_compose_changed")
+    stare_us = (stary.get("services") or {})
+    nowe_us = (nowy.get("services") or {})
+    if usluga not in stare_us or usluga not in nowe_us:
+        raise zmienione
+    stare_wol = stare_us[usluga].pop("volumes", []) or []
+    nowe_wol = nowe_us[usluga].pop("volumes", []) or []
+    klucz = lambda w: (w.get("type"), w.get("source"), w.get("target"), bool(w.get("read_only")))
+    oczekiwane = sorted(wolumeny([klucz(w) for w in stare_wol]), key=str)
+    if stary != nowy or sorted([klucz(w) for w in nowe_wol], key=str) != oczekiwane:
+        raise zmienione
+
+    # 2. Kopia obecnych plików.
+    stan_aktualizacji(config, procent=25, etap="Odkładam kopię ustawień", etap_kod="backup", etap_zmienne={})
+    kopie = os.path.join(folder, "backup")
+    nowy_folder(kopie, uid, gid, "quantum_link")
+    znacznik = datetime.now().strftime("%Y-%m-%d-%H%M%S")
+    kopia = {}
+    for nazwa, sciezka in (("compose", plik), ("config", cfg), ("dyski", lista)):
+        if os.path.isfile(sciezka):
+            kopia[sciezka] = os.path.join(kopie, f"{nazwa}-przed-{rodzaj}-{znacznik}{os.path.splitext(sciezka)[1]}")
+            shutil.copy2(sciezka, kopia[sciezka])
+            oddaj(kopia[sciezka], uid, gid)
+
+    # 3. Foldery potrzebne tej akcji.
+    if przygotuj:
+        przygotuj(dom, uid, gid)
+
+    # 4. Nowe pliki.
+    stan_aktualizacji(config, procent=55, etap="Zapisuję ustawienia Quantum", etap_kod="write", etap_zmienne={})
+    zapisz_plik(plik, nowy_tekst, uid, gid)
+    zapisz_plik(cfg, quantum_config(dyski_po), uid, gid)
+    zapisz_plik(lista, json.dumps({"dyski": dyski_po}, ensure_ascii=False, indent=2), uid, gid)
+
+    # 5. Uruchomienie i sprawdzenie; przy błędzie — powrót.
+    stan_aktualizacji(config, procent=70, etap="Uruchamiam Quantum ponownie", etap_kod="restart", etap_zmienne={})
+    powod = ""
+    try:
+        compose_up(folder, plik, "up", "-d")
+        ok, powod, _ = czy_dziala(folder, plik)
+    except Blad as e:
+        ok, powod = False, str(e)
+    if not ok:
+        stan_aktualizacji(config, procent=85, etap="Przywracam poprzednie ustawienia", etap_kod="rollback", etap_zmienne={})
+        for sciezka in (plik, cfg, lista):
+            if sciezka in kopia:
+                shutil.copy2(kopia[sciezka], sciezka)
+                oddaj(sciezka, uid, gid)
+            elif os.path.isfile(sciezka):
+                os.remove(sciezka)
+        try:
+            compose_up(folder, plik, "up", "-d")
+        except Blad:
+            pass
+        raise Blad(f"Quantum nie wstał z nowymi ustawieniami ({powod}). Przywróciłem poprzednie ustawienia.",
+                   "quantum_failed", powod=powod)
+    return "~/" + os.path.relpath(kopie, dom)
+
+
+def quantum_home(config, zlecenie):
+    dom = wlasciciel(config)[0]
+    home = os.path.join(dom, QUANTUM_HOME)
+    lista = quantum_pliki(config, zlecenie)[6]
+
+    def wolumeny(stare):
+        return [w for w in stare if w[2] != QUANTUM_CEL_FABRYCZNY] + [("bind", home, QUANTUM_CEL_HOME, False)]
+
+    def przygotuj(dom, uid, gid):
+        stan_aktualizacji(config, procent=40, etap=f"Zakładam folder {home}", etap_kod="folder", etap_zmienne={"path": home})
+        nowy_folder(home, uid, gid, "quantum_home_link")
+
+    kopia = quantum_zmien(config, zlecenie, "home", wolumeny, quantum_dyski_lista(lista), przygotuj)
+    return home, kopia
+
+
+def punkty_montowania():
+    """Zamontowane systemy plików na dyskach: {punkt: {urzadzenie, etykieta, fs, rozmiar, wolne, model, usb}}."""
+    wynik = subprocess.run(["lsblk", "-J", "-b", "-o", "NAME,PATH,FSTYPE,LABEL,SIZE,FSAVAIL,MOUNTPOINT,MODEL,TRAN,TYPE"],
+                           capture_output=True, text=True, timeout=30, check=True)
+    punkty, niezamontowane = {}, []
+
+    def przejdz(urz, dysk):
+        for p in urz.get("children") or []:
+            przejdz(p, dysk)
+        if urz.get("type") not in ("part", "disk", "crypt", "lvm"):
+            return
+        fs = urz.get("fstype")
+        if not fs or fs == "swap" or (urz.get("type") == "disk" and urz.get("children")):
+            return
+        opis = {"urzadzenie": urz.get("path") or "", "etykieta": (urz.get("label") or "").strip(), "fs": fs,
+                "rozmiar": urz.get("size") or 0, "wolne": urz.get("fsavail"),
+                "model": (dysk.get("model") or "").strip(), "usb": (dysk.get("tran") or "").lower() == "usb"}
+        punkt = urz.get("mountpoint")
+        if punkt:
+            punkty[punkt] = opis
+        elif fs in QUANTUM_SYSTEMY_PLIKOW and (urz.get("size") or 0) >= 1024 ** 3:
+            niezamontowane.append(opis)
+
+    for dysk in json.loads(wynik.stdout).get("blockdevices") or []:
+        przejdz(dysk, dysk)
+    return punkty, niezamontowane
+
+
+def quantum_skanuj(config):
+    """Dyski do wyboru w zakładce Dyski: zamontowane w /mnt, /media, /srv (z folderami pierwszego poziomu)."""
+    punkty, niezamontowane = punkty_montowania()
+    zamontowane = []
+    for punkt, opis in sorted(punkty.items()):
+        if not punkt.startswith(QUANTUM_MIEJSCA) or os.path.islink(punkt) or opis["fs"] not in QUANTUM_SYSTEMY_PLIKOW:
+            continue
+        try:
+            foldery = sorted(n for n in os.listdir(punkt)
+                             if not n.startswith(".") and n not in ("lost+found", QUANTUM_FOLDER_UZYTKOWNIKOW)
+                             and os.path.isdir(os.path.join(punkt, n)) and not os.path.islink(os.path.join(punkt, n)))
+        except OSError:
+            foldery = []
+        zamontowane.append({**opis, "sciezka": punkt, "foldery": foldery[:200]})
+    zapisz_json(os.path.join(config, QUANTUM_SKAN), {"sprawdzono": teraz(), "zamontowane": zamontowane,
+                                                     "niezamontowane": niezamontowane})
+
+
+def quantum_dysk_dodaj(config, zlecenie):
+    lista = quantum_pliki(config, zlecenie)[6]
+    dyski = quantum_dyski_lista(lista)
+    sciezka = os.path.normpath(str(zlecenie.get("sciezka") or ""))
+    nazwa = " ".join(str(zlecenie.get("nazwa") or "").split())[:40]
+    ident = str(zlecenie.get("id") or "")
+    zly = Blad("Tego dysku nie można dodać — sprawdź dyski jeszcze raz.", "quantum_disk_invalid")
+    # Ścieżka: zamontowany dysk z /mnt, /media, /srv (albo folder pierwszego poziomu na nim), bez dowiązań.
+    punkty, _ = punkty_montowania()
+    punkt = sciezka if sciezka in punkty else os.path.dirname(sciezka)
+    if punkt not in punkty or not punkt.startswith(QUANTUM_MIEJSCA) or punkty[punkt]["fs"] not in QUANTUM_SYSTEMY_PLIKOW \
+            or os.path.realpath(sciezka) != sciezka or not os.path.isdir(sciezka) \
+            or os.path.basename(sciezka) in ("lost+found", QUANTUM_FOLDER_UZYTKOWNIKOW):
+        raise zly
+    if not QUANTUM_ID.match(ident) or not nazwa or any(ord(z) < 32 for z in nazwa) or nazwa.lower() == "home":
+        raise zly
+    if any(d["id"] == ident or d.get("zrodlo", "").lower() == nazwa.lower() for d in dyski):
+        raise Blad(f"Dysk o nazwie „{nazwa}” już jest w Quantum — wybierz inną nazwę.", "quantum_disk_exists", nazwa=nazwa)
+    if any(sciezka == d["sciezka"] or sciezka.startswith(d["sciezka"] + "/") or d["sciezka"].startswith(sciezka + "/") for d in dyski):
+        raise Blad("Ten dysk (albo jego część) już jest w Quantum.", "quantum_disk_overlap")
+    nowy = {"id": ident, "sciezka": sciezka, "zrodlo": nazwa, "zrodlo_moje": nazwa + QUANTUM_MOJ}
+    cel = f"{QUANTUM_CEL_DYSKI}/{ident}"
+    folder_uzytkownikow = os.path.join(sciezka, QUANTUM_FOLDER_UZYTKOWNIKOW)
+
+    def wolumeny(stare):
+        if not any(w[2] == QUANTUM_CEL_HOME for w in stare):
+            raise Blad("Najpierw utwórz folder Home (zakładka Home).", "quantum_home_first")
+        return stare + [("bind", sciezka, cel, False)]
+
+    def przygotuj(dom, uid, gid):
+        stan_aktualizacji(config, procent=40, etap=f"Zakładam folder {folder_uzytkownikow}", etap_kod="folder",
+                          etap_zmienne={"path": folder_uzytkownikow})
+        nowy_folder(folder_uzytkownikow, uid, gid, "quantum_home_link")
+
+    kopia = quantum_zmien(config, zlecenie, "dysk", wolumeny, dyski + [nowy], przygotuj)
+    return nowy, kopia
+
+
+def quantum_dysk_usun(config, zlecenie):
+    lista = quantum_pliki(config, zlecenie)[6]
+    dyski = quantum_dyski_lista(lista)
+    ident = str(zlecenie.get("id") or "")
+    dysk = next((d for d in dyski if d["id"] == ident), None)
+    if not dysk:
+        raise Blad("Tego dysku nie ma w Quantum — odśwież stronę.", "quantum_disk_missing")
+    cel = f"{QUANTUM_CEL_DYSKI}/{ident}"
+
+    def wolumeny(stare):
+        return [w for w in stare if w[2] != cel]
+
+    kopia = quantum_zmien(config, zlecenie, "usun-dysk", wolumeny, [d for d in dyski if d["id"] != ident])
+    return dysk, kopia
+
+
+# ─── Quantum → Udostępnianie: link Quantum → stały udział SMB (Darek 10.12.2026) ───────────────────
+# Strona pokazuje linki udostępniania z Quantum; przy folderze admin klika „Zmień w stały udział SMB”.
+# Udział zakładamy tak jak cockpit-file-sharing — w rejestrze Samby (smb.conf: include = registry,
+# polecenie net conf), więc od razu widać go i można zmienić w Cockpit → Udostępnianie plików.
+# Zawsze odczyt i zapis, tylko wybrane konto Samby, bez gości i bez force user (Darek 10.12).
+#   „quantum_samba_skanuj” — konta Samby i nazwy udziałów (quantum-samba.json w config strony),
+#   „quantum_udzial”       — nowy udział: nazwa, folder (Home Quantum albo dysk dodany w panelu), konto.
+QUANTUM_SAMBA = "quantum-samba.json"
+SAMBA_ZAKAZANE_NAZWY = {"global", "homes", "printers", "print$", "ipc$"}
+SAMBA_NAZWA = re.compile(r'^[^\x00-\x1f"/\\\[\]:|<>+=;,?*%]{1,40}$')
+SAMBA_KONTO = re.compile(r"^[a-z_][a-z0-9_.-]{0,31}\$?$")
+
+
+def samba_polecenie(argumenty, timeout=20):
+    return subprocess.run(argumenty, capture_output=True, text=True, timeout=timeout, stdin=subprocess.DEVNULL)
+
+
+def samba_konta():
+    """Konta Samby (pdbedit -L): loginy w kolejności z bazy."""
+    wynik = samba_polecenie(["pdbedit", "-L"])
+    if wynik.returncode != 0:
+        raise Blad("Nie udało się odczytać kont Samby.", "samba_accounts_failed")
+    konta = []
+    for linia in wynik.stdout.splitlines():
+        login = linia.split(":", 1)[0].strip()
+        if SAMBA_KONTO.match(login):
+            konta.append(login)
+    return konta
+
+
+def samba_udzialy():
+    """Nazwy udziałów: z rejestru (net conf) i z smb.conf (testparm) — żeby nie powtórzyć nazwy."""
+    wynik = samba_polecenie(["net", "conf", "listshares"])
+    if wynik.returncode != 0:
+        raise Blad("Samba nie ma włączonego rejestru udziałów (include = registry) — udziału nie da się dodać jak w Cockpit.",
+                   "samba_no_registry")
+    nazwy = [n.strip() for n in wynik.stdout.splitlines() if n.strip()]
+    plik = samba_polecenie(["testparm", "-s"])
+    for linia in plik.stdout.splitlines():
+        linia = linia.strip()
+        if linia.startswith("[") and linia.endswith("]") and linia[1:-1] not in nazwy:
+            nazwy.append(linia[1:-1])
+    return nazwy
+
+
+def samba_dziala():
+    wynik = samba_polecenie(["systemctl", "is-active", "smbd"], timeout=10)
+    return wynik.stdout.strip() == "active"
+
+
+def samba_rejestr():
+    """Udziały z rejestru Samby (te, które pokazuje Cockpit): nazwa, folder, konta, włączony."""
+    wynik = samba_polecenie(["net", "conf", "list"])
+    if wynik.returncode != 0:
+        raise Blad("Samba nie ma włączonego rejestru udziałów (include = registry) — udziału nie da się dodać jak w Cockpit.",
+                   "samba_no_registry")
+    udzialy, biezacy = [], None
+    for linia in wynik.stdout.splitlines():
+        linia = linia.strip()
+        if linia.startswith("[") and linia.endswith("]"):
+            nazwa = linia[1:-1]
+            biezacy = None if nazwa.lower() == "global" else {"nazwa": nazwa, "ustawienia": {}}
+            if biezacy:
+                udzialy.append(biezacy)
+        elif biezacy is not None and "=" in linia:
+            klucz, wartosc = linia.split("=", 1)
+            biezacy["ustawienia"][" ".join(klucz.lower().split())] = wartosc.strip()
+    wynik = []
+    for u in udzialy:
+        ust = u["ustawienia"]
+        wynik.append({"nazwa": u["nazwa"], "sciezka": ust.get("path", ""),
+                      "konta": [k.strip() for k in ust.get("valid users", "").replace(",", " ").split() if k.strip()],
+                      "wlaczony": ust.get("available", "yes").lower() not in ("no", "false", "0")})
+    return wynik
+
+
+def quantum_samba_skanuj(config):
+    dane = {"sprawdzono": teraz(), "dziala": False, "konta": [], "udzialy": [], "rejestr": [], "blad": "", "blad_kod": ""}
+    try:
+        dane["dziala"] = samba_dziala()
+        dane["konta"] = samba_konta()
+        dane["udzialy"] = samba_udzialy()
+        dane["rejestr"] = samba_rejestr()
+    except Blad as e:
+        dane["blad"], dane["blad_kod"] = str(e), e.kod or ""
+    except Exception as e:
+        print(f"if-aplikacje: {e!r}", file=sys.stderr)
+        dane["blad"], dane["blad_kod"] = str(e), "unexpected"
+    zapisz_json(os.path.join(config, QUANTUM_SAMBA), dane)
+
+
+def quantum_udzial(config, zlecenie):
+    dom, uid, gid = wlasciciel(config)
+    nazwa = " ".join(str(zlecenie.get("nazwa") or "").split())
+    sciezka = os.path.normpath(str(zlecenie.get("sciezka") or ""))
+    konto = str(zlecenie.get("konto") or "")
+    link = str(zlecenie.get("hash") or "")
+    zly = Blad("Tego folderu nie można udostępnić — odśwież stronę.", "quantum_share_invalid")
+    if not SAMBA_NAZWA.match(nazwa) or nazwa.startswith((" ", ".", "-")) or nazwa.lower() in SAMBA_ZAKAZANE_NAZWY:
+        raise Blad("Nazwa udziału może mieć do 40 znaków, bez znaków \" / \\ [ ] : | < > + = ; , ? * %.", "quantum_share_name")
+    # Folder: tylko w Home Quantum (~/pliki) albo na dysku dodanym w panelu; prawdziwy folder, bez dowiązań.
+    lista = os.path.join(dom, "docker", "app", QUANTUM_STOS, QUANTUM_LISTA)
+    korzenie = [os.path.join(dom, QUANTUM_HOME)] + [d["sciezka"] for d in quantum_dyski_lista(lista)]
+    if not os.path.isabs(sciezka) or os.path.realpath(sciezka) != sciezka or not os.path.isdir(sciezka) \
+            or not any(sciezka == k or sciezka.startswith(k + "/") for k in korzenie):
+        raise zly
+    stan_aktualizacji(config, procent=30, etap="Sprawdzam Sambę", etap_kod="samba_check", etap_zmienne={})
+    if konto not in samba_konta():
+        raise Blad(f"Nie ma konta Samby „{konto}” — odśwież stronę.", "quantum_share_account", konto=konto)
+    if nazwa.lower() in (n.lower() for n in samba_udzialy()):
+        raise Blad(f"Udział „{nazwa}” już jest — wybierz inną nazwę.", "quantum_share_exists", nazwa=nazwa)
+    stan_aktualizacji(config, procent=60, etap="Zakładam udział {nazwa}".format(nazwa=nazwa), etap_kod="samba_add",
+                      etap_zmienne={"nazwa": nazwa})
+    opis = "Z Quantum (IF-home-server)"
+    dodaj = samba_polecenie(["net", "conf", "addshare", nazwa, sciezka, "writeable=y", "guest_ok=n", opis])
+    if dodaj.returncode != 0:
+        raise Blad(f"Samba nie przyjęła udziału: {(dodaj.stderr or dodaj.stdout).strip()[:200]}", "quantum_share_failed",
+                   opis=(dodaj.stderr or dodaj.stdout).strip()[:200])
+    ustaw = samba_polecenie(["net", "conf", "setparm", nazwa, "valid users", konto])
+    if ustaw.returncode != 0:
+        # Bez ograniczenia do konta udział nie może zostać — cofamy.
+        samba_polecenie(["net", "conf", "delshare", nazwa])
+        raise Blad(f"Samba nie przyjęła udziału: {(ustaw.stderr or ustaw.stdout).strip()[:200]}", "quantum_share_failed",
+                   opis=(ustaw.stderr or ustaw.stdout).strip()[:200])
+    quantum_samba_skanuj(config)
+    return {"nazwa": nazwa, "sciezka": sciezka, "konto": konto, "hash": link}
+
+
+
+# ─── Udziały SMB i Użytkownicy SMB (Zaplecze → Quantum, Darek 10.12.2026) ─────────────────────────
+# Samba TEGO serwera. Konta: Dodaj (konto w systemie bez logowania do powłoki + hasło Samby),
+# Zmień hasło, Usuń (tylko konto Samby — konto w systemie zostaje). Udziały: tylko te z rejestru
+# (jak w Cockpit): włącz / wyłącz (available) i Usuń (sam udział — folder i pliki zostają).
+SAMBA_NOWE_KONTO = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
+
+
+def samba_haslo(zlecenie):
+    haslo = str(zlecenie.get("haslo") or "")
+    if not haslo or len(haslo) > 128 or any(z in haslo for z in "\r\n\x00"):
+        raise Blad("Hasło nie może być puste (do 128 znaków).", "samba_bad_password")
+    return haslo
+
+
+def samba_ustaw_haslo(login, haslo, nowe):
+    argumenty = ["smbpasswd", "-s"] + (["-a"] if nowe else []) + [login]
+    wynik = subprocess.run(argumenty, input=f"{haslo}\n{haslo}\n", capture_output=True, text=True, timeout=20)
+    if wynik.returncode != 0:
+        raise Blad(f"Samba nie przyjęła hasła: {(wynik.stderr or wynik.stdout).strip()[:200]}", "samba_password_failed",
+                   opis=(wynik.stderr or wynik.stdout).strip()[:200])
+
+
+def samba_konto_dodaj(config, zlecenie):
+    login = str(zlecenie.get("login") or "")
+    haslo = samba_haslo(zlecenie)
+    if not SAMBA_NOWE_KONTO.match(login) or login == "root":
+        raise Blad("Nazwa konta: małe litery, cyfry, „-” i „_”, do 32 znaków, na początku litera.", "samba_bad_login")
+    if login in samba_konta():
+        raise Blad(f"Konto Samby „{login}” już jest.", "samba_account_exists", login=login)
+    stan_aktualizacji(config, procent=40, etap="Zakładam konto {login}".format(login=login), etap_kod="samba_user",
+                      etap_zmienne={"login": login})
+    try:
+        pwd.getpwnam(login)
+    except KeyError:
+        # Konto tylko do udziałów: bez katalogu domowego i bez logowania do powłoki.
+        wynik = samba_polecenie(["useradd", "--no-create-home", "--shell", "/usr/sbin/nologin", "--user-group", login])
+        if wynik.returncode != 0:
+            raise Blad(f"Nie udało się założyć konta w systemie: {(wynik.stderr or wynik.stdout).strip()[:200]}",
+                       "samba_useradd_failed", opis=(wynik.stderr or wynik.stdout).strip()[:200])
+    samba_ustaw_haslo(login, haslo, True)
+    quantum_samba_skanuj(config)
+    return {"login": login}
+
+
+def samba_konto_haslo(config, zlecenie):
+    login = str(zlecenie.get("login") or "")
+    haslo = samba_haslo(zlecenie)
+    if login not in samba_konta():
+        raise Blad(f"Nie ma konta Samby „{login}” — odśwież stronę.", "quantum_share_account", konto=login)
+    samba_ustaw_haslo(login, haslo, False)
+    return {"login": login}
+
+
+def samba_konto_usun(config, zlecenie):
+    login = str(zlecenie.get("login") or "")
+    if login not in samba_konta():
+        raise Blad(f"Nie ma konta Samby „{login}” — odśwież stronę.", "quantum_share_account", konto=login)
+    wynik = samba_polecenie(["smbpasswd", "-x", login])
+    if wynik.returncode != 0:
+        raise Blad(f"Samba nie usunęła konta: {(wynik.stderr or wynik.stdout).strip()[:200]}", "samba_password_failed",
+                   opis=(wynik.stderr or wynik.stdout).strip()[:200])
+    quantum_samba_skanuj(config)
+    return {"login": login}
+
+
+def samba_zamknij_polaczenia(nazwa):
+    """Samba nie zrywa trwających połączeń z usuniętym / wyłączonym udziałem — zamykamy je od razu."""
+    samba_polecenie(["smbcontrol", "all", "close-share", nazwa])
+
+
+def samba_udzial_z_rejestru(zlecenie):
+    nazwa = str(zlecenie.get("nazwa") or "")
+    udzial = next((u for u in samba_rejestr() if u["nazwa"] == nazwa), None)
+    if not udzial:
+        raise Blad(f"Nie ma udziału „{nazwa}” — odśwież stronę.", "samba_share_missing", nazwa=nazwa)
+    return udzial
+
+
+def samba_udzial_wlacz(config, zlecenie):
+    udzial = samba_udzial_z_rejestru(zlecenie)
+    wlaczony = bool(zlecenie.get("wlaczony"))
+    wynik = samba_polecenie(["net", "conf", "setparm", udzial["nazwa"], "available", "yes" if wlaczony else "no"])
+    if wynik.returncode != 0:
+        raise Blad(f"Samba nie przyjęła zmiany: {(wynik.stderr or wynik.stdout).strip()[:200]}", "quantum_share_failed",
+                   opis=(wynik.stderr or wynik.stdout).strip()[:200])
+    if not wlaczony:
+        samba_zamknij_polaczenia(udzial["nazwa"])
+    quantum_samba_skanuj(config)
+    return {"nazwa": udzial["nazwa"], "wlaczony": wlaczony}
+
+
+def samba_udzial_usun(config, zlecenie):
+    udzial = samba_udzial_z_rejestru(zlecenie)
+    wynik = samba_polecenie(["net", "conf", "delshare", udzial["nazwa"]])
+    if wynik.returncode != 0:
+        raise Blad(f"Samba nie usunęła udziału: {(wynik.stderr or wynik.stdout).strip()[:200]}", "quantum_share_failed",
+                   opis=(wynik.stderr or wynik.stdout).strip()[:200])
+    samba_zamknij_polaczenia(udzial["nazwa"])
+    quantum_samba_skanuj(config)
+    return {"nazwa": udzial["nazwa"], "sciezka": udzial["sciezka"]}
+
+
+QUANTUM_AKCJE = {
+    "quantum_home": (quantum_home, "Quantum działa z folderem Home: {path}/<login>. Kopia poprzednich ustawień: {kopia}.",
+                     "quantum_home_ready", lambda w: {"path": w[0], "kopia": w[1]}),
+    "quantum_dysk_dodaj": (quantum_dysk_dodaj, "Dysk {sciezka} jest w Quantum jako „{nazwa}”. Kopia poprzednich ustawień: {kopia}.",
+                           "quantum_disk_added", lambda w: {"sciezka": w[0]["sciezka"], "nazwa": w[0]["zrodlo"], "id": w[0]["id"], "kopia": w[1]}),
+    "quantum_dysk_usun": (quantum_dysk_usun, "Dysk „{nazwa}” zniknął z Quantum (pliki na dysku zostały). Kopia poprzednich ustawień: {kopia}.",
+                          "quantum_disk_removed", lambda w: {"sciezka": w[0]["sciezka"], "nazwa": w[0]["zrodlo"], "kopia": w[1]}),
+    "quantum_udzial": (quantum_udzial, "Folder {sciezka} jest w sieci domowej jako udział „{nazwa}” (konto Samby: {konto}).",
+                       "quantum_share_added", lambda w: w),
+    "quantum_samba_konto_dodaj": (samba_konto_dodaj, "Konto Samby „{login}” jest gotowe.", "samba_user_added", lambda w: w),
+    "quantum_samba_konto_haslo": (samba_konto_haslo, "Hasło konta Samby „{login}” zmienione.", "samba_password_changed", lambda w: w),
+    "quantum_samba_konto_usun": (samba_konto_usun, "Konto Samby „{login}” usunięte (konto w systemie zostało).", "samba_user_removed", lambda w: w),
+    "quantum_samba_udzial_wlacz": (samba_udzial_wlacz, "Udział „{nazwa}”: {stan}.",
+                                   lambda z: "samba_share_on" if z["wlaczony"] else "samba_share_off",
+                                   lambda w: {**w, "stan": "włączony" if w["wlaczony"] else "wyłączony"}),
+    "quantum_samba_udzial_usun": (samba_udzial_usun, "Udział „{nazwa}” usunięty (folder {sciezka} i pliki zostały).", "samba_share_removed",
+                                  lambda w: w),
+}
+
+
+def obsluz_quantum(config, akcja, zlecenie):
+    stan_plik = os.path.join(config, "aplikacje-stan.json")
+    if akcja == "quantum_samba_skanuj":
+        quantum_samba_skanuj(config)
+        return
+    if akcja == "quantum_skanuj":
+        try:
+            quantum_skanuj(config)
+        except Exception as e:
+            print(f"if-aplikacje: {e!r}", file=sys.stderr)
+            zapisz_json(os.path.join(config, QUANTUM_SKAN), {"sprawdzono": teraz(), "blad": str(e), "zamontowane": [], "niezamontowane": []})
+        return
+    funkcja, tekst, kod, zmienne = QUANTUM_AKCJE[akcja]
+    stan_aktualizacji(config, stan="trwa", rodzaj=akcja, nazwa=QUANTUM_STOS, procent=5,
+                      etap="Przygotowanie", etap_kod="prepare", etap_zmienne={}, komunikat="", czas=teraz())
+    try:
+        z = zmienne(funkcja(config, zlecenie))
+        zapisz_json(stan_plik, {"stan": "gotowe", "rodzaj": akcja, "nazwa": QUANTUM_STOS, "procent": 100, "etap": "Gotowe",
+                                "etap_kod": "done", "czas": teraz(), "komunikat": tekst.format(**z),
+                                "komunikat_kod": kod(z) if callable(kod) else kod, "zmienne": z})
+    except Blad as e:
+        zapisz_json(stan_plik, {"stan": "blad", "rodzaj": akcja, "nazwa": QUANTUM_STOS, "komunikat": str(e),
+                                "czas": teraz(), "komunikat_kod": e.kod, "zmienne": e.zmienne})
+    except Exception as e:
+        print(f"if-aplikacje: {e!r}", file=sys.stderr)
+        zapisz_json(stan_plik, {"stan": "blad", "rodzaj": akcja, "nazwa": QUANTUM_STOS, "czas": teraz(),
+                                "komunikat": f"Nieoczekiwany błąd: {e}. Szczegóły: journalctl -u if-aplikacje",
+                                "komunikat_kod": "unexpected", "zmienne": {"blad": str(e)}})
+
+
 def obsluz(config):
     """Uruchamiane przez if-aplikacje.path, gdy strona zostawi karteczkę."""
     zlecenie_plik = os.path.join(config, "aplikacje-zlecenie.json")
@@ -388,6 +1004,8 @@ def obsluz(config):
             zapisz_json(stan_plik, {"stan": "blad", "rodzaj": "aktualizacja", "nazwa": stos, "czas": teraz(),
                                     "komunikat": f"Nieoczekiwany błąd: {e}. Szczegóły: journalctl -u if-aplikacje",
                                     "komunikat_kod": "unexpected", "zmienne": {"blad": str(e)}})
+    elif akcja in QUANTUM_AKCJE or akcja in ("quantum_skanuj", "quantum_samba_skanuj"):
+        obsluz_quantum(config, akcja, zlecenie)
     elif akcja:
         print(f"if-aplikacje: nieznana akcja „{akcja}”", file=sys.stderr)
 

@@ -16,6 +16,14 @@ Działa w kontenerze na porcie `3010` (w `compose.yaml` zmapowany na port `80` h
 - `theme.json` — wygląd Strony Głównej
 - `admin-theme.json` — wygląd Zaplecza
 - `kiosk.json` — ustawienia Kiosku
+- `custom-d.css`, `custom-n.css` — własny wygląd strony (dzień, noc)
+- `language.json`, `langs/` — wybrany język i tłumaczenia (moduł Tłumacz)
+- `notatki.json` — Szybkie notatki i ich ustawienia
+- `temperature-thresholds.json`, `load-thresholds.json` — progi alarmów
+- `backup-*.json`, `aplikacje-*.json`, `system-updates.json` — wymiana danych z zadaniami serwera
+  (`if-backup`, `if-aplikacje`, `if-system-updates`)
+
+Włączniki modułów (`kioskEnabled`, `portsEnabled`, `translatorEnabled`, `notesEnabled`) są w `dashboard.json`.
 
 Żaden z tych plików nie jest częścią repo ani obrazu. Przy pierwszym uruchomieniu serwer sam tworzy puste wartości domyślne.
 

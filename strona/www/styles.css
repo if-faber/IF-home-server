@@ -1013,3 +1013,16 @@ dialog.if-confirm.informator { width: min(720px, calc(100vw - 28px)); }
 .informator-body a:hover { text-decoration: underline; }
 .informator .modal-heading h2 { display: flex; align-items: center; gap: 8px; }
 .informator-wiki { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 18px 0 2px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
+
+/* Przycisk „Moduły” w menu strony (Darek 9.12.2026): kreska pod stronami, nazwa prowadzi na stronę Moduły,
+   strzałka rozwija listę modułów z włączonym „+menu”. */
+.nav-modules-row { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.nav-modules-row > .lolli { flex: 1; min-width: 0; text-decoration: none; }
+.nav-modules-toggle { display: grid; place-items: center; flex: 0 0 auto; width: 34px; height: 34px; padding: 0; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--sidebar-toggle-color, var(--muted)); cursor: pointer; }
+.nav-modules-toggle:hover { color: var(--lolli-hover, var(--accent)); background: color-mix(in srgb, var(--text) 9%, transparent); }
+.nav-modules-list { display: grid; gap: 4px; padding-left: 14px; }
+.nav-modules-list .lolli { min-height: 36px; text-decoration: none; }
+.nav-modules-list .lolli-stem { font-size: 14px; }
+
+/* Pasek „Sesja Zaplecza wygasa za 1 min · Restartuj” (Darek 9.12.2026) — wygląd paska ostrzeżeń. */
+.session-warning { margin-bottom: 16px; }

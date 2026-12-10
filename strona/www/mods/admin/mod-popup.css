@@ -1,0 +1,21 @@
+/* mod-popup.css — okienko modułu na stronie głównej (Darek 9.12.2026), wyglądem jak okienko Szybkich notatek.
+   Moduły rysują kartę stylami Zaplecza (AGENTS.md wzoru), a strona główna nie wczytuje admin.css —
+   tu te same klasy, ale tylko wewnątrz okienka. */
+dialog.module-popup { width: min(1000px, calc(100vw - 28px)); }
+.module-popup .modal-panel { display: grid; gap: 14px; min-width: 0; }
+.module-popup #modulePopupBody { display: grid; gap: var(--card-gap, 14px); min-width: 0; max-height: calc(100vh - 160px); overflow: auto; }
+
+.module-popup .admin-section-card { padding: 18px; border: 1px solid var(--line); border-radius: var(--card-radius, 16px); background: color-mix(in srgb, var(--text) 3%, transparent); }
+.module-popup .admin-section-card h2 { margin: 0 0 14px; font-size: 18px; color: var(--accent-alt, var(--accent)); display: flex; align-items: center; gap: 8px; }
+.module-popup .admin-section-card h4 { margin: 16px 0 12px; font-size: 14px; color: var(--text); }
+.module-popup .admin-form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.module-popup .admin-form-grid.three-cols { grid-template-columns: repeat(3, 1fr); }
+.module-popup .admin-form-grid label { display: grid; gap: 6px; color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.module-popup .hp-box { padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: color-mix(in srgb, var(--text) 4%, transparent); }
+
+/* Moduł z własną stroną (module.html) — jego strona w okienku. */
+.module-popup-frame { width: 100%; height: min(70vh, 720px); border: 0; border-radius: 12px; background: transparent; }
+
+@media (max-width: 700px) {
+  .module-popup .admin-form-grid, .module-popup .admin-form-grid.three-cols { grid-template-columns: 1fr; }
+}

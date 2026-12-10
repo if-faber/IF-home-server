@@ -1,0 +1,16 @@
+name: Clock
+name_native: Zegar
+description: Time and date in the page language.
+description_native: Godzina i data w języku strony.
+native_language: pl
+version: 1.0.0
+icon: clock
+author: Idea Forge
+author_url: https://ideaforge.pl
+license: MIT
+type: widget
+requires_startpage: 0.8.0
+
+==============================================================================
+Widżet wbudowany w moduł Tablica widżetów (IF-Home-Server) — wzór dla autorów widżetów.
+Folder widżetu: install.txt (pola nad linią „=”) i widget.js, który woła IFWidgets.add("<rodzaj>", {...}).

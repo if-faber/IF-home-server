@@ -16,7 +16,8 @@ function renderHelperTab() {
     title: saved.title || t("admin.general.default_title"),
     subtitle: saved.subtitle || t("admin.general.default_subtitle"),
     defaultHost: saved.defaultHost || window.location.hostname,
-    autoLogoutMinutes: saved.autoLogoutMinutes ?? 30
+    // Stałe wartości z dawnego zamka (5 min, „nigdy”) → 30 min, jak po instalacji.
+    autoLogoutMinutes: [10, 15, 30, 45, 60].includes(Number(saved.autoLogoutMinutes)) ? Number(saved.autoLogoutMinutes) : 30
   };
   const size = (key) => saved[key] ?? SITE_SIZE_DEFAULTS[key];
   const autoLogoutOption = (value, label) =>
@@ -100,8 +101,7 @@ function renderHelperTab() {
             <label>${gT("new_pin")}<input id="settingNewPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${gT("new_pin_placeholder")}"></label>
             <label><span class="field-title">${gT("auto_logout")} ${infoTip(t("admin.general.auto_logout_tip"))}</span>
               <select id="settingAutoLogout">
-                ${[5, 15, 30, 60].map((n) => autoLogoutOption(n, gT("after_minutes", { n }))).join("")}
-                ${autoLogoutOption(0, gT("never"))}
+                ${[10, 15, 30, 45, 60].map((n) => autoLogoutOption(n, gT("after_minutes", { n }))).join("")}
               </select>
             </label>
           </div>

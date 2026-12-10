@@ -1,0 +1,16 @@
+name: WordPress site
+name_native: Strona WordPress
+description: Latest posts and comments from a WordPress site, hourly.
+description_native: Ostatnie wpisy i komentarze ze strony WordPress, co godzinę.
+native_language: pl
+version: 1.0.0
+icon: rss
+author: Idea Forge
+author_url: https://ideaforge.pl
+license: MIT
+type: widget
+requires_startpage: 0.8.0
+
+==============================================================================
+Widżet wbudowany w moduł Tablica widżetów (IF-Home-Server) — wzór dla autorów widżetów.
+Folder widżetu: install.txt (pola nad linią „=”) i widget.js, który woła IFWidgets.add("<rodzaj>", {...}).

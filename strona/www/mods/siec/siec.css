@@ -1,0 +1,9 @@
+/* Konfiguracje → Sieć domowa (Darek 10.12.2026) */
+.siec-card { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; margin: 0 0 16px; }
+.siec-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.siec-table th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.siec-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.siec-tag { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); margin: 0 4px 2px 0; color: var(--muted); }
+.siec-tag.smb { color: var(--accent); border-color: var(--accent); }
+.siec-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 0; }
+.siec-me { color: var(--muted); font-size: 13px; }

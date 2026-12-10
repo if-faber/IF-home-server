@@ -4,6 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const net = require("net");
 const os = require("os");
+const zlib = require("zlib");
 const { execFile } = require("child_process");
 const { promisify } = require("util");
 const YAML = require("yaml");
@@ -47,7 +48,15 @@ const DATA_FILE = process.env.DATA_FILE || path.join(CONFIG_DIR, "services.json"
 const DASHBOARD_FILE = process.env.DASHBOARD_FILE || path.join(CONFIG_DIR, "dashboard.json");
 const THEME_FILE = process.env.THEME_FILE || path.join(CONFIG_DIR, "theme.json");
 const ADMIN_THEME_FILE = process.env.ADMIN_THEME_FILE || path.join(CONFIG_DIR, "admin-theme.json");
-const KIOSK_FILE = process.env.KIOSK_FILE || path.join(CONFIG_DIR, "kiosk.json");
+// Dane modułów (Darek 9.12.2026): każdy moduł zapisuje swoje ustawienia przez stronę (ctx.save) w config/mods/<moduł>/data.json —
+// w danych strony, więc obejmuje je kopia zapasowa i „Wyzeruj stronę”.
+const MODS_DATA_DIR = path.join(CONFIG_DIR, "mods");
+const MODULE_ID_RE = /^[a-z][a-z0-9_]*$/;
+// Moduły zainstalowane Instalatorem Modułów (Darek 9.12.2026): kod w danych strony (config/installed-mods/<moduł>/) —
+// aktualizacja strony ich nie rusza, kopia zapasowa je obejmuje. Adres jak wbudowanych: /mods/<moduł>/.
+const INSTALLED_MODS_DIR = path.join(CONFIG_DIR, "installed-mods");
+// Kiosk przed odpięciem od strony (9.12.2026) trzymał ustawienia w config/kiosk.json — plik zostaje, kopia idzie do modułu.
+const LEGACY_KIOSK_FILE = path.join(CONFIG_DIR, "kiosk.json");
 // Pliki wgrane w UI (logo, tapety) trzymamy w wolumenie z konfiguracją, a nie w obrazie
 // kontenera — inaczej znikałyby po każdej aktualizacji obrazu.
 const UPLOAD_DIR = process.env.UPLOAD_DIR || path.join(CONFIG_DIR, "uploads");
@@ -88,18 +97,24 @@ function sendNotFoundPage(res, reason = "not-found") {
   res.status(404).set("Cache-Control", "no-store").type("html").send(html.replace('data-reason="not-found"', `data-reason="${reason}"`));
 }
 
-// Wyłączony Kiosk: strony kiosku (/mods/kiosk, /mods/kiosk/radio/) dają stronę 404 „Moduł jest wyłączony”;
-// skrypty i ikony zostają — karta Kiosku w Zapleczu je wczytuje.
-app.use("/mods/kiosk", (req, res, next) => {
-  if (!/(^|\/)$|\.html$|^\/radio$/i.test(req.path)) return next();
-  if (loadDashboardSettings().kioskEnabled !== false) return next();
-  sendNotFoundPage(res, "module-off");
-});
 app.use(express.static(WWW_DIR, {
   setHeaders: (res) => {
     res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
   }
 }));
+// Zainstalowane moduły pod /mods/<moduł>/ (po wbudowanych z www/mods). Strona modułu to module.html.
+// Wyłączony moduł: strony (adres folderu, .html) dają 404 „Moduł jest wyłączony”; skrypty zostają dla karty w Zapleczu.
+const installedModsStatic = express.static(INSTALLED_MODS_DIR, {
+  index: ["module.html", "index.html"],
+  setHeaders: (res) => res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate")
+});
+app.use("/mods", (req, res, next) => {
+  const id = req.path.split("/")[1] || "";
+  if (!MODULE_ID_RE.test(id) || !fs.existsSync(path.join(INSTALLED_MODS_DIR, id, "install.txt"))) return next();
+  const off = (loadDashboardSettings().modulesOff || []).includes(id);
+  if (off && (/\/$|\.html$/i.test(req.path) || req.path === `/${id}`)) return sendNotFoundPage(res, "module-off");
+  installedModsStatic(req, res, next);
+});
 
 app.get("/", (req, res) => {
   res.sendFile(path.join(WWW_DIR, "index.html"));
@@ -232,7 +247,8 @@ function loadDashboardSettings() {
 // (np. http://iflab przy wejściu przez IP) blokuje przeglądarka i strona się nie uruchamia
 // (Darek 9.11.2026). Nazwę serwera („domenę” strony, np. iflab) trzyma defaultHost — używają jej
 // odnośniki do Dockge, Cockpit i aplikacji.
-const AUTO_LOGOUT_CHOICES = [0, 5, 15, 30, 60];
+// Sesja Zaplecza wygasa po stałym czasie (Darek 9.12.2026): od 10 minut do godziny, bez „nigdy”.
+const AUTO_LOGOUT_CHOICES = [10, 15, 30, 45, 60];
 
 // Formaty i jednostki (plan „Język”, Etap 7) — Ustawienia ogólne.
 const DATE_FORMATS = ["auto", "pl", "en-GB", "en-US", "iso"];
@@ -291,9 +307,19 @@ function sanitizeDashboardSettings(input) {
   if (typeof input?.translatorEnabled === "boolean") output.translatorEnabled = input.translatorEnabled;
   // Moduł „Szybkie notatki” (Darek 7.12.2026): włącznik w kaflu „Moduły”; brak wpisu = wyłączony.
   if (typeof input?.notesEnabled === "boolean") output.notesEnabled = input.notesEnabled;
-  // Kiosk i Tester portów (Darek 7.12.2026): włącznik na kaflu w Zaplecze → Moduły; brak wpisu = włączony (były zawsze).
-  if (typeof input?.kioskEnabled === "boolean") output.kioskEnabled = input.kioskEnabled;
-  if (typeof input?.portsEnabled === "boolean") output.portsEnabled = input.portsEnabled;
+  // Moduł „Tablica widżetów” (Darek 9.12.2026): włącznik na kaflu i w Ustawieniach modułu; brak wpisu = włączony.
+  if (typeof input?.widgetsEnabled === "boolean") output.widgetsEnabled = input.widgetsEnabled;
+  // Włącznik „+menu” na kaflu modułu (Darek 9.12.2026): lista modułów pokazanych w menu strony pod przyciskiem „Moduły”.
+  // Nadrzędny jest włącznik modułu — wyłączony moduł nie pokazuje się w menu (pilnuje tego strona).
+  // Przełącznik „PIN” na kaflu (Darek 9.12.2026): moduły, które z menu strony otwierają się dopiero po PIN-ie Zaplecza.
+  // „modulesOff” — zainstalowane moduły wyłączone włącznikiem na kaflu (Darek 9.12.2026; po instalacji moduł jest włączony).
+  // „modalModules” — przełącznik „Okienko” na kaflu (Darek 9.12.2026): moduł z menu strony otwiera się w okienku
+  // na stronie głównej. Moduł może to zablokować w install.txt linią „modal: false” (np. Kiosk — dużo ustawień).
+  for (const key of ["menuModules", "pinModules", "modulesOff", "modalModules"]) {
+    if (Array.isArray(input?.[key])) {
+      output[key] = [...new Set(input[key].filter((id) => typeof id === "string" && /^[a-z][a-z0-9_]*$/.test(id)))].slice(0, 50);
+    }
+  }
 
   if (APPEARANCES.includes(input?.appearance)) output.appearance = input.appearance;
   if (input?.background && typeof input.background === "object") output.background = sanitizeSiteBackground(input.background);
@@ -1744,22 +1770,25 @@ const LANG_MODS_DIR = path.join(WWW_DIR, "mods");
 const LANG_MODULE_RE = /^[a-z][a-z0-9_]*$/;
 
 function moduleLanguageSections(code) {
+  // Napisy modułów wbudowanych (www/mods/<moduł>/langs/) i zainstalowanych (config/installed-mods/<moduł>/langs/).
   const out = {};
-  let dirs = [];
-  try {
-    dirs = fs.readdirSync(LANG_MODS_DIR, { withFileTypes: true });
-  } catch {
-    return out;
-  }
-  for (const dir of dirs) {
-    if (!dir.isDirectory() || !LANG_MODULE_RE.test(dir.name)) continue;
-    const file = path.join(LANG_MODS_DIR, dir.name, "langs", `${code}.json`);
-    if (!fs.existsSync(file)) continue;
-    const section = {};
-    for (const [name, text] of Object.entries(readJsonOrEmpty(file))) {
-      if (typeof text === "string") section[name] = text;   // napisy i _desc; zagnieżdżenia i _meta pomijane
+  for (const base of [LANG_MODS_DIR, INSTALLED_MODS_DIR]) {
+    let dirs = [];
+    try {
+      dirs = fs.readdirSync(base, { withFileTypes: true });
+    } catch {
+      continue;
     }
-    if (Object.keys(section).length) out[dir.name] = section;
+    for (const dir of dirs) {
+      if (!dir.isDirectory() || !LANG_MODULE_RE.test(dir.name) || out[dir.name]) continue;
+      const file = path.join(base, dir.name, "langs", `${code}.json`);
+      if (!fs.existsSync(file)) continue;
+      const section = {};
+      for (const [name, text] of Object.entries(readJsonOrEmpty(file))) {
+        if (typeof text === "string") section[name] = text;   // napisy i _desc; zagnieżdżenia i _meta pomijane
+      }
+      if (Object.keys(section).length) out[dir.name] = section;
+    }
   }
   return out;
 }
@@ -2270,92 +2299,375 @@ app.put("/api/admin/theme", (req, res) => {
   res.json({ success: true, mode, theme });
 });
 
-// --- Ustawienia Kiosku (www/mods/kiosk/) — podstawowe ustawienia, motyw i przyciski menu ---
-
-const KIOSK_MENU_ITEM_TYPES = new Set(["iframe", "link", "server-status", "live", "docker-status"]);
-
-function sanitizeKioskSettings(input) {
-  const output = {};
-  const idleTimeout = Number(input?.idleTimeout);
-  if (Number.isFinite(idleTimeout) && idleTimeout >= 0) output.idleTimeout = idleTimeout;
-  return output;
+// --- Dane modułów (ctx.load / ctx.save w module.js, fetch w stronie modułu) — Darek 9.12.2026 ---
+// Odczyt bez PIN-u (np. Kiosk na tablecie), zapis z PIN-em Zaplecza. Zapisany obiekt jest danymi samego modułu.
+function moduleDataFile(id) {
+  return path.join(MODS_DATA_DIR, id, "data.json");
 }
 
-function sanitizeKioskTheme(input) {
-  const allowed = [
-    "fontScale",
-    "notchBg", "notchText", "notchBorder", "notchGlow", "notchBlur", "notchOpacity",
-    "lollipopBg", "lollipopBlur", "lollipopOpacity", "lollipopSat",
-    "btnBg", "btnText", "btnHoverBg", "btnHoverText", "btnActiveBg", "btnActiveText"
-  ];
-  const output = {};
-  for (const key of allowed) {
-    const value = normalizeText(input?.[key]);
-    if (value) output[key] = value;
-  }
-  return output;
-}
-
-function sanitizeKioskMenuItems(input) {
-  if (!Array.isArray(input)) return null;
-  return input
-    .filter((raw) => raw && typeof raw === "object" && normalizeText(raw.title))
-    .map((raw, idx) => ({
-      id: normalizeText(raw.id) || `item-${Date.now()}-${idx}`,
-      title: normalizeText(raw.title),
-      type: KIOSK_MENU_ITEM_TYPES.has(raw.type) ? raw.type : "iframe",
-      url: normalizeText(raw.url),
-      icon: normalizeText(raw.icon)
-    }));
-}
-
-function loadKioskSettings() {
-  ensureConfigDir(KIOSK_FILE);
-  if (!fs.existsSync(KIOSK_FILE)) {
-    return { settings: {}, theme: {}, menuItems: [] };
-  }
+// Jednorazowo: ustawienia Kiosku sprzed odpięcia (config/kiosk.json) do danych modułu — stary plik zostaje.
+(function migrateLegacyKioskData() {
   try {
-    const data = JSON.parse(fs.readFileSync(KIOSK_FILE, "utf8"));
-    return {
-      settings: sanitizeKioskSettings(data.settings || {}),
-      theme: sanitizeKioskTheme(data.theme || {}),
-      menuItems: sanitizeKioskMenuItems(data.menuItems) || []
-    };
+    const target = moduleDataFile("kiosk");
+    if (!fs.existsSync(LEGACY_KIOSK_FILE) || fs.existsSync(target)) return;
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.copyFileSync(LEGACY_KIOSK_FILE, target);
   } catch (error) {
-    console.error("Load kiosk settings error:", error);
-    return { settings: {}, theme: {}, menuItems: [] };
+    console.error("Kiosk data migration error:", error);
   }
-}
+})();
 
-function saveKioskSettings(data) {
-  ensureConfigDir(KIOSK_FILE);
-  const payload = {
-    settings: sanitizeKioskSettings(data.settings || {}),
-    theme: sanitizeKioskTheme(data.theme || {}),
-    menuItems: sanitizeKioskMenuItems(data.menuItems) || []
-  };
-  fs.writeFileSync(KIOSK_FILE, JSON.stringify(payload, null, 2), "utf8");
-  return payload;
-}
-
-app.get("/api/kiosk/settings", (req, res) => {
-  res.json(loadKioskSettings());
+app.get("/api/mods/:id/data", (req, res) => {
+  if (!MODULE_ID_RE.test(req.params.id)) return apiError(res, 400, "module_bad_id", "Niepoprawna nazwa modułu.");
+  res.set("Cache-Control", "no-store").json(readJsonFile(moduleDataFile(req.params.id)) || {});
 });
 
-app.put("/api/kiosk/settings", (req, res) => {
-  if (!hasValidPin(req)) {
-    return apiError(res, 403, "pin_invalid", "Niepoprawny PIN");
+app.put("/api/mods/:id/data", requirePin, (req, res) => {
+  if (!MODULE_ID_RE.test(req.params.id)) return apiError(res, 400, "module_bad_id", "Niepoprawna nazwa modułu.");
+  const data = req.body;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return apiError(res, 400, "module_bad_data", "Dane modułu muszą być obiektem.");
+  const text = JSON.stringify(data, null, 2);
+  if (text.length > 1024 * 1024) return apiError(res, 413, "module_data_too_big", "Dane modułu są za duże (najwyżej 1 MB).");
+  const file = moduleDataFile(req.params.id);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text, "utf8");
+  res.json({ success: true });
+});
+
+// --- Tablica widżetów: Home Assistant (Darek 9.12.2026, widżet Kamera drukarki) ---
+// Adres, encja i token HA leżą w osobnym pliku (nie w danych modułu, które są do odczytu bez PIN-u).
+// Token nigdy nie wraca do przeglądarki: strona prosi ten serwer o zdjęcie, serwer pobiera je z HA.
+const WIDGETS_HA_FILE = path.join(MODS_DATA_DIR, "widgets", "ha.json");
+const HA_CAMERA_RE = /^camera\.[a-z0-9_]+$/;
+
+function readWidgetsHa() {
+  const data = readJsonFile(WIDGETS_HA_FILE) || {};
+  return { url: typeof data.url === "string" ? data.url : "", entity: typeof data.entity === "string" ? data.entity : "", token: typeof data.token === "string" ? data.token : "" };
+}
+
+function normalizeHaUrl(value) {
+  const text = String(value || "").trim().replace(/\/+$/, "");
+  if (!text) return "";
+  let url;
+  try { url = new URL(text); } catch { return null; }
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password) return null;
+  return url.origin;
+}
+
+app.get("/api/widgets/ha", requirePin, (req, res) => {
+  const ha = readWidgetsHa();
+  res.set("Cache-Control", "no-store").json({ url: ha.url, entity: ha.entity, hasToken: Boolean(ha.token) });
+});
+
+// Puste pole tokenu = zostaw zapisany (żeby nie trzeba go było wklejać przy każdej zmianie).
+app.put("/api/widgets/ha", requirePin, (req, res) => {
+  const body = req.body || {};
+  const url = normalizeHaUrl(body.url);
+  if (url === null) return apiError(res, 400, "ha_bad_url", "Niepoprawny adres Home Assistanta (np. http://192.168.50.243:8123).");
+  const entity = String(body.entity || "").trim();
+  if (entity && !HA_CAMERA_RE.test(entity)) return apiError(res, 400, "ha_bad_entity", "Niepoprawna encja kamery (np. camera.octoprint_camera).");
+  const token = String(body.token || "").trim();
+  if (token && (token.length > 1000 || /\s/.test(token))) return apiError(res, 400, "ha_bad_token", "Niepoprawny token.");
+  const current = readWidgetsHa();
+  const next = { url, entity, token: token || current.token };
+  fs.mkdirSync(path.dirname(WIDGETS_HA_FILE), { recursive: true });
+  fs.writeFileSync(WIDGETS_HA_FILE, JSON.stringify(next, null, 2), { encoding: "utf8", mode: 0o600 });
+  res.json({ success: true, hasToken: Boolean(next.token) });
+});
+
+// Zdjęcie z kamery (camera_proxy HA) — bez PIN-u, jak reszta tablicy na stronie głównej.
+app.get("/api/widgets/ha/camera", async (req, res) => {
+  const ha = readWidgetsHa();
+  if (!ha.url || !ha.token || !HA_CAMERA_RE.test(ha.entity)) return apiError(res, 404, "ha_not_set", "Kamera Home Assistanta nie jest ustawiona.");
+  try {
+    const response = await fetch(`${ha.url}/api/camera_proxy/${ha.entity}`, {
+      headers: { Authorization: `Bearer ${ha.token}` },
+      redirect: "error",
+      signal: AbortSignal.timeout(8000)
+    });
+    if (response.status === 401 || response.status === 403) return apiError(res, 502, "ha_auth", "Home Assistant nie przyjął tokenu.");
+    if (!response.ok) return apiError(res, 502, "ha_camera_error", `Home Assistant odpowiedział: ${response.status}.`, { status: response.status });
+    const type = response.headers.get("content-type") || "";
+    if (!/^image\/(jpeg|png|webp|gif)/i.test(type)) return apiError(res, 502, "ha_camera_error", "Home Assistant nie zwrócił obrazu.");
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > 10 * 1024 * 1024) return apiError(res, 502, "ha_camera_error", "Obraz z kamery jest za duży.");
+    res.set({ "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).send(buffer);
+  } catch {
+    apiError(res, 502, "ha_unreachable", "Brak połączenia z Home Assistantem.");
   }
+});
 
-  const current = loadKioskSettings();
-  const merged = {
-    settings: { ...current.settings, ...sanitizeKioskSettings(req.body?.settings || {}) },
-    theme: { ...current.theme, ...sanitizeKioskTheme(req.body?.theme || {}) },
-    menuItems: Array.isArray(req.body?.menuItems) ? req.body.menuItems : current.menuItems
-  };
+// ─── Instalator Modułów (Darek 9.12.2026) ─────────────────────────────────────────
+// Paczka = ZIP z jednym folderem modułu. Instalator sprawdza tylko foldery i pliki główne (lista kontrolna);
+// braki i rzeczy spoza listy nie przechodzą. Kod modułu działa w przeglądarce — serwer go nie uruchamia.
+const MODULE_FOLDERS = ["langs", "assets", "images", "icons", "pages", "css", "js", "fonts", "sounds", "data", "docs", "vendor", "custom"];
+const MODULE_MAIN_REQUIRED = ["install.txt", "module.js"];
+const MODULE_MAIN_OPTIONAL = ["module.html", "module.css", "AGENTS.md"];
+const MODULE_INFO_REQUIRED = ["name", "description", "version", "icon", "author", "license", "requires_startpage"];
+const MODULE_MAX_FILES = 3000;
+const MODULE_MAX_BYTES = 100 * 1024 * 1024;
+const MODULE_MAX_ZIP_BYTES = 50 * 1024 * 1024;
+const VERSION_RE = /^v?(\d+)\.(\d+)\.(\d+)$/;
 
-  const saved = saveKioskSettings(merged);
-  res.json({ success: true, ...saved });
+function builtInModuleIds() {
+  try {
+    return new Set(fs.readdirSync(path.join(WWW_DIR, "mods"), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name));
+  } catch {
+    return new Set();
+  }
+}
+
+function compareVersions(a, b) {
+  const x = VERSION_RE.exec(String(a || "").trim());
+  const y = VERSION_RE.exec(String(b || "").trim());
+  if (!x || !y) return null;
+  for (let i = 1; i <= 3; i += 1) {
+    const d = Number(x[i]) - Number(y[i]);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+// Prosty czytnik ZIP (bez dodatkowych bibliotek): zwykłe ZIP-y z Windowsa, macOS, Linuksa i GitHuba (metody 0 i 8).
+function readZipEntries(buffer) {
+  const minEnd = Math.max(0, buffer.length - 65557);
+  let end = -1;
+  for (let i = buffer.length - 22; i >= minEnd; i -= 1) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) { end = i; break; }
+  }
+  if (end < 0) throw new Error("not_zip");
+  const count = buffer.readUInt16LE(end + 10);
+  let ptr = buffer.readUInt32LE(end + 16);
+  if (count === 0xffff || ptr === 0xffffffff) throw new Error("zip64");
+  const entries = [];
+  for (let n = 0; n < count; n += 1) {
+    if (ptr + 46 > buffer.length || buffer.readUInt32LE(ptr) !== 0x02014b50) throw new Error("not_zip");
+    const flags = buffer.readUInt16LE(ptr + 8);
+    const method = buffer.readUInt16LE(ptr + 10);
+    const compSize = buffer.readUInt32LE(ptr + 20);
+    const size = buffer.readUInt32LE(ptr + 24);
+    const nameLen = buffer.readUInt16LE(ptr + 28);
+    const extraLen = buffer.readUInt16LE(ptr + 30);
+    const commentLen = buffer.readUInt16LE(ptr + 32);
+    const external = buffer.readUInt32LE(ptr + 38);
+    const local = buffer.readUInt32LE(ptr + 42);
+    const name = buffer.slice(ptr + 46, ptr + 46 + nameLen).toString("utf8").replace(/\\/g, "/");
+    entries.push({ name, flags, method, compSize, size, local, symlink: ((external >>> 16) & 0o170000) === 0o120000 });
+    ptr += 46 + nameLen + extraLen + commentLen;
+  }
+  return entries;
+}
+
+function readZipFile(buffer, entry) {
+  if (entry.flags & 1) throw new Error("zip_encrypted");
+  const at = entry.local;
+  if (buffer.readUInt32LE(at) !== 0x04034b50) throw new Error("not_zip");
+  const start = at + 30 + buffer.readUInt16LE(at + 26) + buffer.readUInt16LE(at + 28);
+  const raw = buffer.slice(start, start + entry.compSize);
+  if (entry.method === 0) return raw;
+  if (entry.method === 8) return zlib.inflateRawSync(raw, { maxOutputLength: MODULE_MAX_BYTES });
+  throw new Error("zip_method");
+}
+
+// Górne linijki install.txt („pole: wartość”) do linii ze znaków „=”.
+function parseInstallTxt(text) {
+  const info = {};
+  for (const line of String(text || "").replace(/^﻿/, "").split(/\r?\n/)) {
+    if (/^\s*={3,}/.test(line)) break;
+    const m = /^\s*([a-z_]+)\s*:\s*(.*?)\s*$/i.exec(line);
+    if (m) info[m[1].toLowerCase()] = m[2];
+  }
+  return info;
+}
+
+let ownVersionCache = null;
+async function ownStartpageVersion() {
+  if (ownVersionCache) return ownVersionCache;
+  try {
+    const { stdout } = await execFileAsync("docker", ["inspect", os.hostname(), "--format", "{{.Config.Image}}"], { timeout: 3000 });
+    const tag = stdout.trim().split("/").pop().split(":")[1] || "";
+    ownVersionCache = { version: VERSION_RE.test(tag) ? tag.replace(/^v/, "") : null, local: await isLocalImage(stdout.trim()) };
+  } catch {
+    ownVersionCache = { version: null, local: false };
+  }
+  return ownVersionCache;
+}
+
+function installedModuleInfo(id) {
+  const file = path.join(INSTALLED_MODS_DIR, id, "install.txt");
+  if (!fs.existsSync(file)) return null;
+  const info = parseInstallTxt(fs.readFileSync(file, "utf8"));
+  return { id, ...info, hasHtml: fs.existsSync(path.join(INSTALLED_MODS_DIR, id, "module.html")) };
+}
+
+function listInstalledModules() {
+  let dirs = [];
+  try { dirs = fs.readdirSync(INSTALLED_MODS_DIR, { withFileTypes: true }); } catch { return []; }
+  return dirs.filter((d) => d.isDirectory() && MODULE_ID_RE.test(d.name)).map((d) => installedModuleInfo(d.name)).filter(Boolean)
+    .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+}
+
+// Sprawdzenie paczki: problemy (kod + wartości, napis po stronie Zaplecza) i stan wobec zainstalowanej wersji.
+async function analyzeModulePackage(buffer) {
+  const problems = [];
+  const add = (code, vars = {}) => problems.push({ code, ...vars });
+  let entries;
+  try {
+    entries = readZipEntries(buffer);
+  } catch (error) {
+    add(error.message === "zip64" ? "zip_too_big" : "not_zip");
+    return { problems };
+  }
+  const files = new Map();
+  const roots = new Set();
+  const topDirs = new Set();
+  let total = 0;
+  for (const entry of entries) {
+    const name = entry.name;
+    if (!name || name.startsWith("__MACOSX/") || /(^|\/)\.DS_Store$/.test(name)) continue;
+    if (name.startsWith("/") || /^[a-zA-Z]:/.test(name) || name.split("/").includes("..")) { add("bad_path", { path: name }); continue; }
+    if (entry.symlink) { add("bad_path", { path: name }); continue; }
+    const parts = name.split("/").filter(Boolean);
+    const isDir = name.endsWith("/");
+    roots.add(parts[0]);
+    if (parts.length === 1) {
+      if (!isDir) add("outside_folder", { path: name });
+      continue;
+    }
+    if (parts.length === 2 && !isDir) {
+      if (![...MODULE_MAIN_REQUIRED, ...MODULE_MAIN_OPTIONAL].includes(parts[1])) add("not_allowed", { path: parts[1] });
+    } else {
+      if (!MODULE_FOLDERS.includes(parts[1])) { add("not_allowed", { path: `${parts[1]}/` }); continue; }
+      topDirs.add(parts[1]);
+    }
+    if (isDir) continue;
+    total += entry.size;
+    if (files.size >= MODULE_MAX_FILES || total > MODULE_MAX_BYTES) { add("too_big"); break; }
+    files.set(parts.slice(1).join("/"), entry);
+  }
+  // Te same „nie na swoim miejscu” tylko raz.
+  const seen = new Set();
+  for (let i = problems.length - 1; i >= 0; i -= 1) {
+    const key = `${problems[i].code}:${problems[i].path || ""}`;
+    if (seen.has(key)) problems.splice(i, 1); else seen.add(key);
+  }
+  if (roots.size !== 1) {
+    add("one_folder");
+    return { problems };
+  }
+  const id = [...roots][0];
+  if (!MODULE_ID_RE.test(id)) add("bad_id", { id });
+  if (builtInModuleIds().has(id)) add("builtin_id", { id });
+  for (const main of MODULE_MAIN_REQUIRED) if (!files.has(main)) add("missing_file", { path: main });
+  for (const folder of MODULE_FOLDERS) if (!topDirs.has(folder)) add("missing_folder", { path: `${folder}/` });
+
+  let info = {};
+  if (files.has("install.txt")) {
+    try {
+      info = parseInstallTxt(readZipFile(buffer, files.get("install.txt")).toString("utf8"));
+    } catch {
+      add("not_zip");
+    }
+    for (const field of MODULE_INFO_REQUIRED) if (!info[field]) add("missing_field", { field });
+    if (info.version && !VERSION_RE.test(info.version)) add("bad_version", { field: "version", value: info.version });
+    if (info.requires_startpage && !VERSION_RE.test(info.requires_startpage)) add("bad_version", { field: "requires_startpage", value: info.requires_startpage });
+    if ((info.name_native || info.description_native) && !info.native_language) add("missing_field", { field: "native_language" });
+  }
+  const own = await ownStartpageVersion();
+  if (own.version && info.requires_startpage && compareVersions(info.requires_startpage, own.version) > 0) {
+    add("needs_newer_startpage", { need: info.requires_startpage, have: own.version });
+  }
+  let status = "new";
+  let installedVersion = null;
+  const installed = MODULE_ID_RE.test(id) ? installedModuleInfo(id) : null;
+  if (installed) {
+    installedVersion = installed.version || null;
+    const cmp = compareVersions(info.version, installed.version);
+    status = cmp > 0 ? "update" : cmp === 0 ? "same" : cmp < 0 ? "older" : "update";
+  }
+  return { id, info, problems, status, installedVersion, files, startpageVersion: own.version, tester: own.local };
+}
+
+// Paczka z pliku (base64 w JSON) albo z adresu w internecie (np. plik ZIP z wydania na GitHubie).
+async function modulePackageFromRequest(req) {
+  const url = normalizeText(req.body?.url);
+  if (url) {
+    if (!/^https?:\/\//i.test(url)) throw Object.assign(new Error("Adres musi zaczynać się od http:// albo https://."), { code: "module_bad_url" });
+    let response;
+    try {
+      response = await fetch(url, { redirect: "follow", signal: AbortSignal.timeout(30000) });
+    } catch {
+      throw Object.assign(new Error("Nie udało się pobrać paczki z tego adresu."), { code: "module_download_failed" });
+    }
+    if (!response.ok) throw Object.assign(new Error(`Serwer z paczką odpowiedział: ${response.status}.`), { code: "module_download_failed" });
+    if (Number(response.headers.get("content-length") || 0) > MODULE_MAX_ZIP_BYTES) throw Object.assign(new Error("Paczka jest za duża."), { code: "module_too_big" });
+    const buffer = Buffer.from(await response.arrayBuffer());
+    if (buffer.length > MODULE_MAX_ZIP_BYTES) throw Object.assign(new Error("Paczka jest za duża."), { code: "module_too_big" });
+    return buffer;
+  }
+  const data = normalizeText(req.body?.zip).replace(/^data:[^,]*,/, "");
+  if (!data) throw Object.assign(new Error("Wybierz plik ZIP albo podaj adres."), { code: "module_no_package" });
+  return Buffer.from(data, "base64");
+}
+
+function publicAnalysis(result) {
+  const { files, ...rest } = result;
+  return rest;
+}
+
+app.get("/api/mods/installed", (req, res) => {
+  res.set("Cache-Control", "no-store").json({ modules: listInstalledModules() });
+});
+
+app.post("/api/mods/check", requirePin, async (req, res) => {
+  try {
+    const buffer = await modulePackageFromRequest(req);
+    res.json(publicAnalysis(await analyzeModulePackage(buffer)));
+  } catch (error) {
+    apiError(res, 400, error.code || "module_check_failed", error.message);
+  }
+});
+
+app.post("/api/mods/install", requirePin, async (req, res) => {
+  let tmp = "";
+  try {
+    const buffer = await modulePackageFromRequest(req);
+    const result = await analyzeModulePackage(buffer);
+    if (result.problems.length) return res.status(400).json({ ...publicAnalysis(result), code: "module_has_problems" });
+    if (result.status === "same") return apiError(res, 409, "module_same_version", "Ten moduł jest już zainstalowany.");
+    if (result.status === "older") return apiError(res, 409, "module_older_version", "Zainstalowana jest nowsza wersja.");
+    const target = path.join(INSTALLED_MODS_DIR, result.id);
+    tmp = path.join(INSTALLED_MODS_DIR, `.tmp-${result.id}-${Date.now()}`);
+    for (const [rel, entry] of result.files) {
+      const dest = path.join(tmp, rel);
+      if (!dest.startsWith(tmp + path.sep)) throw new Error("bad_path");
+      fs.mkdirSync(path.dirname(dest), { recursive: true });
+      fs.writeFileSync(dest, readZipFile(buffer, entry));
+    }
+    for (const folder of MODULE_FOLDERS) fs.mkdirSync(path.join(tmp, folder), { recursive: true });
+    // Aktualizacja: stary kod znika, dane modułu (config/mods/<moduł>/) zostają.
+    fs.rmSync(target, { recursive: true, force: true });
+    fs.renameSync(tmp, target);
+    tmp = "";
+    res.json({ success: true, id: result.id, status: result.status, info: result.info });
+  } catch (error) {
+    if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+    apiError(res, 400, error.code || "module_install_failed", error.message || "Instalacja się nie udała.");
+  }
+});
+
+// Odinstalowanie (Darek 9.12.2026): moduł i jego dane znikają na zawsze — ostrzeżenie pokazuje Zaplecze.
+app.delete("/api/mods/installed/:id", requirePin, (req, res) => {
+  const id = req.params.id;
+  if (!MODULE_ID_RE.test(id) || !installedModuleInfo(id)) return apiError(res, 404, "module_not_installed", "Nie ma takiego zainstalowanego modułu.");
+  fs.rmSync(path.join(INSTALLED_MODS_DIR, id), { recursive: true, force: true });
+  fs.rmSync(path.join(MODS_DATA_DIR, id), { recursive: true, force: true });
+  const settings = loadDashboardSettings();
+  for (const key of ["menuModules", "pinModules", "modulesOff", "modalModules"]) {
+    if (Array.isArray(settings[key])) settings[key] = settings[key].filter((item) => item !== id);
+  }
+  saveDashboardSettings(settings);
+  res.json({ success: true });
 });
 
 // ─── Strony ──────────────────────────────────────────────────────────────────
@@ -3506,6 +3818,9 @@ function releaseUnpickedAppsRequest() {
   for (let n = 2; fs.existsSync(dir); n += 1) dir = path.join(CONFIG_DIR, "aplikacje-kopie", `${stamp}-nieodebrane-${n}`);
   fs.mkdirSync(dir, { recursive: true });
   fs.renameSync(APPS_REQUEST_FILE, path.join(dir, path.basename(APPS_REQUEST_FILE)));
+  // Hasło konta Samby nie zostaje w kopii nieodebranego zlecenia.
+  const moved = readJsonFile(path.join(dir, path.basename(APPS_REQUEST_FILE)));
+  if (moved && moved.haslo !== undefined) writeJsonFile(path.join(dir, path.basename(APPS_REQUEST_FILE)), { ...moved, haslo: "(usunięte)" });
   if (fs.existsSync(APPS_STATE_FILE)) fs.copyFileSync(APPS_STATE_FILE, path.join(dir, path.basename(APPS_STATE_FILE)));
   writeJsonFile(APPS_STATE_FILE, {
     stan: "blad", rodzaj: state.rodzaj, nazwa: state.nazwa, komunikat_kod: "not_picked_up",
@@ -3893,6 +4208,574 @@ app.get("/api/apps/installer/status", requirePin, (req, res) => {
   res.json({ ok: true, ...state, serwerNieOdpowiada: waiting > 30000 });
 });
 
+// ─── Konfiguracje → Quantum (FileBrowser Quantum, Darek 9–10.12.2026) ─────────────────────────
+// Panel Zaplecza konfiguruje Quantum pod IF-home-server. Strona czyta compose z /host-apps/quantum,
+// listę dodanych dysków (if-quantum.json) i stan kontenera z Dockera. Zmiany wymagające restartu
+// (folder Home, dodanie/usunięcie dysku) robi zadanie if-aplikacje — karteczka aplikacje-zlecenie.json.
+// Dostęp kont do dysków strona nadaje sama przez API Quantum, hasłem admina Quantum zapisanym raz
+// w panelu (Darek 10.12: „to serwer domowy”) — bez restartu Quantum.
+// Opis: pamiec/projekty/home-server/zadania/2026-12-09-modul-quantum.md
+const QUANTUM_STACK = "quantum";
+const QUANTUM_HOME_DIR = "pliki";        // ~/pliki — foldery użytkowników Quantum (~/pliki/<login>)
+const QUANTUM_HOME_TARGET = "/pliki";    // ten folder w kontenerze Quantum
+const QUANTUM_FACTORY_TARGET = "/srv";   // jedyne źródło fabrycznego config.yaml Quantum
+const QUANTUM_DISKS_TARGET = "/dyski";   // dyski w kontenerze: /dyski/<id>
+const QUANTUM_DISKS_FILE = path.join(HOST_APPS_DIR, QUANTUM_STACK, "if-quantum.json");
+const QUANTUM_SCAN_FILE = path.join(CONFIG_DIR, "quantum-dyski.json");
+const QUANTUM_SECRET_FILE = path.join(CONFIG_DIR, "quantum-haslo.json");
+const QUANTUM_JOBS = ["quantum_home", "quantum_dysk_dodaj", "quantum_dysk_usun", "quantum_udzial", "quantum_samba_konto_dodaj",
+  "quantum_samba_konto_haslo", "quantum_samba_konto_usun", "quantum_samba_udzial_wlacz", "quantum_samba_udzial_usun"];
+
+function quantumVolume(entry) {
+  if (entry && typeof entry === "object") return { source: String(entry.source || ""), target: String(entry.target || "") };
+  const parts = String(entry).split(":");
+  return { source: parts[0] || "", target: parts[1] || "" };
+}
+
+// Stos „quantum” i jego usługa z obrazem FileBrowser Quantum (gtstef/filebrowser albo ghcr.io/gtsteffaniak/filebrowser).
+function findQuantumService() {
+  const file = findComposeFile(QUANTUM_STACK);
+  if (!file) return null;
+  const doc = YAML.parseDocument(fs.readFileSync(file, "utf8"));
+  if (doc.errors.length) throw new Error(`Compose Quantum ma błąd: ${doc.errors[0].message}`);
+  const services = doc.toJS()?.services || {};
+  const name = Object.keys(services).find((key) => /(^|\/)(gtstef|gtsteffaniak)\/filebrowser(:|$)/.test(String(services[key]?.image || "")));
+  if (!name || !isSafeName(name)) return null;
+  const service = services[name];
+  const volumes = (Array.isArray(service.volumes) ? service.volumes : []).map(quantumVolume);
+  const port = (Array.isArray(service.ports) ? service.ports : [])
+    .map((p) => (p && typeof p === "object" ? p.published : parsePortEntry(String(p))?.hostPort)).find(Boolean) || "";
+  return { file, doc, name, service, volumes, port: String(port) };
+}
+
+async function quantumContainer(service) {
+  const { stdout } = await execFileAsync("docker", ["ps", "-a",
+    "--filter", `label=com.docker.compose.project=${QUANTUM_STACK}`,
+    "--filter", `label=com.docker.compose.service=${service}`,
+    "--format", "{{.Names}}\t{{.State}}\t{{.Status}}"], { timeout: 4000 });
+  const [name = "", state = "", status = ""] = (stdout.trim().split("\n")[0] || "").split("\t");
+  return { name, state, status };
+}
+
+// Foldery użytkowników w folderze Home — z wnętrza kontenera (strona nie widzi ~/pliki).
+async function quantumUserFolders(container) {
+  if (!container || !isSafeName(container)) return [];
+  try {
+    const { stdout } = await execFileAsync("docker", ["exec", container, "find", QUANTUM_HOME_TARGET,
+      "-mindepth", "1", "-maxdepth", "1", "-type", "d"], { timeout: 4000 });
+    return stdout.split("\n").map((line) => path.basename(line.trim())).filter(Boolean).sort();
+  } catch {
+    return [];
+  }
+}
+
+function quantumDisks() {
+  const list = readJsonFile(QUANTUM_DISKS_FILE)?.dyski;
+  return (Array.isArray(list) ? list : []).filter((d) => /^[a-z0-9][a-z0-9_-]{0,39}$/.test(String(d?.id || "")))
+    .map((d) => ({ id: d.id, path: String(d.sciezka || ""), source: String(d.zrodlo || ""), ownSource: String(d.zrodlo_moje || "") }));
+}
+
+// Karteczka dla if-aplikacje — gdy nic innego nie trwa. Zwraca opis błędu albo null.
+function quantumRequest(res, job, data) {
+  releaseUnpickedAppsRequest();
+  if ((readJsonFile(APPS_STATE_FILE) || {}).stan === "trwa" || fs.existsSync(APPS_REQUEST_FILE)) {
+    apiError(res, 409, "apps_busy", "Trwa inna praca z aplikacjami — poczekaj na jej koniec.");
+    return false;
+  }
+  if ((readJsonFile(BACKUP_STATE_FILE) || {}).stan === "trwa") {
+    apiError(res, 409, "backup_running", "Trwa kopia zapasowa albo przywracanie — poczekaj na jej koniec.");
+    return false;
+  }
+  if (job) writeJsonFile(APPS_STATE_FILE, { stan: "trwa", rodzaj: job, nazwa: QUANTUM_STACK, procent: 0, etap: "Czekam na serwer…", czas: new Date().toISOString() });
+  writeJsonFile(APPS_REQUEST_FILE, { ...data, zlecono: new Date().toISOString() });
+  return true;
+}
+
+function quantumJobRequest(found, job, extra) {
+  return { akcja: job, stos: QUANTUM_STACK, usluga: found.name, plik: path.basename(found.file), compose: String(found.doc), ...extra };
+}
+
+// ── API Quantum (dostęp kont do dysków) ──
+// Quantum jest na porcie opublikowanym na serwerze; strona dochodzi do niego przez bramę swojej sieci Dockera.
+function quantumGateway() {
+  try {
+    const line = fs.readFileSync("/proc/net/route", "utf8").split("\n").slice(1)
+      .map((l) => l.trim().split(/\s+/)).find((c) => c[1] === "00000000" && c[2] && c[2] !== "00000000");
+    if (!line) return "";
+    const hex = line[2];
+    return [6, 4, 2, 0].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(".");
+  } catch {
+    return "";
+  }
+}
+
+function quantumSecret() {
+  const s = readJsonFile(QUANTUM_SECRET_FILE);
+  return s && typeof s.user === "string" && typeof s.password === "string" ? s : null;
+}
+
+async function quantumApi(base, pathname, { method = "GET", token, password, body, query } = {}) {
+  const url = new URL(pathname, base);
+  for (const [k, v] of Object.entries(query || {})) url.searchParams.set(k, String(v));
+  const headers = {};
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (password !== undefined) headers["X-Password"] = encodeURIComponent(password);
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  const r = await fetch(url, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(8000), redirect: "error" });
+  const text = await r.text();
+  let data = text;
+  try { data = JSON.parse(text); } catch { /* tekst */ }
+  return { status: r.status, data };
+}
+
+async function quantumLogin(found, secret) {
+  const gw = quantumGateway();
+  if (!gw || !found.port) throw Object.assign(new Error("Strona nie dosięga Quantum (brak portu albo bramy sieci)."), { code: "quantum_unreachable" });
+  const base = `http://${gw}:${found.port}/`;
+  const r = await quantumApi(base, "/api/auth/login", { method: "POST", password: secret.password, query: { username: secret.user } });
+  if (r.status !== 200 || typeof r.data !== "string" || r.data.length < 20) {
+    throw Object.assign(new Error("Quantum nie przyjął zapisanego hasła admina — wpisz je ponownie."), { code: "quantum_bad_password" });
+  }
+  return { base, token: r.data };
+}
+
+async function quantumUsers(api) {
+  const r = await quantumApi(api.base, "/api/users", { token: api.token });
+  if (r.status !== 200 || !Array.isArray(r.data)) throw new Error(`Quantum: lista kont (${r.status}).`);
+  return r.data;
+}
+
+const QUANTUM_FULL = { view: true, download: true, modify: true, delete: true, create: true, configured: true };
+
+// Folder <login> na dysku (<dysk>/pliki/<login>) — Quantum nie zakłada go sam przy nadaniu dostępu.
+// Zakładany z wnętrza kontenera Quantum (jego użytkownik = właściciel plików), bez zależności od zakresów admina.
+async function quantumUserDir(container, disk, login) {
+  if (!isSafeName(container) || !isSafeName(login)) throw new Error("Quantum: zła nazwa kontenera albo konta.");
+  await execFileAsync("docker", ["exec", container, "mkdir", "-p", "-m", "775",
+    `${QUANTUM_DISKS_TARGET}/${disk.id}/pliki/${login}`], { timeout: 8000 });
+}
+
+async function quantumSetScopes(api, secret, login, scopes) {
+  const r = await quantumApi(api.base, "/api/users", { method: "PATCH", token: api.token, password: secret.password,
+    query: { username: login }, body: { which: ["scopes"], data: { username: login, scopes } } });
+  if (r.status !== 200 && r.status !== 204) throw new Error(`Quantum: zmiana dostępu konta ${login} (${r.status}).`);
+}
+
+app.get("/api/quantum", requirePin, async (req, res) => {
+  try {
+    res.set("cache-control", "no-store");
+    const found = findQuantumService();
+    if (!found) return res.json({ ok: true, installed: false });
+    const homePath = path.join(path.dirname(await hostDockerDir()), QUANTUM_HOME_DIR);
+    const homeMount = found.volumes.find((v) => v.target === QUANTUM_HOME_TARGET);
+    const factoryMount = found.volumes.find((v) => v.target === QUANTUM_FACTORY_TARGET);
+    const container = await quantumContainer(found.name);
+    const running = container.state === "running" && !/unhealthy/.test(container.status);
+    const scan = readJsonFile(QUANTUM_SCAN_FILE) || {};
+    const disks = quantumDisks();
+    // Dostęp kont do dysków — tylko gdy jest zapisane hasło admina Quantum i Quantum działa.
+    const secret = quantumSecret();
+    let users = null;
+    let accessError = "";
+    let accessErrorCode = "";
+    if (secret && running) {
+      try {
+        const api = await quantumLogin(found, secret);
+        users = (await quantumUsers(api)).map((u) => ({
+          login: String(u.username || ""),
+          admin: Boolean(u.permissions?.admin),
+          disks: disks.filter((d) => (u.scopes || []).some((s) => s.name === d.source)).map((d) => d.id)
+        })).filter((u) => isSafeName(u.login));
+      } catch (error) {
+        accessError = error.message;
+        accessErrorCode = error.code || "";
+      }
+    }
+    res.json({
+      ok: true, installed: true, homePath, homeDirName: QUANTUM_HOME_DIR,
+      homeSet: Boolean(homeMount), homeSource: homeMount?.source || "",
+      factorySource: factoryMount?.source || "", factoryTarget: QUANTUM_FACTORY_TARGET,
+      port: found.port, running, containerState: container.status || container.state || "",
+      users: homeMount && running ? await quantumUserFolders(container.name) : [],
+      disks,
+      scan: { checkedAt: Date.parse(scan.sprawdzono) || null, error: scan.blad || "",
+        mounted: Array.isArray(scan.zamontowane) ? scan.zamontowane : [],
+        unmounted: Array.isArray(scan.niezamontowane) ? scan.niezamontowane : [] },
+      passwordSet: Boolean(secret), adminLogin: secret?.user || "",
+      access: users, accessError, accessErrorCode
+    });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// Zakładka Home → „Utwórz”: compose z folderem ~/pliki zamiast fabrycznego /srv; resztę robi if-aplikacje.
+app.post("/api/quantum/home", requirePin, async (req, res) => {
+  try {
+    const found = findQuantumService();
+    if (!found) return apiError(res, 404, "quantum_not_found", "Nie znaleziono Quantum na serwerze (stos „quantum” w ~/docker/app).");
+    if (found.volumes.some((v) => v.target === QUANTUM_HOME_TARGET)) {
+      return apiError(res, 409, "quantum_home_exists", "Folder Home Quantum jest już utworzony.");
+    }
+    const homePath = path.join(path.dirname(await hostDockerDir()), QUANTUM_HOME_DIR);
+    const entry = `${homePath}:${QUANTUM_HOME_TARGET}`;
+    const items = found.doc.getIn(["services", found.name, "volumes"]);
+    const factoryIndex = found.volumes.findIndex((v) => v.target === QUANTUM_FACTORY_TARGET);
+    if (items && factoryIndex >= 0) found.doc.setIn(["services", found.name, "volumes", factoryIndex], entry);
+    else if (items) items.add(entry);
+    else found.doc.setIn(["services", found.name, "volumes"], [entry]);
+    if (!quantumRequest(res, "quantum_home", quantumJobRequest(found, "quantum_home"))) return;
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// Zakładka Dyski → „Sprawdź dyski”: serwer zapisuje listę dysków (quantum-dyski.json).
+app.post("/api/quantum/disks/scan", requirePin, (req, res) => {
+  if (!quantumRequest(res, null, { akcja: "quantum_skanuj" })) return;
+  res.json({ ok: true });
+});
+
+// Zakładka Dyski → „Dodaj”: dysk (albo folder pierwszego poziomu na nim) jako /dyski/<id>.
+app.post("/api/quantum/disks/add", requirePin, (req, res) => {
+  try {
+    const found = findQuantumService();
+    if (!found) return apiError(res, 404, "quantum_not_found", "Nie znaleziono Quantum na serwerze (stos „quantum” w ~/docker/app).");
+    if (!found.volumes.some((v) => v.target === QUANTUM_HOME_TARGET)) {
+      return apiError(res, 409, "quantum_home_first", "Najpierw utwórz folder Home (zakładka Home).");
+    }
+    const mount = String(req.body?.mount || "");
+    const folder = String(req.body?.folder || "");
+    const name = String(req.body?.name || "").replace(/\s+/g, " ").trim();
+    const scanned = (readJsonFile(QUANTUM_SCAN_FILE)?.zamontowane || []).find((d) => d.sciezka === mount);
+    if (!scanned || (folder && !(scanned.foldery || []).includes(folder)) || /[:,]/.test(`${mount}/${folder}`)) {
+      return apiError(res, 400, "quantum_disk_invalid", "Tego dysku nie można dodać — sprawdź dyski jeszcze raz.");
+    }
+    if (!name || name.length > 40 || /[\u0000-\u001f]/.test(name) || name.toLowerCase() === "home") {
+      return apiError(res, 400, "quantum_disk_name", "Podaj nazwę dysku (do 40 znaków, inną niż „Home”).");
+    }
+    const target = folder ? path.posix.join(mount, folder) : mount;
+    const disks = quantumDisks();
+    if (disks.some((d) => d.source.toLowerCase() === name.toLowerCase())) {
+      return apiError(res, 409, "quantum_disk_exists", `Dysk o nazwie „${name}” już jest w Quantum — wybierz inną nazwę.`, { nazwa: name });
+    }
+    if (disks.some((d) => d.path === target || target.startsWith(`${d.path}/`) || d.path.startsWith(`${target}/`))) {
+      return apiError(res, 409, "quantum_disk_overlap", "Ten dysk (albo jego część) już jest w Quantum.");
+    }
+    // id: z nazwy folderu (małe litery, cyfry, „-”), unikalny.
+    const base = path.posix.basename(target).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "")
+      .replace(/ł/g, "l").replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "").slice(0, 30) || "dysk";
+    let id = base;
+    for (let n = 2; disks.some((d) => d.id === id) || found.volumes.some((v) => v.target === `${QUANTUM_DISKS_TARGET}/${id}`); n += 1) id = `${base}-${n}`;
+    const items = found.doc.getIn(["services", found.name, "volumes"]);
+    items.add(`${target}:${QUANTUM_DISKS_TARGET}/${id}`);
+    if (!quantumRequest(res, "quantum_dysk_dodaj", quantumJobRequest(found, "quantum_dysk_dodaj", { sciezka: target, nazwa: name, id }))) return;
+    res.json({ ok: true, id });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// Zakładka Dyski → „Usuń z Quantum”: dysk znika z Quantum, pliki na dysku zostają.
+app.post("/api/quantum/disks/remove", requirePin, (req, res) => {
+  try {
+    const found = findQuantumService();
+    if (!found) return apiError(res, 404, "quantum_not_found", "Nie znaleziono Quantum na serwerze (stos „quantum” w ~/docker/app).");
+    const id = String(req.body?.id || "");
+    if (!quantumDisks().some((d) => d.id === id)) return apiError(res, 404, "quantum_disk_missing", "Tego dysku nie ma w Quantum — odśwież stronę.");
+    const index = found.volumes.findIndex((v) => v.target === `${QUANTUM_DISKS_TARGET}/${id}`);
+    if (index >= 0) found.doc.deleteIn(["services", found.name, "volumes", index]);
+    if (!quantumRequest(res, "quantum_dysk_usun", quantumJobRequest(found, "quantum_dysk_usun", { id }))) return;
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// Hasło admina Quantum — wpisane raz, sprawdzone logowaniem, zapisane w config strony (tylko dla serwera strony).
+app.post("/api/quantum/password", requirePin, async (req, res) => {
+  try {
+    const found = findQuantumService();
+    if (!found) return apiError(res, 404, "quantum_not_found", "Nie znaleziono Quantum na serwerze (stos „quantum” w ~/docker/app).");
+    const user = String(req.body?.user || "admin").trim();
+    const password = String(req.body?.password || "");
+    if (!isSafeName(user) || !password || password.length > 200) return apiError(res, 400, "quantum_bad_password", "Podaj login i hasło admina Quantum.");
+    let api;
+    try {
+      api = await quantumLogin(found, { user, password });
+    } catch (error) {
+      return apiError(res, 400, error.code || "quantum_bad_password", error.code === "quantum_unreachable" ? error.message : "Quantum nie przyjął tego loginu i hasła.");
+    }
+    const me = (await quantumUsers(api)).find((u) => u.username === user);
+    if (!me?.permissions?.admin) return apiError(res, 400, "quantum_not_admin", "To konto nie jest adminem Quantum.");
+    writeJsonFile(QUANTUM_SECRET_FILE, { user, password, zapisano: new Date().toISOString() });
+    fs.chmodSync(QUANTUM_SECRET_FILE, 0o600);
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// Dostęp kont do dysku: jeden przełącznik na konto. Z dostępem: pełne prawa do całego dysku (tak wymusza
+// „Egzekwować” w Quantum — Darek 10.12: admin ograniczy ręcznie, opisane w instrukcji dla adminów)
+// + własny folder <dysk>/pliki/<login>. Admin: zawsze, a jego „mój folder” = /<login>.
+app.post("/api/quantum/access", requirePin, async (req, res) => {
+  try {
+    const found = findQuantumService();
+    if (!found) return apiError(res, 404, "quantum_not_found", "Nie znaleziono Quantum na serwerze (stos „quantum” w ~/docker/app).");
+    const disk = quantumDisks().find((d) => d.id === String(req.body?.disk || ""));
+    if (!disk) return apiError(res, 404, "quantum_disk_missing", "Tego dysku nie ma w Quantum — odśwież stronę.");
+    const secret = quantumSecret();
+    if (!secret) return apiError(res, 400, "quantum_no_password", "Najpierw zapisz hasło admina Quantum.");
+    const wanted = req.body?.users && typeof req.body.users === "object" ? req.body.users : {};
+    let api;
+    try {
+      api = await quantumLogin(found, secret);
+    } catch (error) {
+      return apiError(res, 400, error.code || "quantum_bad_password", error.message);
+    }
+    const container = (await quantumContainer(found.name)).name;
+    const changed = [];
+    for (const u of await quantumUsers(api)) {
+      const login = String(u.username || "");
+      if (!isSafeName(login)) continue;
+      const scopes = (u.scopes || []).filter((s) => s.name !== disk.source && s.name !== disk.ownSource);
+      const had = (u.scopes || []).some((s) => s.name === disk.source);
+      const isAdmin = Boolean(u.permissions?.admin);
+      const ownScope = (u.scopes || []).find((s) => s.name === disk.ownSource);
+      // Admin zawsze ma dysk; poprawiamy tylko jego „mój folder”, gdy widzi w nim wszystkich.
+      if (isAdmin) {
+        if (ownScope && ownScope.scope === `/${login}`) continue;
+        await quantumUserDir(container, disk, login);
+        scopes.push({ name: disk.source, scope: "/", permissions: QUANTUM_FULL }, { name: disk.ownSource, scope: `/${login}`, permissions: QUANTUM_FULL });
+      } else {
+        if (!(login in wanted) || Boolean(wanted[login]) === had) continue;
+        if (wanted[login]) {
+          await quantumUserDir(container, disk, login);
+          scopes.push({ name: disk.source, scope: "/", permissions: QUANTUM_FULL }, { name: disk.ownSource, scope: `/${login}`, permissions: QUANTUM_FULL });
+        }
+      }
+      await quantumSetScopes(api, secret, login, scopes);
+      changed.push(login);
+    }
+    res.json({ ok: true, changed });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// ── Udostępnianie: link Quantum → stały udział SMB (Darek 10.12.2026) ──
+// Zakładka pokazuje każdy link udostępniania z Quantum (admin widzi, kto co udostępnia). Folder można zamienić
+// w stały udział SMB: udział zakłada zadanie if-aplikacje (root, net conf — jak cockpit-file-sharing),
+// a po udanej zamianie strona usuwa link w Quantum. Pojedyncze pliki zostają tylko linkami.
+const QUANTUM_SAMBA_FILE = path.join(CONFIG_DIR, "quantum-samba.json");
+const SAMBA_SHARE_NAME = /^[^\u0000-\u001f"/\\[\]:|<>+=;,?*%]{1,40}$/;
+const SAMBA_RESERVED = ["global", "homes", "printers", "print$", "ipc$"];
+
+// Źródła Quantum → folder w kontenerze i na serwerze (Home i dyski dodane w panelu).
+function quantumSourceRoots(found) {
+  const roots = {};
+  const home = found.volumes.find((v) => v.target === QUANTUM_HOME_TARGET);
+  if (home?.source) roots.Home = { inside: QUANTUM_HOME_TARGET, host: home.source };
+  for (const d of quantumDisks()) {
+    if (!d.path) continue;
+    roots[d.source] = { inside: `${QUANTUM_DISKS_TARGET}/${d.id}`, host: d.path };
+    roots[d.ownSource] = { inside: `${QUANTUM_DISKS_TARGET}/${d.id}/pliki`, host: `${d.path}/pliki` };
+  }
+  return roots;
+}
+
+// Link → folder w kontenerze i na serwerze; null, gdy źródło nieznane albo ścieżka podejrzana.
+function quantumLinkPaths(roots, link) {
+  const root = roots[String(link.source || "")];
+  const rel = String(link.path || "");
+  if (!root || !rel.startsWith("/") || rel.split("/").includes("..") || /[\u0000-\u001f]/.test(rel)) return null;
+  const clean = path.posix.normalize(rel).replace(/\/+$/, "");
+  return { inside: `${root.inside}${clean}`, host: `${root.host}${clean}` };
+}
+
+async function quantumIsDir(container, inside) {
+  if (!isSafeName(container)) return false;
+  try {
+    await execFileAsync("docker", ["exec", container, "test", "-d", inside], { timeout: 4000 });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function quantumLinks(api) {
+  const r = await quantumApi(api.base, "/api/share/list", { token: api.token });
+  if (r.status !== 200 || !Array.isArray(r.data)) throw new Error(`Quantum: lista linków (${r.status}).`);
+  return r.data.filter((s) => /^[A-Za-z0-9_-]{6,64}$/.test(String(s?.hash || "")));
+}
+
+function sambaScan() {
+  const s = readJsonFile(QUANTUM_SAMBA_FILE) || {};
+  return {
+    checkedAt: Date.parse(s.sprawdzono) || null, running: Boolean(s.dziala),
+    accounts: Array.isArray(s.konta) ? s.konta.map(String) : [],
+    shares: Array.isArray(s.udzialy) ? s.udzialy.map(String) : [],
+    registry: (Array.isArray(s.rejestr) ? s.rejestr : []).filter((u) => u && typeof u.nazwa === "string").map((u) => ({
+      name: u.nazwa, path: String(u.sciezka || ""), accounts: Array.isArray(u.konta) ? u.konta.map(String) : [],
+      enabled: u.wlaczony !== false
+    })),
+    error: s.blad || "", errorCode: s.blad_kod || ""
+  };
+}
+
+// „Gdzie, ale krótko” (Darek 10.12): Home · tester/kiosk, DATA120 · homelab; pełna ścieżka w podpowiedzi.
+function sambaWhere(found, full) {
+  const places = [];
+  const home = found?.volumes.find((v) => v.target === QUANTUM_HOME_TARGET);
+  if (home?.source) places.push({ root: home.source, label: "Home" });
+  for (const d of quantumDisks()) if (d.path) places.push({ root: d.path, label: d.source });
+  const hit = places.filter((p) => full === p.root || full.startsWith(`${p.root}/`)).sort((a, b) => b.root.length - a.root.length)[0];
+  if (hit) return `${hit.label} · ${full.slice(hit.root.length + 1) || "/"}`;
+  const parts = full.split("/").filter(Boolean);
+  return parts.length >= 2 ? `${parts[parts.length - 2]} · ${parts[parts.length - 1]}` : full;
+}
+
+app.get("/api/quantum/shares", requirePin, async (req, res) => {
+  try {
+    res.set("cache-control", "no-store");
+    const found = findQuantumService();
+    if (!found) return apiError(res, 404, "quantum_not_found", "Nie znaleziono Quantum na serwerze (stos „quantum” w ~/docker/app).");
+    const secret = quantumSecret();
+    const samba = sambaScan();
+    samba.registry = samba.registry.map((u) => ({ ...u, where: sambaWhere(found, u.path) }));
+    if (!secret) return res.json({ ok: true, passwordSet: false, links: [], samba });
+    const container = (await quantumContainer(found.name)).name;
+    let api;
+    try {
+      api = await quantumLogin(found, secret);
+    } catch (error) {
+      return res.json({ ok: true, passwordSet: true, links: [], samba, linksError: error.message, linksErrorCode: error.code || "" });
+    }
+    // Udana zamiana w udział → link w Quantum znika (Darek 10.12). Raz, po wyniku zadania.
+    const job = readJsonFile(APPS_STATE_FILE) || {};
+    if (job.stan === "gotowe" && job.rodzaj === "quantum_udzial" && job.zmienne?.hash && !job.linkUsuniety) {
+      const del = await quantumApi(api.base, "/api/share", { method: "DELETE", token: api.token, query: { hash: job.zmienne.hash } });
+      if (del.status === 200 || del.status === 404) writeJsonFile(APPS_STATE_FILE, { ...job, linkUsuniety: true });
+    }
+    const roots = quantumSourceRoots(found);
+    const links = await Promise.all((await quantumLinks(api)).slice(0, 200).map(async (s) => {
+      const where = quantumLinkPaths(roots, s);
+      return {
+        hash: String(s.hash), user: String(s.username || ""), source: String(s.source || ""), path: String(s.path || ""),
+        title: String(s.title || ""), hostPath: where?.host || "",
+        folder: Boolean(where && await quantumIsDir(container, where.inside))
+      };
+    }));
+    res.json({ ok: true, passwordSet: true, links, samba });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// Zakładka Udostępnianie: konta i udziały Samby czyta serwer (root) — zapisuje quantum-samba.json.
+app.post("/api/quantum/samba/scan", requirePin, (req, res) => {
+  if (!quantumRequest(res, null, { akcja: "quantum_samba_skanuj" })) return;
+  res.json({ ok: true });
+});
+
+// „Zmień w stały udział SMB”: folder z linku, nazwa udziału, konto Samby → zadanie if-aplikacje.
+app.post("/api/quantum/shares/convert", requirePin, async (req, res) => {
+  try {
+    const found = findQuantumService();
+    if (!found) return apiError(res, 404, "quantum_not_found", "Nie znaleziono Quantum na serwerze (stos „quantum” w ~/docker/app).");
+    const secret = quantumSecret();
+    if (!secret) return apiError(res, 400, "quantum_no_password", "Najpierw zapisz hasło admina Quantum (zakładka Dyski).");
+    const hash = String(req.body?.hash || "");
+    const name = String(req.body?.name || "").replace(/\s+/g, " ").trim();
+    const account = String(req.body?.account || "");
+    if (!SAMBA_SHARE_NAME.test(name) || /^[.-]/.test(name) || SAMBA_RESERVED.includes(name.toLowerCase())) {
+      return apiError(res, 400, "quantum_share_name", "Nazwa udziału może mieć do 40 znaków, bez znaków \" / \\ [ ] : | < > + = ; , ? * %.");
+    }
+    const samba = sambaScan();
+    if (!samba.accounts.includes(account)) return apiError(res, 400, "quantum_share_account", `Nie ma konta Samby „${account}” — odśwież stronę.`, { konto: account });
+    if (samba.shares.some((n) => n.toLowerCase() === name.toLowerCase())) {
+      return apiError(res, 409, "quantum_share_exists", `Udział „${name}” już jest — wybierz inną nazwę.`, { nazwa: name });
+    }
+    let api;
+    try {
+      api = await quantumLogin(found, secret);
+    } catch (error) {
+      return apiError(res, 400, error.code || "quantum_bad_password", error.message);
+    }
+    const link = (await quantumLinks(api)).find((s) => s.hash === hash);
+    const where = link && quantumLinkPaths(quantumSourceRoots(found), link);
+    const container = (await quantumContainer(found.name)).name;
+    if (!where || !(await quantumIsDir(container, where.inside))) {
+      return apiError(res, 400, "quantum_share_invalid", "Tego folderu nie można udostępnić — odśwież stronę.");
+    }
+    if (!quantumRequest(res, "quantum_udzial", { akcja: "quantum_udzial", hash, nazwa: name, sciezka: where.host, konto: account })) return;
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// ── Użytkownicy SMB (kafel w Home) i Udziały SMB (Darek 10.12.2026) — Samba TEGO serwera ──
+// Wszystko robi zadanie if-aplikacje (root). Hasło jedzie tylko w karteczce (plik 600), którą zadanie
+// od razu kasuje; nie trafia do pliku stanu ani do kopii nieodebranych zleceń.
+const SAMBA_NEW_LOGIN = /^[a-z_][a-z0-9_-]{0,31}$/;
+
+function sambaPassword(req, res) {
+  const password = String(req.body?.password || "");
+  if (!password || password.length > 128 || /[\r\n\u0000]/.test(password)) {
+    apiError(res, 400, "samba_bad_password", "Hasło nie może być puste (do 128 znaków).");
+    return null;
+  }
+  return password;
+}
+
+function sambaJob(res, job, data) {
+  if (!quantumRequest(res, job, { akcja: job, ...data })) return;
+  if (data.haslo !== undefined) {
+    try { fs.chmodSync(APPS_REQUEST_FILE, 0o600); } catch { /* zadanie mogło już odebrać */ }
+  }
+  res.json({ ok: true });
+}
+
+app.post("/api/quantum/samba/user/add", requirePin, (req, res) => {
+  const login = String(req.body?.login || "").trim();
+  if (!SAMBA_NEW_LOGIN.test(login) || login === "root") {
+    return apiError(res, 400, "samba_bad_login", "Nazwa konta: małe litery, cyfry, „-” i „_”, do 32 znaków, na początku litera.");
+  }
+  if (sambaScan().accounts.includes(login)) return apiError(res, 409, "samba_account_exists", `Konto Samby „${login}” już jest.`, { login });
+  const password = sambaPassword(req, res);
+  if (password === null) return;
+  sambaJob(res, "quantum_samba_konto_dodaj", { login, haslo: password });
+});
+
+app.post("/api/quantum/samba/user/password", requirePin, (req, res) => {
+  const login = String(req.body?.login || "");
+  if (!sambaScan().accounts.includes(login)) return apiError(res, 404, "quantum_share_account", `Nie ma konta Samby „${login}” — odśwież stronę.`, { konto: login });
+  const password = sambaPassword(req, res);
+  if (password === null) return;
+  sambaJob(res, "quantum_samba_konto_haslo", { login, haslo: password });
+});
+
+app.post("/api/quantum/samba/user/remove", requirePin, (req, res) => {
+  const login = String(req.body?.login || "");
+  if (!sambaScan().accounts.includes(login)) return apiError(res, 404, "quantum_share_account", `Nie ma konta Samby „${login}” — odśwież stronę.`, { konto: login });
+  sambaJob(res, "quantum_samba_konto_usun", { login });
+});
+
+app.post("/api/quantum/samba/share/toggle", requirePin, (req, res) => {
+  const name = String(req.body?.name || "");
+  if (!sambaScan().registry.some((u) => u.name === name)) return apiError(res, 404, "samba_share_missing", `Nie ma udziału „${name}” — odśwież stronę.`, { nazwa: name });
+  sambaJob(res, "quantum_samba_udzial_wlacz", { nazwa: name, wlaczony: Boolean(req.body?.enabled) });
+});
+
+app.post("/api/quantum/samba/share/remove", requirePin, (req, res) => {
+  const name = String(req.body?.name || "");
+  if (!sambaScan().registry.some((u) => u.name === name)) return apiError(res, 404, "samba_share_missing", `Nie ma udziału „${name}” — odśwież stronę.`, { nazwa: name });
+  sambaJob(res, "quantum_samba_udzial_usun", { nazwa: name });
+});
+
 // ─── Kopia zapasowa (robi ją serwer: zadanie if-backup, uruchamiane przez if-backup.path) ─────
 // Strona zostawia w CONFIG_DIR „karteczkę” backup-zlecenie.json; serwer odpowiada plikami
 // backup-dyski.json (dyski i szacunek wielkości) — strona tylko czyta i zapisuje ustawienia.
@@ -4026,17 +4909,18 @@ app.post("/api/tools/backup/restore", requirePin, (req, res) => {
 
 // „Wyzeruj stronę” (Darek 6.12.2026): całkowite usunięcie danych strony startowej — jak po świeżej instalacji.
 // Usuwa: strony, sekcje i linki; wygląd dnia i nocy z tłami; ustawienia ogólne i PIN (wraca PIN z instalacji);
-// wygląd Zaplecza, progi obciążenia, kiosk, wybór języka i własne tłumaczenia; własne ikony.
+// wygląd Zaplecza, progi obciążenia, dane modułów, wybór języka i własne tłumaczenia; własne ikony.
 // Nie rusza ustawień i stanu kopii zapasowych ani aktualizacji (to dane serwera).
 app.post("/api/tools/page-reset", requirePin, (req, res) => {
   if ((readJsonFile(BACKUP_STATE_FILE) || {}).stan === "trwa") return apiError(res, 409, "backup_busy", "Trwa kopia albo przywracanie — poczekaj na koniec.");
   const envFile = process.env.DASHBOARD_ENV_FILE || path.join(CONFIG_DIR, "dashboard.env");
-  const files = [DATA_FILE, DASHBOARD_FILE, envFile, THEME_FILE, `${THEME_FILE}.old`, ADMIN_THEME_FILE, KIOSK_FILE,
+  const files = [DATA_FILE, DASHBOARD_FILE, envFile, THEME_FILE, `${THEME_FILE}.old`, ADMIN_THEME_FILE, LEGACY_KIOSK_FILE,
     LOAD_THRESHOLDS_FILE, LANG_CHOICE_FILE, path.join(CONFIG_DIR, "custom-d.css"), path.join(CONFIG_DIR, "custom-n.css")];
   try {
     for (const file of files) fs.rmSync(file, { force: true });
     fs.rmSync(UPLOAD_DIR, { recursive: true, force: true });
     fs.rmSync(LANG_USER_DIR, { recursive: true, force: true });
+    fs.rmSync(MODS_DATA_DIR, { recursive: true, force: true });   // dane modułów (ustawienia z ctx.save)
     // Własne ikony (wbudowane z www/icons zostają).
     const builtInDir = path.join(WWW_DIR, "icons");
     const builtIn = new Set(listIconFiles(builtInDir));
@@ -4111,6 +4995,172 @@ app.get("/api/app/version", async (req, res) => {
   } catch {
     res.json({ version: null, local: false });
   }
+});
+
+// ─── Konfiguracje → Sieć domowa (Darek 10.12.2026) ────────────────────────────────────────────
+// [Przeszukaj sieć]: strona sprawdza adresy x.x.x.1–254 sieci, z której otwarto Zaplecze — czy odpowiadają
+// porty 445 (SMB), 9090 (Cockpit), 22 (SSH), 80/443 (strona www) — i pyta o nazwę przez NetBIOS (UDP 137).
+// Tylko odczyt, bez logowania. „Krąg” = domowe serwery wybrane przez admina; z nich bierzemy później
+// udziały sieciowe (Quantum → Udziały sieciowe). Zapis: config/siec-domowa.json.
+const SIEC_FILE = path.join(CONFIG_DIR, "siec-domowa.json");
+const SIEC_PORTS = [[445, "smb"], [9090, "cockpit"], [22, "ssh"], [80, "www"], [443, "www"]];
+const SIEC_PRIVATE = /^(10\.\d{1,3}|172\.(1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}$/;
+const siecScan = { running: false, error: "" };
+
+function siecRead() {
+  const data = readJsonFile(SIEC_FILE) || {};
+  return { krag: Array.isArray(data.krag) ? data.krag : [], skan: data.skan || null };
+}
+
+function siecValidIp(ip) {
+  return SIEC_PRIVATE.test(ip) && ip.split(".").every((n) => Number(n) >= 0 && Number(n) <= 255);
+}
+
+// Adres serwera = adres, pod którym przeglądarka otworzyła Zaplecze (kontener nie zna adresu w sieci domowej).
+async function siecServerIp(req) {
+  const host = String(req.headers.host || "").replace(/:\d+$/, "").replace(/^\[|\]$/g, "");
+  if (siecValidIp(host)) return host;
+  try {
+    const { address } = await require("dns").promises.lookup(host, { family: 4 });
+    if (siecValidIp(address)) return address;
+  } catch {}
+  return siecHostLanIp();
+}
+
+// Zaplecze otwarte przez nazwę (np. iflab:8090), której kontener nie zna: adres serwera z jego kart sieciowych.
+// Jednorazowo uruchamiamy obraz tej strony w sieci serwera (--network host) i czytamy os.networkInterfaces().
+let siecHostIpCache = null;
+async function siecHostLanIp() {
+  if (siecHostIpCache) return siecHostIpCache;
+  try {
+    const { stdout: image } = await execFileAsync("docker", ["inspect", os.hostname(), "--format", "{{.Config.Image}}"], { timeout: 5000 });
+    const { stdout } = await execFileAsync("docker", ["run", "--rm", "--network", "host", "--entrypoint", "node", image.trim(), "-e",
+      "console.log(JSON.stringify(require('os').networkInterfaces()))"], { timeout: 30000 });
+    const cards = JSON.parse(stdout);
+    for (const [name, list] of Object.entries(cards)) {
+      if (/^(lo|docker|br-|veth|virbr|tun|tap|wg|tailscale)/.test(name)) continue;
+      const found = (list || []).find((a) => a.family === "IPv4" && !a.internal && siecValidIp(a.address));
+      if (found) return (siecHostIpCache = found.address);
+    }
+  } catch {}
+  return null;
+}
+
+function siecPortOpen(ip, port, timeoutMs = 900) {
+  return new Promise((resolve) => {
+    const socket = new net.Socket();
+    let done = false;
+    const finish = (open) => { if (!done) { done = true; socket.destroy(); resolve(open); } };
+    socket.setTimeout(timeoutMs);
+    socket.once("connect", () => finish(true));
+    socket.once("timeout", () => finish(false));
+    socket.once("error", () => finish(false));
+    socket.connect(port, ip);
+  });
+}
+
+// Zapytanie NetBIOS „node status” do wszystkich adresów naraz; odpowiedź = nazwa komputera (np. NITRO5).
+function siecNetbiosNames(ips, waitMs = 2500) {
+  return new Promise((resolve) => {
+    const names = {};
+    const socket = require("dgram").createSocket("udp4");
+    const query = Buffer.alloc(50);
+    query.writeUInt16BE(0x1f2e, 0);
+    query.writeUInt16BE(1, 4);
+    query[12] = 0x20;
+    const raw = Buffer.alloc(16, 0); raw[0] = 0x2a;
+    for (let i = 0; i < 16; i++) { query[13 + i * 2] = 0x41 + (raw[i] >> 4); query[14 + i * 2] = 0x41 + (raw[i] & 15); }
+    query.writeUInt16BE(0x21, 46);
+    query.writeUInt16BE(1, 48);
+    socket.on("message", (msg, info) => {
+      try {
+        if (msg.length < 57 || !ips.includes(info.address)) return;
+        const count = msg[56];
+        for (let i = 0; i < count; i++) {
+          const at = 57 + i * 18;
+          if (at + 18 > msg.length) break;
+          const suffix = msg[at + 15];
+          const group = msg.readUInt16BE(at + 16) & 0x8000;
+          if (!group && (suffix === 0x00 || suffix === 0x20)) {
+            const name = msg.toString("latin1", at, at + 15).trim().replace(/[^\w.-]/g, "");
+            if (name) { names[info.address] = name; break; }
+          }
+        }
+      } catch {}
+    });
+    socket.on("error", () => {});
+    socket.bind(() => {
+      for (const ip of ips) socket.send(query, 137, ip, () => {});
+      setTimeout(() => { try { socket.close(); } catch {} resolve(names); }, waitMs);
+    });
+  });
+}
+
+async function siecRunScan(serverIp) {
+  const prefix = serverIp.split(".").slice(0, 3).join(".");
+  const ips = Array.from({ length: 254 }, (_, i) => `${prefix}.${i + 1}`);
+  const namesPromise = siecNetbiosNames(ips);
+  const tasks = [];
+  for (const ip of ips) for (const [port, what] of SIEC_PORTS) tasks.push({ ip, port, what });
+  const open = {};
+  let next = 0;
+  await Promise.all(Array.from({ length: 96 }, async () => {
+    while (next < tasks.length) {
+      const task = tasks[next++];
+      if (await siecPortOpen(task.ip, task.port)) (open[task.ip] ||= new Set()).add(task.what);
+    }
+  }));
+  const names = await namesPromise;
+  const order = ["smb", "cockpit", "ssh", "www"];
+  const urzadzenia = ips.filter((ip) => open[ip] || names[ip]).map((ip) => ({
+    ip,
+    nazwa: names[ip] ? names[ip].toLowerCase() : "",
+    co: order.filter((what) => open[ip]?.has(what)),
+    ten: ip === serverIp
+  }));
+  const data = siecRead();
+  // Krąg: odśwież nazwę i „co ma” urządzeń, które znowu odpowiedziały.
+  for (const member of data.krag) {
+    const found = urzadzenia.find((u) => u.ip === member.ip);
+    if (found) { member.co = found.co; if (found.nazwa) member.nazwa = found.nazwa; }
+  }
+  writeJsonFile(SIEC_FILE, { krag: data.krag, skan: { czas: Date.now(), siec: `${prefix}.0/24`, serwer: serverIp, urzadzenia } });
+}
+
+app.get("/api/siec", requirePin, (req, res) => {
+  res.set("cache-control", "no-store");
+  res.json({ ok: true, ...siecRead(), scanning: siecScan.running, scanError: siecScan.error });
+});
+
+app.post("/api/siec/scan", requirePin, async (req, res) => {
+  if (siecScan.running) return res.json({ ok: true });
+  const serverIp = await siecServerIp(req);
+  if (!serverIp) return apiError(res, 400, "siec_no_ip", "Nie znam adresu serwera w sieci domowej — otwórz Zaplecze przez adres IP (np. http://192.168.1.10:8080).");
+  siecScan.running = true;
+  siecScan.error = "";
+  siecRunScan(serverIp)
+    .catch((error) => { siecScan.error = error.message; })
+    .finally(() => { siecScan.running = false; });
+  res.json({ ok: true });
+});
+
+app.post("/api/siec/krag/add", requirePin, (req, res) => {
+  const ip = String(req.body?.ip || "");
+  const data = siecRead();
+  const found = data.skan?.urzadzenia?.find((u) => u.ip === ip);
+  if (!siecValidIp(ip) || !found) return apiError(res, 400, "siec_unknown_device", "Nie ma takiego urządzenia na liście — przeszukaj sieć jeszcze raz.");
+  if (found.ten) return apiError(res, 400, "siec_self", "To jest ten serwer.");
+  if (!data.krag.some((u) => u.ip === ip)) data.krag.push({ ip, nazwa: found.nazwa, co: found.co, dodano: Date.now() });
+  writeJsonFile(SIEC_FILE, data);
+  res.json({ ok: true, ...siecRead() });
+});
+
+app.post("/api/siec/krag/remove", requirePin, (req, res) => {
+  const ip = String(req.body?.ip || "");
+  const data = siecRead();
+  data.krag = data.krag.filter((u) => u.ip !== ip);
+  writeJsonFile(SIEC_FILE, data);
+  res.json({ ok: true, ...siecRead() });
 });
 
 // Na końcu tras: nieznany adres strony → strona 404 (API zostaje przy odpowiedzi JSON).

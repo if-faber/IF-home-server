@@ -5,6 +5,28 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.4 — 2026-12-10
+
+**Quantum w Konfiguracjach (udostępnianie i udziały SMB), Sieć domowa, Instalator Modułów, nowa Tablica widżetów.**
+
+- **Konfiguracje** (Zaplecze → Konfiguracje): nowa strona z kafelkami aplikacji serwera.
+- **Quantum** (FileBrowser Quantum): panel z zakładkami Home, Dyski, Udostępnianie i Udziały SMB.
+  - Udostępnianie: lista wszystkich linków z Quantum (kto, co); folder z linku można zamienić w stały udział SMB
+    (nazwa udziału, konto Samby, zapis i odczyt, tylko sieć domowa) — link w Quantum jest wtedy usuwany.
+  - Udziały SMB: udziały Samby tego serwera (nazwa, właściciel, gdzie), włącz/wyłącz i usuń — folder i pliki zostają.
+  - Home: kafel Użytkownicy SMB — dodanie konta Samby, zmiana hasła, usunięcie (konto w systemie zostaje).
+- **Sieć domowa** (Konfiguracje): „Przeszukaj sieć” pokazuje urządzenia w sieci (SMB, Cockpit, SSH, strona www, nazwa);
+  wybrane domowe serwery trafiają do „Kręgu” — z nich później udziały sieciowe w Quantum.
+- **Moduły**: zakładki Moduły / Instalator / Instrukcja; Instalator Modułów — paczka z komputera albo adresu,
+  sprawdzenie, instalacja, aktualizacja, odinstalowanie; Kiosk i Tester portów jako paczki; przełączniki „PIN”
+  i „+menu” na kaflach, przycisk „Moduły” w menu strony.
+- **Tablica widżetów**: widżety w folderach `www/mods/widgets/types/` (Zegar, Pogoda, Kursy walut, Kamera,
+  Strona WordPress); Zaplecze — zakładki Widżety, Ustawienia, Magazyn; kilka sztuk tego samego widżetu; stary zapis
+  przenoszony sam. Kamera prosto z adresu obrazu, Strona WordPress 3x3 (wpisy i komentarze, co godzinę).
+- Sesja Zaplecza wygasa po stałym czasie (10–60 min) z paskiem „Restartuj” minutę przed końcem.
+
+---
+
 ## v0.7.3 — 2026-12-07
 
 **Włączniki modułów na kaflach, strona 404.**
