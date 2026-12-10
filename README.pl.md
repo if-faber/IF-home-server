@@ -9,8 +9,9 @@ Część pakietu **IdeaForge**.
 - `if-server` — program, który zostaje na serwerze (`sudo if-server`): instaluje, uzupełnia
   i aktualizuje wszystkie składniki (podobnie jak KIAUH dla Klippera).
 - [`strona/`](strona/) — strona startowa serwera w przeglądarce (`http://<adres-serwera>`),
-  z Zapleczem (PIN), stanem serwera, alertami, aktualizacjami, Instalatorem aplikacji,
-  kopią zapasową i modułami włączanymi na kaflach (Kiosk, Tester portów, Tłumacz, Szybkie notatki).
+  z Zapleczem (PIN), stanem serwera, alertami i powiadomieniami, aktualizacjami, Instalatorem aplikacji,
+  kopią zapasową, Konfiguracjami (Quantum, Samba i sieć lokalna) i modułami włączanymi na kaflach
+  (Kiosk, Tester portów, Tłumacz, Szybkie notatki).
 
 **Języki:** program `if-server` mówi po polsku albo po angielsku (wybór na pierwszym ekranie).
 Od 0.6 strona startowa i Zaplecze też są po polsku albo po angielsku (Zaplecze → Ustawienia
@@ -35,6 +36,11 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
 - **Aplikacje** — Instalator (compose z repozytorium aplikacji dopasowany do serwera: dane
   w `app-data`, stała wersja, wolne porty) i aktualizacje jednym przyciskiem: kopia, nowa wersja,
   sprawdzenie, a przy błędzie powrót do poprzedniej wersji razem z danymi.
+- **Konfiguracje** (od 0.7.4) — Quantum (FileBrowser Quantum): folder startowy, dyski, linki
+  z Quantum i ich zamiana w stały udział Samby, udziały sieciowe z innych urządzeń;
+  Samba i sieć lokalna: konta i udziały Samby tego serwera, urządzenia w sieci i Krąg domowych serwerów.
+- **Powiadomienia** (od 0.7.5) — samolocik obok dzwonka z liczbą powiadomień; w Zapleczu zakładki
+  Poczta i Administracyjne (nowe linki z Quantum, nowe udziały Samby), licznik z resetem ręcznym albo automatycznym.
 - **Hasło konta root** — opcjonalnie, na tryb awaryjny (przy instalacji Debiana
   hasło roota zostawiamy puste — Debian sam daje wtedy `sudo`).
 
@@ -49,13 +55,13 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
 | Docker | Docker z oficjalnego repozytorium, Docker Compose |
 | Katalogi serwera | `~/docker/app`, `~/docker/app-data` i foldery robocze |
 | Dockge | menedżer stosów Docker Compose (port 5001) |
-| Samba | udostępnianie plików w sieci domowej |
+| Samba | udostępnianie plików w sieci domowej; smbclient i cifs-utils (udziały z innych urządzeń w Quantum) |
 | Cockpit i wtyczki | panel serwera (port 9090), moduły dysków, sosreport, 45Drives (Navigator, File Sharing, Identities), Explorer, Docker Manager, CTOP |
 | Wykresy w Cockpit | PCP — historia obciążenia |
 | Wyłączenie zbędnych usług | colord, nfs-blkmap |
 | Narzędzia dla IF-startpage | ShellCheck, lista aktualizacji Debiana dla strony startowej (codziennie i od razu po każdej aktualizacji) |
 | Kopia zapasowa | zadanie `if-backup`: kopie i przywracanie według ustawień ze strony (Zaplecze → Kopia zapasowa), harmonogram |
-| Instalator aplikacji | zadanie `if-aplikacje`: zakłada aplikację przygotowaną na stronie (Zaplecze → Aplikacje → Instalator) — foldery z prawami użytkownika, sprawdzenie compose |
+| Instalator aplikacji | zadanie `if-aplikacje`: zakłada aplikację przygotowaną na stronie (Zaplecze → Aplikacje → Instalator) — foldery z prawami użytkownika, sprawdzenie compose; zmiany Quantum i Samby z Konfiguracji |
 | IF-startpage (strona startowa) | panel serwera w przeglądarce (`http://<adres-serwera>`), stos `if-startpage` w Dockge; przy Upgrade aktualizuje stronę starszą niż wydana z serwerem |
 
 Wtyczki 45Drives i Docker Manager pochodzą spoza repozytoriów Debiana (45Drives — skrypt

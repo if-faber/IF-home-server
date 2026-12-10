@@ -9,8 +9,9 @@ Part of the **IdeaForge** package.
 - `if-server` — a program that stays on the server (`sudo if-server`): it installs, completes
   and updates all components (similar to KIAUH for Klipper).
 - [`strona/`](strona/) — the server's start page in the browser (`http://<server-address>`),
-  with a PIN-protected Admin panel, server status, alerts, updates, an app installer,
-  backup and modules switched on their tiles (Server kiosk, Port tester, Translator, Quick notes).
+  with a PIN-protected Admin panel, server status, alerts and notifications, updates, an app installer,
+  backup, Configurations (Quantum, Samba and local network) and modules switched on their tiles
+  (Server kiosk, Port tester, Translator, Quick notes).
 
 **Languages:** the `if-server` program speaks English or Polish (chosen on the first screen).
 Since 0.6 the start page and Admin panel are in English or Polish too (Admin panel → General
@@ -35,6 +36,11 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
 - **Apps** — an installer (the compose file from the app's repository, adjusted to the server:
   data in `app-data`, a fixed version, free ports) and one-click updates: a copy, the new version,
   a check, and if something goes wrong, a return to the previous version together with its data.
+- **Configurations** (since 0.7.4) — Quantum (FileBrowser Quantum): start folder, disks, Quantum links
+  and turning them into a permanent Samba share, network shares from other devices;
+  Samba and local network: this server's Samba accounts and shares, network devices and a Circle of home servers.
+- **Notifications** (since 0.7.5) — a paper plane next to the bell with the number of notifications; in the Admin
+  panel Mail and Administrative tabs (new Quantum links, new Samba shares), a counter with manual or automatic reset.
 - **Root account password** — optional, for emergency mode (when installing Debian we leave
   the root password empty — Debian then sets up `sudo` by itself).
 
@@ -49,13 +55,13 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
 | Docker | Docker from the official repository, Docker Compose |
 | Server folders | `~/docker/app`, `~/docker/app-data` and working folders |
 | Dockge | Docker Compose stack manager (port 5001) |
-| Samba | file sharing on the home network |
+| Samba | file sharing on the home network; smbclient and cifs-utils (shares from other devices in Quantum) |
 | Cockpit and plugins | server panel (port 9090), disk modules, sosreport, 45Drives (Navigator, File Sharing, Identities), Explorer, Docker Manager, CTOP |
 | Charts in Cockpit | PCP — load history |
 | Unneeded services off | colord, nfs-blkmap |
 | Tools for IF-startpage | ShellCheck, the Debian update list for the start page (daily and right after every update) |
 | Backup | the `if-backup` task: copies and restore following the settings on the page (Zaplecze → Kopia zapasowa), schedule |
-| App installer | the `if-aplikacje` task: sets up an app prepared on the page (Zaplecze → Aplikacje → Instalator) — folders with user rights, compose check |
+| App installer | the `if-aplikacje` task: sets up an app prepared on the page (Zaplecze → Aplikacje → Instalator) — folders with user rights, compose check; Quantum and Samba changes from Configurations |
 | IF-startpage (start page) | server panel in the browser (`http://<server-address>`), the `if-startpage` stack in Dockge; Upgrade updates a page older than the one released with the server |
 
 The 45Drives and Docker Manager plugins come from outside the Debian repositories (45Drives — a
