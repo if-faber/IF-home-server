@@ -47,3 +47,28 @@ function bindConfigsBackLink() {
     });
   });
 }
+
+// [Przerwij] (Darek 10.12.2026): zdejmuje zlecenie dla serwera, którego zadanie if-aplikacje jeszcze nie odebrało.
+// Zwraca true, gdy coś zdjęto. Zadania, które już ruszyło, nie przerywamy — serwer odpowie, że trzeba poczekać.
+async function appsCancelRequest() {
+  try {
+    const data = await request("/api/apps/request/cancel", { method: "POST", body: "{}" });
+    showToast(t(data.nothing ? "admin.configs.cancel_nothing" : "admin.configs.cancel_done"));
+    return !data.nothing;
+  } catch (error) {
+    showToast(error.message);
+    return false;
+  }
+}
+
+// „Trwa inna praca” przy kliknięciu → pytanie, czy przerwać czekające zlecenie. True = obsłużone.
+async function appsBusyOffer(error) {
+  if (!["apps_busy", "apps_busy_install"].includes(error?.code)) return false;
+  const ok = await ifConfirm(t("admin.configs.cancel_question"), { okLabel: t("admin.configs.cancel"), danger: true });
+  if (ok) await appsCancelRequest();
+  return true;
+}
+
+function appsCancelButtonHtml() {
+  return `<button type="button" class="button" data-apps-cancel>${escapeHtml(t("admin.configs.cancel"))}</button>`;
+}

@@ -43,16 +43,20 @@
 .quantum-share-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .quantum-share-fixed { font-size: 13px; color: var(--muted); align-self: center; }
 /* Użytkownicy SMB (Home) i Udziały SMB (Darek 10.12.2026) */
-.smb-card { padding: 14px 16px; margin: 16px 0; }
-.smb-users { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
-.smb-user { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-.smb-user b { min-width: 120px; }
-.smb-user-pw label, .smb-add label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
-.smb-user-pw { align-items: flex-end; }
-.smb-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
-.smb-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
-.smb-table th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-.smb-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-.smb-table td.smb-where { color: var(--muted); }
-.smb-table tr.smb-off td:nth-child(-n+3) { opacity: .5; }
-.smb-switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+/* Dyski w kolorach (Darek 10.12.2026): na serwerze — zielona ramka i poświata jak kafel działającego modułu.
+   Udziały sieciowe — niebieska ramka i poświata (Darek 10.12.2026). */
+.quantum-disk-local { border: 1px solid color-mix(in srgb, var(--module-on, #3ec46d) 45%, transparent);
+  box-shadow: 0 4px var(--btn-glow, 10px) color-mix(in srgb, var(--module-on, #3ec46d) 35%, transparent); }
+.quantum-disk-local .quantum-disk-head .ui-icon { color: var(--module-on, #3ec46d); }
+.quantum-disk-net { border: 1px solid color-mix(in srgb, var(--net-blue, #3b8cff) 50%, transparent);
+  box-shadow: 0 4px var(--btn-glow, 10px) color-mix(in srgb, var(--net-blue, #3b8cff) 35%, transparent); }
+.quantum-disk-net .quantum-disk-head .ui-icon, .quantum-disk-net > .hp-card-subtitle .ui-icon { color: var(--net-blue, #3b8cff); }
+/* Udziały sieciowe (Darek 10.12.2026) */
+.net-card { padding: 14px 16px; margin: 16px 0; }
+.net-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.net-table th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.net-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.net-dev { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; }
+.net-dev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.net-dev-head span { color: var(--muted); }

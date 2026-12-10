@@ -18,6 +18,7 @@ const state = {
   adminPin: null,
   pendingAdminPanel: null,
   alertsData: null,
+  notifCounts: null,
   sidebarHidden: localStorage.getItem("homedash.nas.sidebarHidden") === "true"
 };
 
@@ -206,6 +207,7 @@ function appShell() {
             <div class="header-stat is-loading"><span>${escapeHtml(t("page.header.ram"))}</span><strong>--</strong></div>
           </div>
           <div class="toolbar-actions" id="toolbarActions"></div>
+          <button type="button" class="sidebar-icon-btn header-bell header-plane" id="sidebarIconNotif" title="${escapeHtml(t("page.header.plane"))}" aria-label="${escapeHtml(t("page.header.plane"))}">${uiIcon("send", 20)}<span class="sidebar-alert-badge sidebar-notif-badge" id="sidebarNotifBadge" style="display:none;">0</span></button>
           <button type="button" class="sidebar-icon-btn header-bell" id="sidebarIconAlerts" title="${escapeHtml(t("page.header.bell"))}" aria-label="${escapeHtml(t("page.header.bell"))}">${uiIcon("alerts", 20)}<span class="sidebar-alert-badge" id="sidebarAlertBadge" style="display:none;">0</span></button>
         </header>
         <div id="headerAlert" class="header-alert-box" style="display: none;"></div>
@@ -333,6 +335,19 @@ function appShell() {
         <menu><button id="resetAppearance" type="button">${escapeHtml(t("page.appearance.reset"))}</button><button type="button" data-close>${escapeHtml(t("page.appearance.cancel"))}</button><button class="primary">${escapeHtml(t("page.appearance.save"))}</button></menu>
       </form>
     </dialog>
+    <dialog id="notifQuickModal" class="wide-dialog">
+      <div class="modal-panel">
+        <header class="modal-heading">
+          <div><span class="eyebrow">${escapeHtml(t("page.notif_preview.eyebrow"))}</span><h2>${uiIcon("send", 22)} ${escapeHtml(t("page.notif_preview.title"))}</h2></div>
+          <button type="button" data-close aria-label="${escapeHtml(t("page.notif_preview.close"))}">×</button>
+        </header>
+        <div id="quickNotifContent" style="display: grid; gap: 10px;"></div>
+        <menu>
+          <button type="button" data-close>${escapeHtml(t("page.notif_preview.close"))}</button>
+          <a href="./mods/admin/?tab=notifications" class="button primary" style="display: inline-flex; align-items: center; text-decoration: none;">${escapeHtml(t("page.notif_preview.open_page"))}</a>
+        </menu>
+      </div>
+    </dialog>
     <dialog id="alertsQuickModal" class="wide-dialog">
       <div class="modal-panel">
         <header class="modal-heading">
@@ -403,6 +418,7 @@ function bindShell() {
   document.querySelector("#sectionAddForm")?.addEventListener("submit", saveQuickSection);
   document.querySelector("#linkForm")?.addEventListener("submit", saveLink);
   document.querySelector("#sidebarIconAlerts")?.addEventListener("click", openQuickAlertsModal);
+  document.querySelector("#sidebarIconNotif")?.addEventListener("click", openQuickNotifModal);
   document.querySelector("#btnQuickRefresh")?.addEventListener("click", renderQuickAlertsContent);
   document.querySelector("#systemStatsWidget")?.addEventListener("click", () => {
     // Bez modala: kliknięcie widżetu przenosi na Status serwera, do panelu procesów (Top).
@@ -1586,6 +1602,48 @@ async function loadAlertsSummary() {
   }
 }
 
+// ─── Powiadomienia — samolocik obok dzwonka (Darek 10.12.2026) ───
+// W ikonie liczba nowych; okienko: rodzaj i liczba, bez szczegółów, i przejście do Zaplecze → Powiadomienia.
+async function loadNotifSummary() {
+  const badge = document.querySelector("#sidebarNotifBadge");
+  try {
+    const data = await request(`${dashboardConfig.apiUrl}/api/notifications/summary`);
+    state.notifCounts = data.counts || {};
+  } catch {
+    state.notifCounts = null;
+  }
+  const total = state.notifCounts ? (Number(state.notifCounts.mail) || 0) + (Number(state.notifCounts.admin) || 0) : 0;
+  if (badge) {
+    badge.textContent = String(total);
+    badge.style.display = total > 0 ? "flex" : "none";
+  }
+  renderQuickNotifContent();
+}
+
+function renderQuickNotifContent() {
+  const box = document.querySelector("#quickNotifContent");
+  if (!box) return;
+  const c = state.notifCounts;
+  if (!c) {
+    box.innerHTML = `<div class="empty">${escapeHtml(t("page.notif_preview.error"))}</div>`;
+    return;
+  }
+  const row = (icon, label, n) => `
+    <div class="notif-kind-row">
+      <span class="notif-kind-name">${uiIcon(icon, 22)} <strong>${escapeHtml(label)}</strong></span>
+      <strong class="notif-kind-count">${n}</strong>
+    </div>`;
+  box.innerHTML = row("mail", t("page.notif_preview.kind_mail"), Number(c.mail) || 0) + row("settings", t("page.notif_preview.kind_admin"), Number(c.admin) || 0);
+}
+
+function openQuickNotifModal() {
+  const dialog = document.querySelector("#notifQuickModal");
+  if (!dialog) return;
+  renderQuickNotifContent();
+  dialog.showModal();
+  loadNotifSummary();
+}
+
 function openQuickAlertsModal() {
   const dialog = document.querySelector("#alertsQuickModal");
   if (!dialog) return;
@@ -1745,10 +1803,12 @@ function syncSystemStatsPolling() {
   if (shouldPoll && !state.systemStatsTimer) {
     loadSystemStats();
     loadAlertsSummary();
+    loadNotifSummary();
     refreshBackupBar();
     state.systemStatsTimer = window.setInterval(() => {
       loadSystemStats();
       loadAlertsSummary();
+      loadNotifSummary();
     }, 15000);
   } else if (!shouldPoll && state.systemStatsTimer) {
     clearInterval(state.systemStatsTimer);

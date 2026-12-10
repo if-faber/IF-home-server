@@ -1,0 +1,220 @@
+// mods/admin/tab-notifications.js — Zaplecze → Powiadomienia (samolocik obok dzwonka, Darek 10.12.2026).
+// Zakładki: Poczta (przycisk do Cypht; konta do sprawdzania — przyszły kafel Poczta w Konfiguracjach)
+// i Administracyjne: linki z Quantum (plik; folder do decyzji) → Quantum → Udostępnianie,
+// stałe udziały Samby → Samba i sieć lokalna → Samba.
+// U góry zakładki licznik, przełącznik resetu licznika i „Wyczyść wszystkie” (Darek 10.12.2026); każda zakładka ma swój:
+//   Ręczny (domyślnie) — licznik = cała lista; spada po X przy wpisie albo „Wyczyść wszystkie”.
+//   Auto — wyjście z zakładki (zmiana zakładki albo wyjście ze strony) kasuje licznik: to, co admin miał przed oczami,
+//          idzie do POST /api/notifications/seen. Lista zostaje.
+// X / „Wyczyść wszystkie” kasuje tylko wpis (POST /api/notifications/dismiss) — link w Quantum i udział Samby zostają.
+// Ikona w pierwszej kolumnie: folder albo plik — od razu widać, co to jest.
+// Dane: GET /api/notifications. Napisy: admin.notifications.
+
+const nT = (key, vars) => escapeHtml(t(`admin.notifications.${key}`, vars));
+const NOTIF_TABS = [{ id: "mail", label: "tab_mail", icon: "mail" }, { id: "admin", label: "tab_admin", icon: "settings" }];
+const adminNotif = { tab: "admin", data: null, error: "", loading: false };
+
+function renderNotificationsTab() {
+  const tabs = NOTIF_TABS.map((tab) =>
+    `<button type="button" class="quantum-tab" role="tab" data-notif-tab="${tab.id}">${uiIcon(tab.icon, 16)} ${nT(tab.label)}</button>`).join("");
+  return `<div id="adminNotifRoot">
+    <div class="admin-tab-container">
+      <a href="#" class="button module-back-link" data-notif-back>${nT("back")}</a>
+      <section class="admin-section-card">
+        <nav class="quantum-tabs" role="tablist">${tabs}</nav>
+        <div class="notif-head">
+          <div class="cockpit-stat-card notif-count-card">
+            <header><h3>${nT("count_label")}</h3></header>
+            <strong id="notifCount">–</strong>
+          </div>
+          <div class="notif-tools">
+            <div class="notif-mode" role="group" aria-label="${nT("mode_label")}">
+              <span>${nT("mode_label")}</span>
+              <button type="button" class="button" data-notif-mode="auto">${nT("mode_auto")}</button>
+              <button type="button" class="button" data-notif-mode="reczny">${nT("mode_manual")}</button>
+            </div>
+            <button type="button" class="button" data-notif-clear>${uiIcon("trash", 16)} ${nT("clear_all")}</button>
+            <button type="button" class="button" data-notif-refresh>${uiIcon("refresh", 16)} ${nT("refresh")}</button>
+          </div>
+        </div>
+        <div id="notifBody"><div class="empty">${nT("loading")}</div></div>
+      </section>
+    </div>
+  </div>`;
+}
+
+function bindNotificationsTabEvents() {
+  const root = document.querySelector("#adminNotifRoot");
+  if (!root) return;
+  root.addEventListener("click", (event) => {
+    const tabButton = event.target.closest("[data-notif-tab]");
+    if (tabButton && tabButton.dataset.notifTab !== adminNotif.tab) {
+      notifMarkSeen(adminNotif.tab);
+      adminNotif.tab = tabButton.dataset.notifTab;
+      renderNotificationsBody();
+      return;
+    }
+    if (event.target.closest("[data-notif-back]")) {
+      event.preventDefault();
+      switchTab("homepage");
+      return;
+    }
+    if (event.target.closest("[data-notif-refresh]")) loadNotifications(true);
+    const mode = event.target.closest("[data-notif-mode]");
+    if (mode) notifSetMode(mode.dataset.notifMode);
+    if (event.target.closest("[data-notif-clear]")) notifClearAll();
+    const dismiss = event.target.closest("[data-notif-dismiss]");
+    if (dismiss) notifDismiss([dismiss.dataset.notifDismiss]);
+    const go = event.target.closest("[data-notif-go]");
+    if (go) notifGoTo(go.dataset.notifGo);
+  });
+  // Wyjście z karty Powiadomienia (inna karta Zaplecza albo opuszczenie Zaplecza) — licznik otwartej zakładki do zera.
+  const onPageHide = () => notifMarkSeen(adminNotif.tab, true);
+  window.addEventListener("pagehide", onPageHide);
+  window.__activeTabCleanup = () => {
+    window.removeEventListener("pagehide", onPageHide);
+    notifMarkSeen(adminNotif.tab);
+  };
+  loadNotifications(false);
+}
+
+async function loadNotifications(fresh) {
+  adminNotif.loading = true;
+  try {
+    adminNotif.data = await request(`/api/notifications${fresh ? "?fresh=1" : ""}`);
+    adminNotif.error = "";
+  } catch (error) {
+    adminNotif.error = error.message;
+  }
+  adminNotif.loading = false;
+  renderNotificationsBody();
+}
+
+function notifPost(path, body) {
+  return request(path, { method: "POST", body: JSON.stringify(body) });
+}
+
+async function notifSetMode(mode) {
+  const kind = adminNotif.tab;
+  if (adminNotif.data?.modes?.[kind] === mode) return;
+  try {
+    await notifPost("/api/notifications/mode", { kind, mode });
+    await loadNotifications(false);
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function notifDismiss(ids) {
+  if (!ids.length) return;
+  try {
+    await notifPost("/api/notifications/dismiss", { kind: adminNotif.tab, ids });
+    await loadNotifications(false);
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+async function notifClearAll() {
+  const ids = (adminNotif.data?.[adminNotif.tab] || []).map((n) => n.id);
+  if (!ids.length) return;
+  const ok = await ifConfirm(t("admin.notifications.clear_question", { n: ids.length }), { okLabel: t("admin.notifications.clear_all"), danger: true });
+  if (ok) notifDismiss(ids);
+}
+
+// Tryb auto: zapis „widziane” dla tego, co było na liście zakładki. keepalive — żeby doszło także przy zamknięciu strony.
+function notifMarkSeen(kind, leaving = false) {
+  if (adminNotif.data?.modes?.[kind] !== "auto") return;
+  const items = adminNotif.data?.[kind] || [];
+  const ids = items.filter((n) => n.isNew).map((n) => n.id);
+  if (!ids.length) return;
+  items.forEach((n) => { n.isNew = false; });
+  if (adminNotif.data?.counts) adminNotif.data.counts[kind] = 0;
+  const pin = typeof getStoredAdminPin === "function" ? getStoredAdminPin() : state.adminPin;
+  const send = fetch("/api/notifications/seen", {
+    method: "POST",
+    keepalive: true,
+    headers: { "content-type": "application/json", ...(pin ? { "x-admin-pin": pin } : {}) },
+    body: JSON.stringify({ kind, ids })
+  });
+  if (!leaving) send.catch(() => {});
+}
+
+function notifGoTo(where) {
+  if (where === "sharing" && typeof adminQuantum !== "undefined") adminQuantum.tab = "sharing";
+  if (where === "samba" && typeof adminSiec !== "undefined") adminSiec.tab = "samba";
+  switchTab(where === "samba" ? "siec" : "quantum");
+}
+
+function notifSince(iso) {
+  if (!iso) return "";
+  try { return t("admin.notifications.since", { date: IF_FORMAT.dateTime(iso) }); } catch { return ""; }
+}
+
+function renderNotifItem(n) {
+  const isShare = n.kind === "share";
+  const name = isShare ? n.name : (n.title || String(n.path || "").split("/").filter(Boolean).pop() || n.path || "");
+  const title = isShare ? "share" : n.kind === "folder" ? "link_folder" : "link_file";
+  const who = isShare
+    ? (n.accounts?.length ? nT("samba_accounts", { accounts: n.accounts.join(", ") }) : "")
+    : (n.user ? nT("shared_by", { user: n.user }) : "");
+  const where = isShare ? n.path : (n.hostPath || n.path);
+  const meta = [who, escapeHtml(notifSince(n.since)), where ? `<code>${escapeHtml(where)}</code>` : ""].filter(Boolean).join(" · ");
+  const icon = n.kind === "file" ? "file" : "folder";
+  return `<div class="notif-item${n.isNew ? " is-new" : ""}">
+    <div class="notif-item-text">
+      <span class="notif-item-icon">${uiIcon(icon, 22)}</span>
+      <div>
+        <strong>${nT(title, { name })}</strong>${n.isNew ? ` <span class="notif-new-tag">${nT("new_tag")}</span>` : ""}
+        <small>${meta}</small>
+      </div>
+    </div>
+    <div class="notif-item-actions">
+      <button type="button" class="button primary" data-notif-go="${isShare ? "samba" : "sharing"}">${nT(isShare ? "go_samba" : "go_sharing")}</button>
+      <button type="button" class="button notif-dismiss" data-notif-dismiss="${escapeHtml(n.id)}" title="${nT("dismiss")}" aria-label="${nT("dismiss")}">${uiIcon("close", 16)}</button>
+    </div>
+  </div>`;
+}
+
+function renderNotificationsBody() {
+  document.querySelectorAll("[data-notif-tab]").forEach((button) => {
+    const active = button.dataset.notifTab === adminNotif.tab;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-selected", String(active));
+  });
+  const body = document.querySelector("#notifBody");
+  const count = document.querySelector("#notifCount");
+  if (!body) return;
+  const d = adminNotif.data;
+  if (count) count.textContent = d?.counts ? String(d.counts[adminNotif.tab] || 0) : "–";
+  const mode = d?.modes?.[adminNotif.tab] || "reczny";
+  document.querySelectorAll("[data-notif-mode]").forEach((button) => {
+    const active = button.dataset.notifMode === mode;
+    button.classList.toggle("primary", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+  const clear = document.querySelector("[data-notif-clear]");
+  if (clear) clear.disabled = !(d?.[adminNotif.tab] || []).length;
+  if (adminNotif.error) {
+    body.innerHTML = `<div class="empty" style="color: var(--danger);">${nT("error", { message: adminNotif.error })}</div>`;
+    return;
+  }
+  if (!d) {
+    body.innerHTML = `<div class="empty">${nT("loading")}</div>`;
+    return;
+  }
+  const items = d[adminNotif.tab] || [];
+  const empty = `<div class="empty">${nT("empty")}</div>`;
+  if (adminNotif.tab === "mail") {
+    const cypht = d.cyphtPort
+      ? `<a class="button primary" href="${escapeHtml(`${location.protocol}//${location.hostname}:${d.cyphtPort}/`)}" target="_blank" rel="noreferrer">${uiIcon("mail", 16)} ${nT("open_cypht")}</a>`
+      : "";
+    body.innerHTML = `${cypht ? `<div class="notif-actions">${cypht}</div>` : ""}
+      <p class="settings-note">${nT("mail_info")}</p>
+      ${items.length ? `<div class="notif-list">${items.map(renderNotifItem).join("")}</div>` : empty}`;
+    return;
+  }
+  const errors = (d.errors || []).map((e) =>
+    `<p class="settings-note" style="color: var(--warning);">${nT("quantum_error", { message: e.message || "" })}</p>`).join("");
+  body.innerHTML = `${errors}${items.length ? `<div class="notif-list">${items.map(renderNotifItem).join("")}</div>` : empty}`;
+}

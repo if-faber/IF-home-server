@@ -1,11 +1,12 @@
 # shellcheck shell=bash disable=SC2034  # NAZWA i WERSJA czyta if-server.sh
 # Składnik: Samba (install-myhome.sh, krok „Samba”)
 NAZWA="Samba"
-WERSJA=1
+WERSJA=2
+# 2 (10.12.2026): smbclient i cifs-utils — Quantum → Udziały sieciowe (lista i podłączanie udziałów z innych urządzeń).
 
 sprawdz() {
     pakiet_jest samba || return 1
-    brak_pakietow samba-common-bin
+    brak_pakietow samba-common-bin smbclient cifs-utils
 }
 
 pytania() {
@@ -35,7 +36,7 @@ Program, który to obsługuje, nazywa się Samba — to standardowy sposób udos
 }
 
 zainstaluj() {
-    run "$(t 'Instalacja Samby')" apt-get install -y samba samba-common-bin
+    run "$(t 'Instalacja Samby')" apt-get install -y samba samba-common-bin smbclient cifs-utils
     run "$(t 'Włączenie usług smbd/nmbd')" systemctl enable --now smbd nmbd
 
     if [ -n "${SMB_PASSWORD-}" ]; then

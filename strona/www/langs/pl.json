@@ -38,6 +38,7 @@
       "stats_updated": "Akt. {time}",
       "stats_connected": "Połączono",
       "bell": "Powiadomienia i alerty",
+      "plane": "Powiadomienia",
       "alert_critical": "Alarm — wykryto awarię",
       "alert_warning": "Uwaga — podwyższona temperatura",
       "alert_details": "Szczegóły →",
@@ -419,6 +420,16 @@
       "bkp_msg_backup_unexpected": "Kopia nie powiodła się (szczegóły: journalctl -u if-backup).",
       "bkp_msg_restore_unexpected": "Przywracanie nie powiodło się (szczegóły: journalctl -u if-backup)."
     },
+    "notif_preview": {
+      "_desc": "Podgląd powiadomień — okienko otwierane samolocikiem obok dzwonka: rodzaj i liczba nowych powiadomień, bez szczegółów.",
+      "eyebrow": "Zaplecze",
+      "title": "Powiadomienia",
+      "close": "Zamknij",
+      "open_page": "Powiadomienia →",
+      "error": "Nie udało się pobrać powiadomień.",
+      "kind_mail": "Poczta",
+      "kind_admin": "Administracyjne"
+    },
     "informator": {
       "_desc": "Informator — okienko ❓ w pasku bocznym: gdzie co jest na stronie, w Zapleczu i poza stroną.",
       "title": "Informator",
@@ -541,6 +552,7 @@
       "group_settings": "Ustawienia",
       "nav_homepage": "Strony i sekcje",
       "nav_alerts": "Centrum Alertów",
+      "nav_notifications": "Powiadomienia",
       "nav_live": "Statystyki Live",
       "nav_apps": "Aplikacje",
       "nav_backup": "Kopia zapasowa",
@@ -549,6 +561,7 @@
       "nav_general": "Ustawienia ogólne",
       "title_homepage": "Strony i sekcje",
       "title_alerts": "Centrum Alertów & Diagnostyka",
+      "title_notifications": "Powiadomienia",
       "title_live": "Statystyki Live",
       "title_apps": "Aplikacje",
       "title_backup": "Kopia zapasowa",
@@ -1545,7 +1558,40 @@
     },
     "configs": {
       "intro": "Ustawienia aplikacji serwera dopasowane do IF-home-server. Kliknij kafelek, żeby otworzyć konfigurację aplikacji.",
-      "back": "← Wróć do Konfiguracji"
+      "back": "← Wróć do Konfiguracji",
+      "cancel": "Przerwij",
+      "cancel_question": "Trwa inna praca dla serwera. Przerwać zlecenie, na które serwer jeszcze nie odpowiedział? Nic się wtedy nie zmieni.",
+      "cancel_done": "Przerwane — nic nie zostało zmienione.",
+      "cancel_nothing": "Nic nie czekało — serwer już skończył albo właśnie pracuje."
+    },
+    "notifications": {
+      "_desc": "Zaplecze → Powiadomienia: zakładki Poczta i Administracyjne; w każdej licznik, przełącznik resetu (auto / ręczny), „Wyczyść wszystkie” i X przy wpisie.",
+      "back": "← Wróć do Zaplecza",
+      "tab_mail": "Poczta",
+      "tab_admin": "Administracyjne",
+      "count_label": "Nowe powiadomienia",
+      "refresh": "Odśwież",
+      "mode_label": "Reset licznika:",
+      "mode_auto": "Auto",
+      "mode_manual": "Ręczny",
+      "clear_all": "Wyczyść wszystkie",
+      "clear_question": "Usunąć z listy wszystkie wpisy ({n})? Linki w Quantum i udziały Samby zostają — znikają tylko wpisy.",
+      "dismiss": "Usuń wpis z listy (link i udział zostają)",
+      "loading": "Pobieranie powiadomień…",
+      "error": "Nie udało się pobrać powiadomień: {message}",
+      "empty": "Brak powiadomień.",
+      "open_cypht": "Otwórz pocztę (Cypht)",
+      "mail_info": "Konta poczty do sprawdzania dodasz w Konfiguracjach, w kaflu Poczta — tego kafla jeszcze nie ma.",
+      "link_folder": "Nowy link do folderu — do decyzji: „{name}”",
+      "link_file": "Nowy link do pliku: „{name}”",
+      "share": "Nowy stały udział Samby: „{name}”",
+      "shared_by": "Udostępnił: {user}",
+      "samba_accounts": "Konto Samby: {accounts}",
+      "since": "od {date}",
+      "new_tag": "Nowe",
+      "go_sharing": "Quantum → Udostępnianie →",
+      "go_samba": "Samba i sieć lokalna → Samba →",
+      "quantum_error": "Linków z Quantum nie udało się sprawdzić: {message}"
     }
   }
 }

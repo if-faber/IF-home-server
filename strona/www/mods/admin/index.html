@@ -11,21 +11,21 @@
       try { document.documentElement.dataset.mode = localStorage.getItem("ifs.mode") === "d" ? "d" : "n"; }
       catch (e) { document.documentElement.dataset.mode = "n"; }
     </script>
-    <link rel="stylesheet" href="../../styles.css?v=0.8-p2">
-    <link rel="stylesheet" href="./admin.css?v=0.8-o1">
+    <link rel="stylesheet" href="../../styles.css?v=0.8-p4">
+    <link rel="stylesheet" href="./admin.css?v=0.8-p3">
     <!-- Paleta stała (Ustawienia ogólne → Wygląd strony); przy „Własny” plik jest pusty. -->
     <link rel="stylesheet" href="/custom/palette-admin.css">
     <link rel="stylesheet" href="../notes/notes.css?v=0.7-n5">
     <link rel="stylesheet" href="../top/top.css?v=0.3.6c">
-    <link rel="stylesheet" href="../quantum/quantum.css?v=0.8-q4">
-    <link rel="stylesheet" href="../siec/siec.css?v=0.8-s1">
+    <link rel="stylesheet" href="../quantum/quantum.css?v=0.8-q7">
+    <link rel="stylesheet" href="../siec/siec.css?v=0.8-s3">
     <!-- Modułowa architektura Zaplecza IF-startpage (mods/admin) -->
     <!-- Rdzeń tłumaczeń: napisy wybranego języka (z serwera), potem funkcja t(). Przed resztą skryptów. -->
     <script src="/lang.js" defer></script>
     <script src="../../i18n.js" defer></script>
     <!-- Wspólne okienka (ui-icons.js) biorą w Zapleczu napisy z sekcji komunikatów Zaplecza. -->
     <script>window.IF_MESSAGES_SECTION = "admin.messages";</script>
-    <script src="../../ui-icons.js?v=0.8-s1" defer></script>
+    <script src="../../ui-icons.js?v=0.8-p1" defer></script>
     <script src="../../shared.js?v=0.5-t8" defer></script>
     <script src="../top/top.js?v=0.5-f1" defer></script>
     <script src="./secure.js?v=0.5-t2" defer></script>
@@ -39,9 +39,10 @@
     <script src="./mod-installer.js?v=0.8-o1" defer></script>
     <script src="../notes/notes-common.js?v=0.7-n5" defer></script>
     <script src="../notes/tab-notes.js?v=0.7-m1" defer></script>
-    <script src="./tab-configs.js?v=0.8-c2" defer></script>
-    <script src="../quantum/tab-quantum.js?v=0.8-q4" defer></script>
-    <script src="../siec/tab-siec.js?v=0.8-s1" defer></script>
+    <script src="./tab-configs.js?v=0.8-c3" defer></script>
+    <script src="./tab-notifications.js?v=0.8-p2" defer></script>
+    <script src="../quantum/tab-quantum.js?v=0.8-q7" defer></script>
+    <script src="../siec/tab-siec.js?v=0.8-s3" defer></script>
     <script src="./tab-apps.js?v=0.8-p1" defer></script>
     <script src="./tab-backup.js?v=0.6-r1" defer></script>
     <script src="./tab-admin-theme.js?v=0.5-t1" defer></script>
@@ -70,6 +71,8 @@
             <button class="nav-button active" id="tab-homepage" type="button" data-icon="page"><span data-t="admin.sidebar.nav_homepage">Strony i sekcje</span></button>
             <div class="admin-nav-group" data-t="admin.sidebar.group_server">Serwer</div>
             <button class="nav-button" id="tab-alerts" type="button" data-icon="alerts"><span data-t="admin.sidebar.nav_alerts">Centrum Alertów</span></button>
+            <!-- Powiadomienia (Darek 10.12.2026): samolocik obok dzwonka — zakładki Poczta i Administracyjne. -->
+            <button class="nav-button" id="tab-notifications" type="button" data-icon="send"><span data-t="admin.sidebar.nav_notifications">Powiadomienia</span></button>
             <button class="nav-button" id="tab-live" type="button" data-icon="status"><span data-t="admin.sidebar.nav_live">Statystyki Live</span></button>
             <button class="nav-button" id="tab-apps" type="button" data-icon="package"><span data-t="admin.sidebar.nav_apps">Aplikacje</span></button>
             <button class="nav-button" id="tab-backup" type="button" data-icon="save"><span data-t="admin.sidebar.nav_backup">Kopia zapasowa</span></button>

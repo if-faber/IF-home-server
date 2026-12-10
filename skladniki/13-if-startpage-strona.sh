@@ -11,7 +11,7 @@
 NAZWA="$(t 'IF-startpage (strona startowa)')"
 WERSJA=8
 
-IFSTARTPAGE_TAG="v0.7.4"
+IFSTARTPAGE_TAG="v0.7.5"
 
 ifstartpage_compose() {
     printf '%s\n' "${USER_HOME}/docker/app/if-startpage/compose.yaml"

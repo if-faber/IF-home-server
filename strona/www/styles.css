@@ -1026,3 +1026,13 @@ dialog.if-confirm.informator { width: min(720px, calc(100vw - 28px)); }
 
 /* Pasek „Sesja Zaplecza wygasa za 1 min · Restartuj” (Darek 9.12.2026) — wygląd paska ostrzeżeń. */
 .session-warning { margin-bottom: 16px; }
+
+/* Powiadomienia — samolocik obok dzwonka (Darek 10.12.2026): liczba w ikonie na niebiesko (dzwonek — czerwony),
+   okienko z rodzajem i liczbą powiadomień. */
+/* Stały niebieski niezależnie od motywu (Darek 10.12: z kolorem motywu „nie bardzo to widać”). */
+.sidebar-notif-badge { background: #2563eb; color: #fff; box-shadow: 0 0 8px rgb(37 99 235 / 0.8); animation: none; }
+.notif-kind-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px;
+  border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--accent-alt, #3390ff) 6%, transparent); }
+.notif-kind-name { display: inline-flex; align-items: center; gap: 10px; }
+.notif-kind-name .ui-icon { color: var(--accent-alt, #3390ff); }
+.notif-kind-count { font-size: 18px; }

@@ -12,7 +12,7 @@ const state = {
 
 window.state = state;
 
-const TAB_IDS = ["helper", "alerts", "live", "homepage", "modules", "widgets", "language", "notes", "apps", "backup", "configs", "quantum", "siec", "admin-theme"];
+const TAB_IDS = ["helper", "alerts", "notifications", "live", "homepage", "modules", "widgets", "language", "notes", "apps", "backup", "configs", "quantum", "siec", "admin-theme"];
 
 // Zakładki-moduły dostępne wyłącznie przez hub "Moduły" (tab-modules.js) —
 // nie mają własnego przycisku w sidebarze, więc podświetlają przycisk "tab-modules".
@@ -91,6 +91,11 @@ function switchTab(tabId) {
     setTabTitle("alerts", t("admin.sidebar.title_alerts"));
     content.innerHTML = renderAlertsTab();
     bindAlertsEvents();
+  } else if (tabId === "notifications") {
+    // Powiadomienia (Darek 10.12.2026): samolocik obok dzwonka — mods/admin/tab-notifications.js.
+    setTabTitle("send", t("admin.sidebar.title_notifications"));
+    content.innerHTML = renderNotificationsTab();
+    bindNotificationsTabEvents();
   } else if (tabId === "live") {
     setTabTitle("status", t("admin.sidebar.title_live"));
     content.innerHTML = renderLiveTab();

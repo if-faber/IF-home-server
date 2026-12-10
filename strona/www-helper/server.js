@@ -3808,6 +3808,20 @@ const APP_NAME_RE = /^[a-z0-9][a-z0-9_-]{0,39}$/;
 // Zlecenie, którego zadanie if-aplikacje nie odebrało w tym czasie, nie blokuje dalej pracy (Darek 7.12.2026):
 // np. kopia strony bez własnego zadania na serwerze (8090) — karteczka leżała tam od 6.12 i blokowała aktualizacje.
 const APPS_REQUEST_PICKUP_MS = 2 * 60 * 1000;
+// Odświeżenia w tle (lista dysków, konta i udziały Samby) nie blokują przycisków: zlecenie admina je zastępuje
+// (Darek 10.12.2026). Dwa odświeżenia naraz — wystarczy jedno.
+const APPS_BACKGROUND_SCANS = ["quantum_skanuj", "quantum_samba_skanuj"];
+
+function appsWaitingRequest() {
+  return fs.existsSync(APPS_REQUEST_FILE) ? readJsonFile(APPS_REQUEST_FILE) || {} : null;
+}
+
+// Zajęte = trwa praca albo czeka zlecenie inne niż odświeżenie w tle.
+function appsBusy() {
+  if ((readJsonFile(APPS_STATE_FILE) || {}).stan === "trwa") return true;
+  const waiting = appsWaitingRequest();
+  return Boolean(waiting && !APPS_BACKGROUND_SCANS.includes(waiting.akcja));
+}
 
 function releaseUnpickedAppsRequest() {
   if (!fs.existsSync(APPS_REQUEST_FILE)) return false;
@@ -4161,7 +4175,7 @@ app.post("/api/apps/installer/commit", requirePin, (req, res) => {
     const doc = YAML.parseDocument(compose);
     if (doc.errors.length) return apiError(res, 400, "compose_error", `Compose ma błąd: ${doc.errors[0].message}`, { error: doc.errors[0].message });
     releaseUnpickedAppsRequest();
-    if (fs.existsSync(APPS_REQUEST_FILE)) return apiError(res, 409, "apps_busy_install", "Serwer jeszcze zakłada poprzednią aplikację — chwilę poczekaj.");
+    if (appsBusy()) return apiError(res, 409, "apps_busy_install", "Serwer jeszcze zakłada poprzednią aplikację — chwilę poczekaj.");
     writeJsonFile(APPS_STATE_FILE, { stan: "trwa", nazwa: name, komunikat: "Serwer zakłada foldery i sprawdza compose…", czas: new Date().toISOString() });
     writeJsonFile(APPS_REQUEST_FILE, { akcja: "zaloz", nazwa: name, compose, env: String(req.body?.env || ""), zlecono: new Date().toISOString() });
     res.json({ ok: true });
@@ -4183,7 +4197,7 @@ app.post("/api/apps/update", requirePin, async (req, res) => {
     const composePath = findComposeFile(stack);
     if (!composePath) return apiError(res, 404, "compose_not_found", `Nie znaleziono pliku compose w ${path.join(HOST_APPS_DIR, stack)}.`, { path: path.join(HOST_APPS_DIR, stack) });
     releaseUnpickedAppsRequest();
-    if ((readJsonFile(APPS_STATE_FILE) || {}).stan === "trwa" || fs.existsSync(APPS_REQUEST_FILE)) {
+    if (appsBusy()) {
       return apiError(res, 409, "apps_busy", "Trwa inna praca z aplikacjami — poczekaj na jej koniec.");
     }
     if ((readJsonFile(BACKUP_STATE_FILE) || {}).stan === "trwa") return apiError(res, 409, "backup_running", "Trwa kopia zapasowa albo przywracanie — poczekaj na jej koniec.");
@@ -4205,7 +4219,34 @@ app.get("/api/apps/installer/status", requirePin, (req, res) => {
   // Karteczka leży długo — zadanie if-aplikacje na serwerze nie działa.
   const waiting = fs.existsSync(APPS_REQUEST_FILE) ? Date.now() - fs.statSync(APPS_REQUEST_FILE).mtimeMs : 0;
   res.set("cache-control", "no-store");
-  res.json({ ok: true, ...state, serwerNieOdpowiada: waiting > 30000 });
+  res.json({ ok: true, ...state, serwerNieOdpowiada: waiting > 30000, czekaNaSerwer: waiting > 0 });
+});
+
+// [Przerwij] (Darek 10.12.2026): zdejmuje zlecenie, którego serwer jeszcze nie odebrał — nic się nie zmienia.
+// Zadania, które już ruszyło, nie przerywamy (mogłoby zostawić Sambę albo aplikację w połowie zmiany).
+app.post("/api/apps/request/cancel", requirePin, (req, res) => {
+  const state = readJsonFile(APPS_STATE_FILE) || {};
+  const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
+  let dir = path.join(CONFIG_DIR, "aplikacje-kopie", `${stamp}-przerwane`);
+  for (let n = 2; fs.existsSync(dir); n += 1) dir = path.join(CONFIG_DIR, "aplikacje-kopie", `${stamp}-przerwane-${n}`);
+  fs.mkdirSync(dir, { recursive: true });
+  const target = path.join(dir, path.basename(APPS_REQUEST_FILE));
+  try {
+    fs.renameSync(APPS_REQUEST_FILE, target);
+  } catch {
+    try { fs.rmdirSync(dir); } catch {}
+    if (state.stan === "trwa") return apiError(res, 409, "apps_cancel_started", "Serwer już wykonuje to zadanie — nie da się go przerwać, poczekaj na koniec.");
+    return res.json({ ok: true, nothing: true });
+  }
+  const moved = readJsonFile(target);
+  if (moved && moved.haslo !== undefined) writeJsonFile(target, { ...moved, haslo: "(usunięte)" });
+  if (state.stan === "trwa") {
+    writeJsonFile(APPS_STATE_FILE, {
+      stan: "blad", rodzaj: state.rodzaj, nazwa: state.nazwa, komunikat_kod: "cancelled",
+      komunikat: "Przerwane — serwer nie odebrał zlecenia, nic nie zostało zmienione.", czas: new Date().toISOString()
+    });
+  }
+  res.json({ ok: true });
 });
 
 // ─── Konfiguracje → Quantum (FileBrowser Quantum, Darek 9–10.12.2026) ─────────────────────────
@@ -4223,8 +4264,14 @@ const QUANTUM_DISKS_TARGET = "/dyski";   // dyski w kontenerze: /dyski/<id>
 const QUANTUM_DISKS_FILE = path.join(HOST_APPS_DIR, QUANTUM_STACK, "if-quantum.json");
 const QUANTUM_SCAN_FILE = path.join(CONFIG_DIR, "quantum-dyski.json");
 const QUANTUM_SECRET_FILE = path.join(CONFIG_DIR, "quantum-haslo.json");
+// Udziały sieciowe (Darek 10.12.2026): lista udziałów urządzeń z kręgu (zapisuje zadanie serwera, bez haseł)
+// i konto, które ma dostać dostęp do świeżo dodanego udziału (strona nadaje go przez API Quantum).
+const SIEC_SHARES_FILE = path.join(CONFIG_DIR, "siec-udzialy.json");
+const QUANTUM_NET_GRANT_FILE = path.join(CONFIG_DIR, "quantum-siec-dostep.json");
+const QUANTUM_NET_MNT = "/mnt/siec";
 const QUANTUM_JOBS = ["quantum_home", "quantum_dysk_dodaj", "quantum_dysk_usun", "quantum_udzial", "quantum_samba_konto_dodaj",
-  "quantum_samba_konto_haslo", "quantum_samba_konto_usun", "quantum_samba_udzial_wlacz", "quantum_samba_udzial_usun"];
+  "quantum_samba_konto_haslo", "quantum_samba_konto_usun", "quantum_samba_udzial_wlacz", "quantum_samba_udzial_usun",
+  "quantum_siec_polacz", "quantum_siec_dodaj"];
 
 function quantumVolume(entry) {
   if (entry && typeof entry === "object") return { source: String(entry.source || ""), target: String(entry.target || "") };
@@ -4272,13 +4319,55 @@ async function quantumUserFolders(container) {
 function quantumDisks() {
   const list = readJsonFile(QUANTUM_DISKS_FILE)?.dyski;
   return (Array.isArray(list) ? list : []).filter((d) => /^[a-z0-9][a-z0-9_-]{0,39}$/.test(String(d?.id || "")))
-    .map((d) => ({ id: d.id, path: String(d.sciezka || ""), source: String(d.zrodlo || ""), ownSource: String(d.zrodlo_moje || "") }));
+    .map((d) => ({ id: d.id, path: String(d.sciezka || ""), source: String(d.zrodlo || ""), ownSource: String(d.zrodlo_moje || ""),
+      net: d.siec && typeof d.siec === "object"
+        ? { ip: String(d.siec.ip || ""), share: String(d.siec.udzial || ""), device: String(d.siec.urzadzenie || "") } : null }));
+}
+
+// Urządzenia z kręgu, które mają SMB, i ich udziały (po „Połącz”).
+function quantumNetDevices() {
+  const known = readJsonFile(SIEC_SHARES_FILE)?.urzadzenia || {};
+  return siecRead().krag.filter((u) => Array.isArray(u.co) && u.co.includes("smb") && siecValidIp(String(u.ip || ""))).map((u) => {
+    const k = known[u.ip] && typeof known[u.ip] === "object" ? known[u.ip] : null;
+    return { ip: u.ip, name: String(u.nazwa || u.ip), login: String(k?.login || ""),
+      shares: Array.isArray(k?.udzialy) ? k.udzialy.map(String) : null, checkedAt: Date.parse(k?.sprawdzono) || null };
+  });
+}
+
+// Świeżo dodany udział sieciowy: dostęp dla wybranego konta (i adminów — admin widzi każdy dysk).
+async function quantumNetGrants(api, secret, disks) {
+  const grants = readJsonFile(QUANTUM_NET_GRANT_FILE);
+  if (!grants || typeof grants !== "object" || !Object.keys(grants).length) return;
+  let users = null;
+  let changed = false;
+  for (const [id, g] of Object.entries(grants)) {
+    const disk = disks.find((d) => d.id === id && d.net);
+    if (!disk) {
+      // Zadanie się nie udało albo jeszcze trwa — wpis czeka najwyżej godzinę.
+      if (Date.now() - (Number(g?.czas) || 0) > 3600000) { delete grants[id]; changed = true; }
+      continue;
+    }
+    users = users || await quantumUsers(api);
+    for (const u of users) {
+      const login = String(u.username || "");
+      if (!isSafeName(login) || (login !== g?.login && !u.permissions?.admin)) continue;
+      if ((u.scopes || []).some((s) => s.name === disk.source)) continue;
+      const scopes = [...(u.scopes || []), { name: disk.source, scope: "/", permissions: QUANTUM_FULL }];
+      await quantumSetScopes(api, secret, login, scopes);
+      u.scopes = scopes;
+    }
+    delete grants[id];
+    changed = true;
+  }
+  if (changed) writeJsonFile(QUANTUM_NET_GRANT_FILE, grants);
 }
 
 // Karteczka dla if-aplikacje — gdy nic innego nie trwa. Zwraca opis błędu albo null.
 function quantumRequest(res, job, data) {
   releaseUnpickedAppsRequest();
-  if ((readJsonFile(APPS_STATE_FILE) || {}).stan === "trwa" || fs.existsSync(APPS_REQUEST_FILE)) {
+  // Odświeżenie, gdy już czeka inne odświeżenie — nic nie dokładamy.
+  if (!job && APPS_BACKGROUND_SCANS.includes(data.akcja) && APPS_BACKGROUND_SCANS.includes(appsWaitingRequest()?.akcja)) return true;
+  if (appsBusy()) {
     apiError(res, 409, "apps_busy", "Trwa inna praca z aplikacjami — poczekaj na jej koniec.");
     return false;
   }
@@ -4381,6 +4470,7 @@ app.get("/api/quantum", requirePin, async (req, res) => {
     if (secret && running) {
       try {
         const api = await quantumLogin(found, secret);
+        await quantumNetGrants(api, secret, disks);
         users = (await quantumUsers(api)).map((u) => ({
           login: String(u.username || ""),
           admin: Boolean(u.permissions?.admin),
@@ -4402,7 +4492,8 @@ app.get("/api/quantum", requirePin, async (req, res) => {
         mounted: Array.isArray(scan.zamontowane) ? scan.zamontowane : [],
         unmounted: Array.isArray(scan.niezamontowane) ? scan.niezamontowane : [] },
       passwordSet: Boolean(secret), adminLogin: secret?.user || "",
-      access: users, accessError, accessErrorCode
+      access: users, accessError, accessErrorCode,
+      net: quantumNetDevices()
     });
   } catch (error) {
     res.status(500).json({ ok: false, message: error.message });
@@ -4544,6 +4635,19 @@ app.post("/api/quantum/access", requirePin, async (req, res) => {
       const had = (u.scopes || []).some((s) => s.name === disk.source);
       const isAdmin = Boolean(u.permissions?.admin);
       const ownScope = (u.scopes || []).find((s) => s.name === disk.ownSource);
+      if (disk.net) {
+        // Udział sieciowy: jedno źródło, bez „mojego folderu” (pliki są na urządzeniu).
+        if (isAdmin) {
+          if (had) continue;
+          scopes.push({ name: disk.source, scope: "/", permissions: QUANTUM_FULL });
+        } else {
+          if (!(login in wanted) || Boolean(wanted[login]) === had) continue;
+          if (wanted[login]) scopes.push({ name: disk.source, scope: "/", permissions: QUANTUM_FULL });
+        }
+        await quantumSetScopes(api, secret, login, scopes);
+        changed.push(login);
+        continue;
+      }
       // Admin zawsze ma dysk; poprawiamy tylko jego „mój folder”, gdy widzi w nim wszystkich.
       if (isAdmin) {
         if (ownScope && ownScope.scope === `/${login}`) continue;
@@ -4560,6 +4664,60 @@ app.post("/api/quantum/access", requirePin, async (req, res) => {
       changed.push(login);
     }
     res.json({ ok: true, changed });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// ── Udziały sieciowe (Darek 10.12.2026) ──
+// „Połącz”: login i hasło do urządzenia z kręgu → zadanie serwera zapamiętuje je u siebie (tylko root)
+// i zapisuje listę udziałów. Bez hasła — odświeżenie listy zapamiętanym loginem.
+app.post("/api/quantum/net/connect", requirePin, (req, res) => {
+  const ip = String(req.body?.ip || "");
+  if (!quantumNetDevices().some((d) => d.ip === ip)) return apiError(res, 404, "net_not_in_circle", "Tego urządzenia nie ma w kręgu — odśwież stronę.");
+  const login = String(req.body?.login || "").trim();
+  const password = String(req.body?.password || "");
+  if (password) {
+    if (!/^[A-Za-z0-9._@-]{1,64}$/.test(login) || password.length > 128 || /[\r\n\u0000]/.test(password)) {
+      return apiError(res, 400, "net_bad_login", "Podaj login (litery, cyfry, . _ @ -) i hasło do urządzenia.");
+    }
+    return sambaJob(res, "quantum_siec_polacz", { ip, login, haslo: password });
+  }
+  if (!readJsonFile(SIEC_SHARES_FILE)?.urzadzenia?.[ip]) return apiError(res, 400, "net_bad_login", "Podaj login i hasło do urządzenia.");
+  sambaJob(res, "quantum_siec_polacz", { ip });
+});
+
+// „Dodaj udział”: udział z listy urządzenia → /mnt/siec/<id> na serwerze → /dyski/<id> w Quantum; dostęp dla wybranego konta.
+app.post("/api/quantum/net/add", requirePin, (req, res) => {
+  try {
+    const found = findQuantumService();
+    if (!found) return apiError(res, 404, "quantum_not_found", "Nie znaleziono Quantum na serwerze (stos „quantum” w ~/docker/app).");
+    if (!found.volumes.some((v) => v.target === QUANTUM_HOME_TARGET)) {
+      return apiError(res, 409, "quantum_home_first", "Najpierw utwórz folder Home (zakładka Home).");
+    }
+    const ip = String(req.body?.ip || "");
+    const share = String(req.body?.share || "");
+    const login = String(req.body?.login || "");
+    const device = quantumNetDevices().find((d) => d.ip === ip);
+    if (!device || !(device.shares || []).includes(share) || /[:,]/.test(share)) {
+      return apiError(res, 400, "net_share_unknown", "Tego udziału nie ma na liście urządzenia — połącz się jeszcze raz.");
+    }
+    if (!isSafeName(login)) return apiError(res, 400, "net_bad_user", "Wybierz konto Quantum.");
+    const disks = quantumDisks();
+    if (disks.some((d) => d.net?.ip === ip && d.net?.share === share)) return apiError(res, 409, "net_share_exists", "Ten udział już jest w Quantum.");
+    const baseName = `${device.name} · ${share}`.slice(0, 40).trim();
+    let name = baseName;
+    for (let n = 2; disks.some((d) => d.source.toLowerCase() === name.toLowerCase()); n += 1) name = `${baseName.slice(0, 36)} ${n}`;
+    const slug = `${device.name}-${share}`.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+      .replace(/ł/g, "l").replace(/[^a-z0-9_-]+/g, "-").replace(/^[-_]+|[-_]+$/g, "").slice(0, 30) || "siec";
+    let id = slug;
+    for (let n = 2; disks.some((d) => d.id === id) || found.volumes.some((v) => v.target === `${QUANTUM_DISKS_TARGET}/${id}`); n += 1) id = `${slug}-${n}`;
+    found.doc.getIn(["services", found.name, "volumes"]).add(`${QUANTUM_NET_MNT}/${id}:${QUANTUM_DISKS_TARGET}/${id}`);
+    if (!quantumRequest(res, "quantum_siec_dodaj", quantumJobRequest(found, "quantum_siec_dodaj", { ip, udzial: share, id, nazwa: name }))) return;
+    const grants = readJsonFile(QUANTUM_NET_GRANT_FILE) || {};
+    grants[id] = { login, czas: Date.now() };
+    writeJsonFile(QUANTUM_NET_GRANT_FILE, grants);
+    res.json({ ok: true, id });
   } catch (error) {
     res.status(500).json({ ok: false, message: error.message });
   }
@@ -4637,6 +4795,29 @@ function sambaWhere(found, full) {
   return parts.length >= 2 ? `${parts[parts.length - 2]} · ${parts[parts.length - 1]}` : full;
 }
 
+// Udana zamiana w udział → link w Quantum znika (Darek 10.12). Raz, po wyniku zadania.
+// Wołane przy liście linków i przy Powiadomieniach — kto pierwszy zobaczy wynik, ten sprząta.
+async function quantumFinishConvert(api) {
+  const job = readJsonFile(APPS_STATE_FILE) || {};
+  if (job.stan === "gotowe" && job.rodzaj === "quantum_udzial" && job.zmienne?.hash && !job.linkUsuniety) {
+    const del = await quantumApi(api.base, "/api/share", { method: "DELETE", token: api.token, query: { hash: job.zmienne.hash } });
+    if (del.status === 200 || del.status === 404) writeJsonFile(APPS_STATE_FILE, { ...job, linkUsuniety: true });
+  }
+}
+
+// Linki z Quantum: kto, co (źródło i ścieżka), gdzie na serwerze, folder czy plik.
+async function quantumLinkList(found, api, container) {
+  const roots = quantumSourceRoots(found);
+  return Promise.all((await quantumLinks(api)).slice(0, 200).map(async (s) => {
+    const where = quantumLinkPaths(roots, s);
+    return {
+      hash: String(s.hash), user: String(s.username || ""), source: String(s.source || ""), path: String(s.path || ""),
+      title: String(s.title || ""), hostPath: where?.host || "",
+      folder: Boolean(where && await quantumIsDir(container, where.inside))
+    };
+  }));
+}
+
 app.get("/api/quantum/shares", requirePin, async (req, res) => {
   try {
     res.set("cache-control", "no-store");
@@ -4653,21 +4834,8 @@ app.get("/api/quantum/shares", requirePin, async (req, res) => {
     } catch (error) {
       return res.json({ ok: true, passwordSet: true, links: [], samba, linksError: error.message, linksErrorCode: error.code || "" });
     }
-    // Udana zamiana w udział → link w Quantum znika (Darek 10.12). Raz, po wyniku zadania.
-    const job = readJsonFile(APPS_STATE_FILE) || {};
-    if (job.stan === "gotowe" && job.rodzaj === "quantum_udzial" && job.zmienne?.hash && !job.linkUsuniety) {
-      const del = await quantumApi(api.base, "/api/share", { method: "DELETE", token: api.token, query: { hash: job.zmienne.hash } });
-      if (del.status === 200 || del.status === 404) writeJsonFile(APPS_STATE_FILE, { ...job, linkUsuniety: true });
-    }
-    const roots = quantumSourceRoots(found);
-    const links = await Promise.all((await quantumLinks(api)).slice(0, 200).map(async (s) => {
-      const where = quantumLinkPaths(roots, s);
-      return {
-        hash: String(s.hash), user: String(s.username || ""), source: String(s.source || ""), path: String(s.path || ""),
-        title: String(s.title || ""), hostPath: where?.host || "",
-        folder: Boolean(where && await quantumIsDir(container, where.inside))
-      };
-    }));
+    await quantumFinishConvert(api);
+    const links = await quantumLinkList(found, api, container);
     res.json({ ok: true, passwordSet: true, links, samba });
   } catch (error) {
     res.status(500).json({ ok: false, message: error.message });
@@ -4675,6 +4843,16 @@ app.get("/api/quantum/shares", requirePin, async (req, res) => {
 });
 
 // Zakładka Udostępnianie: konta i udziały Samby czyta serwer (root) — zapisuje quantum-samba.json.
+// Konta i udziały Samby bez Quantum — kafel Użytkownicy SMB w „Samba i sieć domowa” (Darek 10.12.2026).
+app.get("/api/samba", requirePin, (req, res) => {
+  res.set("cache-control", "no-store");
+  const samba = sambaScan();
+  let found = null;
+  try { found = findQuantumService(); } catch { /* bez Quantum: „Gdzie” z dwóch ostatnich części ścieżki */ }
+  samba.registry = samba.registry.map((u) => ({ ...u, where: sambaWhere(found, u.path) }));
+  res.json({ ok: true, samba });
+});
+
 app.post("/api/quantum/samba/scan", requirePin, (req, res) => {
   if (!quantumRequest(res, null, { akcja: "quantum_samba_skanuj" })) return;
   res.json({ ok: true });
@@ -4779,6 +4957,176 @@ app.post("/api/quantum/samba/share/remove", requirePin, (req, res) => {
 // ─── Kopia zapasowa (robi ją serwer: zadanie if-backup, uruchamiane przez if-backup.path) ─────
 // Strona zostawia w CONFIG_DIR „karteczkę” backup-zlecenie.json; serwer odpowiada plikami
 // backup-dyski.json (dyski i szacunek wielkości) — strona tylko czyta i zapisuje ustawienia.
+// ── Powiadomienia — samolocik obok dzwonka (Darek 10.12.2026) ──────────────────────────────────
+// Dwa rodzaje (zakładki w Zapleczu): „poczta” (konta z kafla Poczta w Konfiguracjach — jeszcze nie ma)
+// i „admin”: linki z Quantum (plik albo folder do decyzji) i stałe udziały Samby tego serwera.
+// Powiadomienie jest na liście, dopóki jest link / udział albo dopóki admin go nie skasuje (X, „Wyczyść wszystkie” —
+// znika tylko wpis, link i udział zostają). Każda zakładka ma swój tryb (Darek 10.12.2026, domyślnie ręczny):
+//   ręczny — licznik = cała lista; spada tylko po skasowaniu wpisów;
+//   auto   — licznik = jeszcze niewidziane; wyjście z zakładki zapisuje je jako widziane.
+// Stan: powiadomienia.json — { tryb: { admin: "reczny"|"auto" }, widziane: { admin: [id] }, usuniete: { admin: [id] },
+//   pierwszy: { id: data pierwszego zauważenia } }.
+const NOTIF_FILE = path.join(CONFIG_DIR, "powiadomienia.json");
+const NOTIF_KINDS = ["mail", "admin"];
+const NOTIF_MODES = ["reczny", "auto"];
+const NOTIF_CACHE_MS = 60 * 1000;
+const NOTIF_ID = /^(link|udzial):[^\u0000-\u001f]{1,200}$/;
+const notifCache = { at: 0, data: null, pending: null };
+
+function notifState() {
+  const s = readJsonFile(NOTIF_FILE);
+  if (!s || typeof s !== "object") return null;
+  const lists = (o) => Object.fromEntries(NOTIF_KINDS.map((k) => [k, Array.isArray(o?.[k]) ? o[k].map(String) : []]));
+  const modes = s.tryb && typeof s.tryb === "object" ? s.tryb : {};
+  return {
+    tryb: Object.fromEntries(NOTIF_KINDS.map((k) => [k, NOTIF_MODES.includes(modes[k]) ? modes[k] : "reczny"])),
+    widziane: lists(s.widziane),
+    usuniete: lists(s.usuniete),
+    pierwszy: s.pierwszy && typeof s.pierwszy === "object" ? s.pierwszy : {}
+  };
+}
+
+// Lista z serwera (Quantum + Samba); drogie (logowanie do Quantum, docker exec) — pamiętane 60 s.
+async function notifCollect() {
+  const admin = [];
+  const errors = [];
+  for (const u of sambaScan().registry) {
+    admin.push({ id: `udzial:${u.name.toLowerCase()}`, kind: "share", name: u.name, path: u.path, accounts: u.accounts });
+  }
+  try {
+    const found = findQuantumService();
+    const secret = quantumSecret();
+    if (found && secret) {
+      const api = await quantumLogin(found, secret);
+      await quantumFinishConvert(api);
+      const container = (await quantumContainer(found.name)).name;
+      for (const l of await quantumLinkList(found, api, container)) {
+        admin.push({ id: `link:${l.hash}`, kind: l.folder ? "folder" : "file", user: l.user, source: l.source,
+          path: l.path, title: l.title, hostPath: l.hostPath });
+      }
+    }
+  } catch (error) {
+    errors.push({ code: error.code || "quantum_links", message: error.message });
+  }
+  return { admin, mail: [], errors };
+}
+
+async function notifData(fresh = false) {
+  let data = notifCache.data;
+  if (fresh || !data || Date.now() - notifCache.at >= NOTIF_CACHE_MS) {
+    if (!notifCache.pending) {
+      notifCache.pending = notifCollect().then((collected) => {
+        notifCache.data = collected;
+        notifCache.at = Date.now();
+        return collected;
+      }).finally(() => { notifCache.pending = null; });
+    }
+    data = await notifCache.pending;
+  }
+  // Pierwsze uruchomienie: to, co już jest, liczy się jako widziane — licznik nie zaczyna od starych linków.
+  // Przy każdym odczycie: data pierwszego zauważenia nowych, sprzątanie po tych, których już nie ma.
+  const now = new Date().toISOString();
+  const ids = { mail: data.mail.map((n) => n.id), admin: data.admin.map((n) => n.id) };
+  const old = notifState();
+  const state = old || { tryb: { mail: "reczny", admin: "reczny" }, widziane: { mail: [...ids.mail], admin: [...ids.admin] },
+    usuniete: { mail: [], admin: [] }, pierwszy: {} };
+  const all = [...ids.mail, ...ids.admin];
+  const pierwszy = Object.fromEntries(all.map((id) => [id, typeof state.pierwszy[id] === "string" ? state.pierwszy[id] : now]));
+  const keep = (lists) => Object.fromEntries(NOTIF_KINDS.map((k) => [k, lists[k].filter((id) => ids[k].includes(id))]));
+  const next = { tryb: state.tryb, widziane: keep(state.widziane), usuniete: keep(state.usuniete), pierwszy };
+  if (!old || JSON.stringify(next) !== JSON.stringify(old)) writeJsonFile(NOTIF_FILE, next);
+  // Skasowane wpisy nie wracają na listę (link / udział mogą dalej istnieć).
+  const shown = Object.fromEntries(NOTIF_KINDS.map((k) => [k, data[k].filter((n) => !next.usuniete[k].includes(n.id))]));
+  return { ...data, ...shown, state: next };
+}
+
+function notifCounts(data) {
+  return Object.fromEntries(NOTIF_KINDS.map((k) => [k, data.state.tryb[k] === "auto"
+    ? data[k].filter((n) => !data.state.widziane[k].includes(n.id)).length
+    : data[k].length]));
+}
+
+function notifStateOrNew() {
+  return notifState() || { tryb: { mail: "reczny", admin: "reczny" }, widziane: { mail: [], admin: [] }, usuniete: { mail: [], admin: [] }, pierwszy: {} };
+}
+
+function notifIds(req) {
+  return Array.isArray(req.body?.ids) ? req.body.ids.slice(0, 500).map(String).filter((id) => NOTIF_ID.test(id)) : [];
+}
+
+// Adres Cypht (poczta): stos z obrazem cypht/cypht i jego port na serwerze; strona składa adres z nazwy serwera.
+function cyphtPort() {
+  try {
+    for (const stack of fs.readdirSync(HOST_APPS_DIR)) {
+      if (!isSafeName(stack)) continue;
+      const file = findComposeFile(stack);
+      if (!file) continue;
+      const services = YAML.parse(fs.readFileSync(file, "utf8"))?.services || {};
+      for (const s of Object.values(services)) {
+        if (!/(^|\/)cypht\/cypht(:|$)/.test(String(s?.image || ""))) continue;
+        const port = (Array.isArray(s.ports) ? s.ports : [])
+          .map((p) => (p && typeof p === "object" ? p.published : parsePortEntry(String(p))?.hostPort)).find(Boolean);
+        if (/^\d{1,5}$/.test(String(port || "")) && isValidPort(Number(port))) return String(port);
+      }
+    }
+  } catch { /* bez Cypht — przycisk się nie pokaże */ }
+  return "";
+}
+
+// Liczby dla samolocika na stronie głównej — bez szczegółów (jak liczba w dzwonku), bez PIN-u.
+app.get("/api/notifications/summary", async (req, res) => {
+  try {
+    res.set("cache-control", "no-store");
+    res.json({ ok: true, counts: notifCounts(await notifData()) });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// Zaplecze → Powiadomienia: listy ze szczegółami. ?fresh=1 — bez pamiętanych 60 s (przycisk Odśwież).
+app.get("/api/notifications", requirePin, async (req, res) => {
+  try {
+    res.set("cache-control", "no-store");
+    const data = await notifData(req.query.fresh === "1");
+    const mark = (k) => data[k].map((n) => ({ ...n, isNew: !data.state.widziane[k].includes(n.id), since: data.state.pierwszy[n.id] || "" }));
+    res.json({ ok: true, counts: notifCounts(data), modes: data.state.tryb, mail: mark("mail"), admin: mark("admin"),
+      errors: data.errors, cyphtPort: cyphtPort() });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// Wyjście z zakładki: powiadomienia, które admin miał przed oczami, są widziane (licznik tej zakładki maleje).
+app.post("/api/notifications/seen", requirePin, (req, res) => {
+  const kind = String(req.body?.kind || "");
+  if (!NOTIF_KINDS.includes(kind)) return apiError(res, 400, "notif_bad_kind", "Nieznany rodzaj powiadomień.");
+  const state = notifStateOrNew();
+  state.widziane[kind] = [...new Set([...state.widziane[kind], ...notifIds(req)])];
+  writeJsonFile(NOTIF_FILE, state);
+  res.json({ ok: true });
+});
+
+// X przy wpisie / „Wyczyść wszystkie”: znika wpis z listy (link w Quantum i udział Samby zostają).
+app.post("/api/notifications/dismiss", requirePin, (req, res) => {
+  const kind = String(req.body?.kind || "");
+  if (!NOTIF_KINDS.includes(kind)) return apiError(res, 400, "notif_bad_kind", "Nieznany rodzaj powiadomień.");
+  const state = notifStateOrNew();
+  state.usuniete[kind] = [...new Set([...state.usuniete[kind], ...notifIds(req)])];
+  writeJsonFile(NOTIF_FILE, state);
+  res.json({ ok: true });
+});
+
+// Przełącznik zakładki: reset licznika „auto” (wyjście z zakładki) albo „reczny” (licznik = cała lista).
+app.post("/api/notifications/mode", requirePin, (req, res) => {
+  const kind = String(req.body?.kind || "");
+  const mode = String(req.body?.mode || "");
+  if (!NOTIF_KINDS.includes(kind) || !NOTIF_MODES.includes(mode)) return apiError(res, 400, "notif_bad_kind", "Nieznany rodzaj powiadomień.");
+  const state = notifStateOrNew();
+  state.tryb[kind] = mode;
+  writeJsonFile(NOTIF_FILE, state);
+  res.json({ ok: true });
+});
+
 const BACKUP_DISKS_FILE = path.join(CONFIG_DIR, "backup-dyski.json");
 const BACKUP_SETTINGS_FILE = path.join(CONFIG_DIR, "backup-ustawienia.json");
 const BACKUP_REQUEST_FILE = path.join(CONFIG_DIR, "backup-zlecenie.json");

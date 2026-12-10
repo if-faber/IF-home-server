@@ -5,6 +5,23 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.5 — 2026-12-10
+
+**Powiadomienia (samolocik), Samba i sieć lokalna, Udziały sieciowe w Quantum, przycisk Przerwij.**
+
+- **Powiadomienia**: samolocik obok dzwonka z liczbą powiadomień; okienko pokazuje rodzaj i liczbę (Poczta, Administracyjne).
+  Zaplecze → Powiadomienia: zakładki Poczta i Administracyjne, w każdej licznik, przełącznik resetu licznika
+  (ręczny — domyślnie, auto — wyjście z zakładki kasuje licznik), „Wyczyść wszystkie” i X przy wpisie
+  (znika tylko wpis — link i udział zostają). Administracyjne: nowe linki z Quantum (plik; folder do decyzji)
+  i stałe udziały Samby, z przejściem do właściwej karty. Poczta: przycisk do Cypht.
+- **Samba i sieć lokalna** (dawniej Sieć domowa): zakładka Samba — Użytkownicy SMB i Udziały SMB (przeniesione z Quantum),
+  zakładka Sieć lokalna — Krąg i Urządzenia w sieci. W Quantum zostaje Udostępnianie (linki i zamiana w udział).
+- **Quantum → Udziały sieciowe**: udział SMB z urządzenia w Kręgu podłączany na serwerze i dodawany jako źródło w Quantum
+  dla wybranego konta; w Dyskach dyski serwera na zielono, sieciowe na niebiesko. if-server doinstalowuje smbclient i cifs-utils.
+- **Przerwij**: zlecenie, którego serwer jeszcze nie odebrał, można przerwać; odświeżanie w tle nie blokuje pracy admina.
+
+---
+
 ## v0.7.4 — 2026-12-10
 
 **Quantum w Konfiguracjach (udostępnianie i udziały SMB), Sieć domowa, Instalator Modułów, nowa Tablica widżetów.**

@@ -5,7 +5,8 @@
 //   Home  — użytkownik świadomie zakłada folder na pliki osobiste ~/pliki/<login> (każdy widzi tylko swój).
 //   Dyski — zamontowane dyski do Quantum; admin widzi każdy dodany dysk, innym daje dostęp jednym przełącznikiem:
 //           cały dysk tylko do oglądania i pobierania + własny folder <dysk>/pliki/<login> z pełnymi prawami.
-//   Udziały SMB — udziały Samby tego serwera (jak w Cockpit): włącz/wyłącz, usuń; kafel Użytkownicy SMB w Home.
+//   Udziały sieciowe — udział SMB z urządzenia w kręgu (Samba i sieć lokalna) → podłączony na serwerze → źródło
+//           w Quantum dla wybranego konta (Darek 10.12.2026). Na liście Dysków na niebiesko.
 //   Udostępnianie — każdy link z Quantum (kto co udostępnia); folder → „Zmień w stały udział SMB” (net conf, jak Cockpit),
 //           potem link w Quantum znika. Pojedyncze pliki zostają tylko linkami.
 // Zmiany z restartem Quantum robi zadanie if-aplikacje (akcje quantum_*), dostęp kont — strona przez API Quantum.
@@ -17,13 +18,12 @@ const QUANTUM_TABS = [
   { id: "home", label: "tab_home" },
   { id: "disks", label: "tab_disks" },
   { id: "sharing", label: "tab_sharing" },
-  { id: "smb", label: "tab_smb" }
+  { id: "net", label: "tab_net" }
 ];
-const QUANTUM_JOBS = ["quantum_home", "quantum_dysk_dodaj", "quantum_dysk_usun", "quantum_udzial", "quantum_samba_konto_dodaj",
-  "quantum_samba_konto_haslo", "quantum_samba_konto_usun", "quantum_samba_udzial_wlacz", "quantum_samba_udzial_usun"];
+const QUANTUM_JOBS = ["quantum_home", "quantum_dysk_dodaj", "quantum_dysk_usun", "quantum_udzial", "quantum_siec_polacz", "quantum_siec_dodaj"];
 const QUANTUM_SCAN_MAX_AGE = 5 * 60 * 1000;
 
-const adminQuantum = { tab: "home", status: null, busy: false, timer: null, scanning: false, shares: null, sambaScanning: false };
+const adminQuantum = { tab: "home", status: null, busy: false, timer: null, scanning: false, shares: null, sambaScanning: false, netEdit: {} };
 
 function renderQuantumTab() {
   const tabs = QUANTUM_TABS.map((tab) =>
@@ -43,21 +43,18 @@ function bindQuantumTabEvents() {
   const root = document.querySelector("#adminQuantumRoot");
   if (!root) return;
   bindConfigsBackLink();
-  root.addEventListener("change", (event) => {
-    const toggle = event.target.closest("[data-q-smb-toggle]");
-    if (toggle) toggleSambaShare(toggle.dataset.qSmbToggle, toggle.checked);
-  });
   root.addEventListener("click", (event) => {
     const tabButton = event.target.closest("[data-q-tab]");
     if (tabButton) {
       adminQuantum.tab = tabButton.dataset.qTab;
       renderQuantumBody();
       if (adminQuantum.tab === "disks") scanQuantumDisksIfOld();
-      if (["home", "sharing", "smb"].includes(adminQuantum.tab)) loadQuantumShares(true);
+      if (adminQuantum.tab === "sharing") loadQuantumShares(true);
       return;
     }
     if (event.target.closest("[data-q-create-home]")) createQuantumHome();
     if (event.target.closest("[data-q-refresh]")) loadQuantumStatus();
+    if (event.target.closest("[data-apps-cancel]")) appsCancelRequest().then(() => watchQuantumJob(false));
     if (event.target.closest("[data-q-scan]")) scanQuantumDisks();
     const add = event.target.closest("[data-q-add]");
     if (add) addQuantumDisk(add.dataset.qAdd);
@@ -69,16 +66,19 @@ function bindQuantumTabEvents() {
     const convert = event.target.closest("[data-q-convert]");
     if (convert) convertQuantumLink(convert.dataset.qConvert);
     if (event.target.closest("[data-q-shares-refresh]")) loadQuantumShares(false, true);
-    const pwOpen = event.target.closest("[data-q-smb-pw]");
-    if (pwOpen) { adminQuantum.smbPassword = pwOpen.dataset.qSmbPw; renderQuantumBody(); }
-    if (event.target.closest("[data-q-smb-pw-cancel]")) { adminQuantum.smbPassword = ""; renderQuantumBody(); }
-    const pwSave = event.target.closest("[data-q-smb-pw-save]");
-    if (pwSave) changeSambaPassword(pwSave.dataset.qSmbPwSave);
-    const userRemove = event.target.closest("[data-q-smb-remove]");
-    if (userRemove) removeSambaUser(userRemove.dataset.qSmbRemove);
-    if (event.target.closest("[data-q-smb-add]")) addSambaUser();
-    const shareRemove = event.target.closest("[data-q-smb-share-remove]");
-    if (shareRemove) removeSambaShare(shareRemove.dataset.qSmbShareRemove);
+    const netConnect = event.target.closest("[data-q-net-connect]");
+    if (netConnect) connectQuantumNet(netConnect.dataset.qNetConnect, false);
+    const netRefresh = event.target.closest("[data-q-net-refresh]");
+    if (netRefresh) connectQuantumNet(netRefresh.dataset.qNetRefresh, true);
+    const netAdd = event.target.closest("[data-q-net-add]");
+    if (netAdd) addQuantumNet(netAdd.dataset.qNetAdd);
+    const netLogin = event.target.closest("[data-q-net-login]");
+    if (netLogin) {
+      event.preventDefault();
+      adminQuantum.netEdit[netLogin.dataset.qNetLogin] = true;
+      renderQuantumBody();
+    }
+
     if (event.target.closest("[data-q-password-change]")) {
       adminQuantum.changePassword = true;
       renderQuantumBody();
@@ -87,7 +87,7 @@ function bindQuantumTabEvents() {
   // Wyjście z karty zatrzymuje śledzenie pracy serwera.
   window.__activeTabCleanup = () => clearTimeout(adminQuantum.timer);
   loadQuantumStatus();
-  loadQuantumShares(true);
+  if (adminQuantum.tab === "sharing") loadQuantumShares(true);
   // Praca mogła trwać, gdy karta była zamknięta — pokaż jej postęp.
   watchQuantumJob(true);
 }
@@ -131,8 +131,8 @@ function renderQuantumBody() {
   const content = adminQuantum.tab === "disks" ? renderQuantumDisks(s)
     : adminQuantum.tab === "home" ? renderQuantumHome(s)
       : adminQuantum.tab === "sharing" ? renderQuantumSharing(s)
-        : adminQuantum.tab === "smb" ? renderQuantumSmb()
-          : `<p class="settings-note">${qT("tab_soon")}</p>`;
+        : adminQuantum.tab === "net" ? renderQuantumNet(s)
+        : `<p class="settings-note">${qT("tab_soon")}</p>`;
   // Postęp pracy serwera na górze karty — widać go od razu, bez przewijania (Darek 10.12).
   body.innerHTML = `<div id="quantumJob"></div>` + content;
 }
@@ -151,8 +151,7 @@ function renderQuantumHome(s) {
       <h3 class="hp-card-subtitle">${uiIcon("users", 18)} ${qT("home_users_title")}</h3>
       ${users}
       <p class="settings-note">${qT("home_users_note")}</p>
-      ${quantumRightsNote()}
-      ${renderSambaUsers()}`;
+      ${quantumRightsNote()}`;
   }
   const factory = s.factorySource ? qT("home_state_factory", { path: s.factoryTarget || "/srv" }) : qT("home_state_other");
   return `
@@ -169,8 +168,7 @@ function renderQuantumHome(s) {
         <button type="button" class="button primary" data-q-create-home ${adminQuantum.busy ? "disabled" : ""}>${uiIcon("folder-plus", 16)} ${qT("home_create")}</button>
       </div>
     </div>
-    ${quantumRightsNote()}
-    ${renderSambaUsers()}`;
+    ${quantumRightsNote()}`;
 }
 
 // Prawa plików: stałe, fabryczne Quantum (Darek 10.12) — zmiana tylko narzędziami administracyjnymi.
@@ -255,15 +253,16 @@ function renderQuantumAddedDisk(s, d) {
         <div class="quantum-actions"><button type="button" class="button primary" data-q-access="${escapeHtml(d.id)}">${qT("access_save")}</button></div>`
         : `<p class="settings-note">${qT("access_no_users")}</p>`}`;
   }
+  const where = d.net ? `\\\\${d.net.device}\\${d.net.share}` : d.path;
   return `
-    <div class="hp-box quantum-disk-box">
+    <div class="hp-box quantum-disk-box ${d.net ? "quantum-disk-net" : "quantum-disk-local"}">
       <div class="quantum-disk-head">
-        <span>${uiIcon("check", 16)} <strong>${escapeHtml(d.source)}</strong> = <code>${escapeHtml(d.path)}</code></span>
+        <span>${uiIcon(d.net ? "link" : "check", 16)} <strong>${escapeHtml(d.source)}</strong> = <code>${escapeHtml(where)}</code></span>
         <button type="button" class="button" data-q-remove="${escapeHtml(d.id)}" ${adminQuantum.busy ? "disabled" : ""}>${qT("disk_remove")}</button>
       </div>
       <h4 class="quantum-subtitle">${qT("access_title")}</h4>
       ${access}
-      <p class="settings-note">${qT("access_note", { path: `${d.path}/pliki/<login>` })}</p>
+      <p class="settings-note">${d.net ? qT("net_access_note") : qT("access_note", { path: `${d.path}/pliki/<login>` })}</p>
     </div>`;
 }
 
@@ -277,7 +276,7 @@ function renderQuantumMounted(s) {
     const suggested = d.etykieta || d.sciezka.split("/").pop();
     const usage = quantumUsage(d);
     return `
-      <div class="quantum-mount" data-q-mount="${i}" data-q-path="${escapeHtml(d.sciezka)}">
+      <div class="quantum-mount quantum-disk-local" data-q-mount="${i}" data-q-path="${escapeHtml(d.sciezka)}">
         <div class="quantum-mount-head">
           <code>${escapeHtml(d.sciezka)}</code>
           <span>${escapeHtml(d.etykieta || "")}</span>
@@ -353,8 +352,10 @@ async function removeQuantumDisk(id) {
   if (adminQuantum.busy) return;
   const disk = (adminQuantum.status?.disks || []).find((d) => d.id === id);
   if (!disk) return;
-  const ok = await ifConfirm(t("mods.quantum.disk_remove_confirm", { name: disk.source, path: disk.path }),
-    { okLabel: t("mods.quantum.disk_remove"), danger: true });
+  const ok = await ifConfirm(disk.net
+    ? t("mods.quantum.net_remove_confirm", { name: disk.source, share: `\\\\${disk.net.device}\\${disk.net.share}` })
+    : t("mods.quantum.disk_remove_confirm", { name: disk.source, path: disk.path }),
+  { okLabel: t(disk.net ? "mods.quantum.net_remove" : "mods.quantum.disk_remove"), danger: true });
   if (!ok) return;
   await startQuantumJob("/api/quantum/disks/remove", { id });
 }
@@ -508,119 +509,89 @@ async function convertQuantumLink(hash) {
   await startQuantumJob("/api/quantum/shares/convert", { hash, name, account });
 }
 
-// ─── Użytkownicy SMB (kafel w Home) i Udziały SMB (Darek 10.12.2026) — Samba tego serwera ─────
+// ─── Udziały sieciowe (Darek 10.12.2026) ─────────────────────────────────────────────────
 
-function renderSambaUsers() {
-  const samba = adminQuantum.shares?.samba;
-  let body;
-  if (!samba?.checkedAt) {
-    body = `<p class="settings-note">${qT(adminQuantum.sambaScanning ? "samba_scanning" : "samba_unknown")}</p>`;
-  } else {
-    const rows = samba.accounts.map((login) => {
-      if (adminQuantum.smbPassword === login) {
-        return `<div class="smb-user smb-user-pw">${uiIcon("lock", 16)}<b>${escapeHtml(login)}</b>
-          <label>${qT("smb_new_password")} <input type="password" autocomplete="new-password" data-q-smb-pw1></label>
-          <label>${qT("smb_repeat_password")} <input type="password" autocomplete="new-password" data-q-smb-pw2></label>
-          <button type="button" class="button primary" data-q-smb-pw-save="${escapeHtml(login)}" ${adminQuantum.busy ? "disabled" : ""}>${qT("smb_change_password")}</button>
-          <button type="button" class="button" data-q-smb-pw-cancel>${qT("smb_cancel")}</button></div>`;
-      }
-      return `<div class="smb-user">${uiIcon("lock", 16)}<b>${escapeHtml(login)}</b>
-        <button type="button" class="button" data-q-smb-pw="${escapeHtml(login)}">${qT("smb_change_password")}</button>
-        <button type="button" class="button" data-q-smb-remove="${escapeHtml(login)}" ${adminQuantum.busy ? "disabled" : ""}>${qT("smb_remove")}</button></div>`;
-    }).join("") || `<p class="settings-note">${qT("smb_no_users")}</p>`;
-    body = `<div class="smb-users">${rows}</div>
-      <div class="smb-add">
-        <label>${qT("smb_new_user")} <input type="text" maxlength="32" autocomplete="off" placeholder="${qT("smb_new_user_hint")}" data-q-smb-login></label>
-        <label>${qT("smb_password")} <input type="password" autocomplete="new-password" data-q-smb-new1></label>
-        <label>${qT("smb_repeat_password")} <input type="password" autocomplete="new-password" data-q-smb-new2></label>
-        <button type="button" class="button primary" data-q-smb-add ${adminQuantum.busy ? "disabled" : ""}>${uiIcon("plus", 16)} ${qT("smb_add")}</button>
-      </div>`;
-  }
-  return `<div class="hp-box smb-card">
-    <h3 class="hp-card-subtitle">${uiIcon("lock", 18)} ${qT("smb_users_title")}</h3>
-    <p class="settings-note">${qT("smb_users_note")}</p>
-    ${samba?.error ? `<p class="form-error">${escapeHtml(samba.error)}</p>` : ""}
-    ${body}
-  </div>`;
-}
-
-function renderQuantumSmb() {
-  const data = adminQuantum.shares;
-  if (!data) return `<div class="empty">${qT("loading")}</div>`;
-  if (data.ok === false) return `<p class="form-error">${escapeHtml(data.error || "")}</p>`;
-  const samba = data.samba || {};
-  const list = samba.registry || [];
-  const rows = list.map((u) => `
-    <tr class="${u.enabled ? "" : "smb-off"}">
-      <td><b>${escapeHtml(u.name)}</b></td>
-      <td>${u.accounts.length ? escapeHtml(u.accounts.join(", ")) : "—*"}</td>
-      <td class="smb-where" title="${escapeHtml(u.path)}">${escapeHtml(u.where || u.path)}</td>
-      <td><label class="smb-switch"><input type="checkbox" data-q-smb-toggle="${escapeHtml(u.name)}" ${u.enabled ? "checked" : ""} ${adminQuantum.busy ? "disabled" : ""}>
-        ${qT(u.enabled ? "smb_on" : "smb_off")}</label></td>
-      <td><button type="button" class="button" data-q-smb-share-remove="${escapeHtml(u.name)}" ${adminQuantum.busy ? "disabled" : ""}>${qT("smb_remove")}</button></td>
-    </tr>`).join("");
-  const table = !samba.checkedAt ? `<p class="settings-note">${qT(adminQuantum.sambaScanning ? "samba_scanning" : "samba_unknown")}</p>`
-    : list.length ? `<table class="smb-table"><thead><tr><th>${qT("smb_col_name")}</th><th>${qT("smb_col_owner")}</th><th>${qT("smb_col_where")}</th>
-        <th>${qT("smb_col_enabled")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
-      : `<p class="settings-note">${qT("smb_no_shares")}</p>`;
+function renderQuantumNet(s) {
+  if (!s.homeSet) return `<p class="settings-note">${qT("disks_home_first")}</p>`;
+  const devices = s.net || [];
+  const netDisks = (s.disks || []).filter((d) => d.net);
+  const access = s.access || [];
+  const whoHas = (d) => access.filter((u) => u.disks.includes(d.id)).map((u) => u.login).join(", ") || "—";
+  const added = netDisks.length
+    ? `<table class="net-table"><thead><tr><th>${qT("net_col_share")}</th><th>${qT("net_col_user")}</th><th>${qT("net_col_source")}</th><th></th></tr></thead>
+      <tbody>${netDisks.map((d) => `<tr>
+        <td><b>${escapeHtml(`\\\\${d.net.device}\\${d.net.share}`)}</b></td>
+        <td>${escapeHtml(whoHas(d))}</td>
+        <td>${qT("net_source", { name: d.source })}</td>
+        <td><button type="button" class="button" data-q-remove="${escapeHtml(d.id)}" ${adminQuantum.busy ? "disabled" : ""}>${qT("net_remove")}</button></td>
+      </tr>`).join("")}</tbody></table>`
+    : `<p class="settings-note">${qT("net_none")}</p>`;
+  const users = access.map((u) => u.login);
+  const deviceHtml = devices.map((d) => {
+    const head = `<div class="net-dev-head">${uiIcon("monitor", 16)} <b>${escapeHtml(d.name)}</b> <span>${escapeHtml(d.ip)}</span>
+      ${d.shares && d.login ? `<span class="quantum-ok">${uiIcon("ok", 14)} ${qT("net_connected_as", { login: d.login })}</span>` : ""}</div>`;
+    if (!d.shares || adminQuantum.netEdit[d.ip]) {
+      return `<div class="net-dev" data-q-net-dev="${escapeHtml(d.ip)}">${head}
+        <div class="quantum-share-form">
+          <label>${qT("net_login")} <input type="text" data-q-net-user value="${escapeHtml(d.login)}" autocomplete="off" placeholder="${qT("net_login_hint")}"></label>
+          <label>${qT("net_password")} <input type="password" data-q-net-pass autocomplete="new-password"></label>
+          <button type="button" class="button primary" data-q-net-connect="${escapeHtml(d.ip)}" ${adminQuantum.busy ? "disabled" : ""}>${qT("net_connect")}</button>
+        </div></div>`;
+    }
+    const taken = new Set(netDisks.filter((x) => x.net.ip === d.ip).map((x) => x.net.share));
+    const options = users.map((u) => `<option value="${escapeHtml(u)}">${escapeHtml(u)}</option>`).join("");
+    const rows = d.shares.map((share, j) => `<tr data-q-net-row="${escapeHtml(d.ip)}|${j}">
+        <td><b>${escapeHtml(share)}</b> <span class="settings-note">${escapeHtml(`\\\\${d.name}\\${share}`)}</span></td>
+        ${taken.has(share) ? `<td colspan="2"><span class="quantum-ok">${uiIcon("ok", 14)} ${qT("net_already")}</span></td>`
+          : users.length ? `<td><select data-q-net-for>${options}</select></td>
+            <td><button type="button" class="button primary" data-q-net-add="${escapeHtml(d.ip)}|${j}" ${adminQuantum.busy ? "disabled" : ""}>${uiIcon("plus", 16)} ${qT("net_add")}</button></td>`
+            : `<td colspan="2"><span class="settings-note">${qT(s.passwordSet ? "access_unavailable" : "access_need_password")}</span></td>`}
+      </tr>`).join("");
+    return `<div class="net-dev">${head}
+      ${d.shares.length ? `<table class="net-table"><thead><tr><th>${qT("net_col_share")}</th><th>${qT("net_col_quantum_user")}</th><th></th></tr></thead><tbody>${rows}</tbody></table>`
+        : `<p class="settings-note">${qT("net_no_shares")}</p>`}
+      <p class="settings-note"><a href="#" data-q-net-login="${escapeHtml(d.ip)}">${qT("net_change_login")}</a> ·
+        <a href="#" data-q-net-refresh="${escapeHtml(d.ip)}">${qT("net_refresh")}</a></p></div>`;
+  }).join("");
   return `
-    <p class="quantum-state">${qT("state_label")} ${quantumSambaLine(samba)}</p>
-    ${samba.error ? `<p class="form-error">${escapeHtml(samba.error)}</p>` : ""}
-    <div class="hp-box smb-card">
-      <h3 class="hp-card-subtitle">${uiIcon("folder", 18)} ${qT("smb_shares_title")}</h3>
-      ${table}
-      ${list.some((u) => !u.accounts.length) ? `<p class="settings-note">${qT("smb_owner_all")}</p>` : ""}
-      <p class="settings-note">${qT("smb_shares_note")}</p>
+    <p class="quantum-state">${qT("state_label")} ${qT("net_state", { n: devices.length })}</p>
+    <div class="hp-box net-card quantum-disk-net">
+      <h3 class="hp-card-subtitle">${uiIcon("link", 18)} ${qT("net_added_title")}</h3>
+      ${added}
+      <p class="settings-note">${qT("net_added_note")}</p>
     </div>
-    <p class="quantum-scan-line">
-      <button type="button" class="button" data-q-shares-refresh ${adminQuantum.sambaScanning ? "disabled" : ""}>${uiIcon("refresh", 16)} ${qT("refresh")}</button>
-    </p>`;
+    <div class="hp-box net-card">
+      <h3 class="hp-card-subtitle">${uiIcon("search", 18)} ${qT("net_circle_title")}</h3>
+      <p class="settings-note">${qT("net_circle_note")}</p>
+      ${devices.length ? deviceHtml : `<p class="settings-note">${qT("net_no_devices")}</p>`}
+    </div>`;
 }
 
-function sambaPasswordPair(first, second) {
-  const a = document.querySelector(first)?.value || "";
-  const b = document.querySelector(second)?.value || "";
-  if (!a) { showToast(t("mods.quantum.smb_password_missing")); return null; }
-  if (a !== b) { showToast(t("mods.quantum.smb_password_mismatch")); return null; }
-  return a;
-}
-
-async function addSambaUser() {
+async function connectQuantumNet(ip, refresh) {
   if (adminQuantum.busy) return;
-  const login = (document.querySelector("[data-q-smb-login]")?.value || "").trim();
-  if (!/^[a-z_][a-z0-9_-]{0,31}$/.test(login)) { showToast(t("mods.quantum.job_samba_bad_login")); return; }
-  const password = sambaPasswordPair("[data-q-smb-new1]", "[data-q-smb-new2]");
-  if (password === null) return;
-  await startQuantumJob("/api/quantum/samba/user/add", { login, password });
+  const box = document.querySelector(`[data-q-net-dev="${CSS.escape(ip)}"]`);
+  const body = { ip };
+  if (!refresh) {
+    body.login = (box?.querySelector("[data-q-net-user]")?.value || "").trim();
+    body.password = box?.querySelector("[data-q-net-pass]")?.value || "";
+    if (!body.login || !body.password) return showToast(t("mods.quantum.net_need_login"));
+  }
+  delete adminQuantum.netEdit[ip];
+  await startQuantumJob("/api/quantum/net/connect", body);
 }
 
-async function changeSambaPassword(login) {
+async function addQuantumNet(key) {
   if (adminQuantum.busy) return;
-  const password = sambaPasswordPair("[data-q-smb-pw1]", "[data-q-smb-pw2]");
-  if (password === null) return;
-  adminQuantum.smbPassword = "";
-  await startQuantumJob("/api/quantum/samba/user/password", { login, password });
-}
-
-async function removeSambaUser(login) {
-  if (adminQuantum.busy) return;
-  const ok = await ifConfirm(t("mods.quantum.smb_remove_user_confirm", { login }), { okLabel: t("mods.quantum.smb_remove"), danger: true });
+  const [ip, index] = key.split("|");
+  const device = (adminQuantum.status?.net || []).find((d) => d.ip === ip);
+  const share = device?.shares?.[Number(index)];
+  const row = document.querySelector(`[data-q-net-row="${CSS.escape(key)}"]`);
+  const login = row?.querySelector("[data-q-net-for]")?.value || "";
+  if (!share || !login) return;
+  const ok = await ifConfirm(t("mods.quantum.net_add_confirm", { share: `\\\\${device.name}\\${share}`, login }),
+    { okLabel: t("mods.quantum.net_add") });
   if (!ok) return;
-  await startQuantumJob("/api/quantum/samba/user/remove", { login });
-}
-
-async function toggleSambaShare(name, enabled) {
-  if (adminQuantum.busy) return;
-  await startQuantumJob("/api/quantum/samba/share/toggle", { name, enabled });
-}
-
-async function removeSambaShare(name) {
-  if (adminQuantum.busy) return;
-  const share = (adminQuantum.shares?.samba?.registry || []).find((u) => u.name === name);
-  const ok = await ifConfirm(t("mods.quantum.smb_remove_share_confirm", { nazwa: name, sciezka: share?.path || "" }),
-    { okLabel: t("mods.quantum.smb_remove"), danger: true });
-  if (!ok) return;
-  await startQuantumJob("/api/quantum/samba/share/remove", { name });
+  await startQuantumJob("/api/quantum/net/add", { ip, share, login });
 }
 
 // ─── Praca serwera (wspólny plik stanu zadania if-aplikacje) ──────────────────────────────
@@ -634,7 +605,7 @@ async function startQuantumJob(url, body) {
   } catch (error) {
     adminQuantum.busy = false;
     renderQuantumBody();
-    showToast(error.message);
+    if (!(await appsBusyOffer(error))) showToast(error.message);
   }
 }
 
@@ -663,6 +634,7 @@ async function watchQuantumJob(quiet) {
           <strong>${qT(`job_progress_${s.rodzaj}`, { percent: Number(s.procent) || 0 })}</strong>
           <span>${escapeHtml(s.serwerNieOdpowiada ? t("mods.quantum.job_no_answer") : quantumStageText(s))}</span>
           <span class="backup-progress"><span style="width:${Number(s.procent) || 0}%"></span></span>
+          ${s.czekaNaSerwer ? `<span>${appsCancelButtonHtml()}</span>` : ""}
         </div>`;
     }
     adminQuantum.timer = setTimeout(() => watchQuantumJob(quiet), 2000);
@@ -679,7 +651,7 @@ async function watchQuantumJob(quiet) {
     }
   }
   await loadQuantumStatus();
-  if (s.rodzaj === "quantum_udzial" || String(s.rodzaj).startsWith("quantum_samba_")) await loadQuantumShares(false);
+  if (s.rodzaj === "quantum_udzial") await loadQuantumShares(false);
   if (quiet && !wasBusy) return;
   await ifAlert(quantumJobText(s), { title: t(s.stan === "gotowe" ? "mods.quantum.job_done" : "mods.quantum.job_failed") });
 }

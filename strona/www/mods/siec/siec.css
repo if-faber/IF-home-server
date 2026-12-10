@@ -7,3 +7,25 @@
 .siec-tag.smb { color: var(--accent); border-color: var(--accent); }
 .siec-line { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 10px 0 0; }
 .siec-me { color: var(--muted); font-size: 13px; }
+/* Zakładki Samba / Sieć lokalna i Użytkownicy SMB (Darek 10.12.2026) */
+.siec-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
+.siec-tab {
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  padding: 8px 14px; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer;
+}
+.siec-tab:hover { color: var(--text); }
+.siec-tab.active { color: var(--text); border-bottom-color: var(--accent); }
+.smb-users { display: flex; flex-direction: column; gap: 8px; margin: 8px 0 12px; }
+.smb-user { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.smb-user b { min-width: 120px; }
+.smb-user-pw label, .smb-add label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.smb-user-pw { align-items: flex-end; }
+.smb-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
+/* Udziały SMB — przeniesione z Quantum (Darek 10.12.2026) */
+.smb-card { padding: 14px 16px; margin: 16px 0; }
+.smb-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+.smb-table th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.smb-table td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.smb-table td.smb-where { color: var(--muted); }
+.smb-table tr.smb-off td:nth-child(-n+3) { opacity: .5; }
+.smb-switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }

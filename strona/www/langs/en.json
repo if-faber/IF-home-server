@@ -39,6 +39,7 @@
       "stats_updated": "Updated {time}",
       "stats_connected": "Connected",
       "bell": "Notifications and alerts",
+      "plane": "Notifications",
       "alert_critical": "Alarm — failure detected",
       "alert_warning": "Warning — high temperature",
       "alert_details": "Details →",
@@ -404,6 +405,16 @@
       "bkp_msg_backup_unexpected": "The backup failed (details: journalctl -u if-backup).",
       "bkp_msg_restore_unexpected": "The restore failed (details: journalctl -u if-backup)."
     },
+    "notif_preview": {
+      "_desc": "Notifications preview — window opened by the paper plane next to the bell: kind and number of new notifications, no details.",
+      "eyebrow": "Back office",
+      "title": "Notifications",
+      "close": "Close",
+      "open_page": "Notifications →",
+      "error": "Could not load notifications.",
+      "kind_mail": "Mail",
+      "kind_admin": "Administrative"
+    },
     "informator": {
       "_desc": "Guide — the ❓ window in the sidebar: where to find things on the page, in the Admin panel and outside the page.",
       "title": "Guide",
@@ -526,6 +537,7 @@
       "group_settings": "Settings",
       "nav_homepage": "Pages and sections",
       "nav_alerts": "Alert center",
+      "nav_notifications": "Notifications",
       "nav_live": "Live statistics",
       "nav_apps": "Apps",
       "nav_backup": "Backup",
@@ -534,6 +546,7 @@
       "nav_general": "General settings",
       "title_homepage": "Pages and sections",
       "title_alerts": "Alert center & diagnostics",
+      "title_notifications": "Notifications",
       "title_live": "Live statistics",
       "title_apps": "Apps",
       "title_backup": "Backup",
@@ -1510,7 +1523,40 @@
     },
     "configs": {
       "intro": "Settings of the server apps, tailored to IF-home-server. Click a tile to open the app's configuration.",
-      "back": "← Back to Configurations"
+      "back": "← Back to Configurations",
+      "cancel": "Cancel",
+      "cancel_question": "The server is busy with another task. Cancel the request the server hasn't picked up yet? Nothing will change.",
+      "cancel_done": "Cancelled — nothing was changed.",
+      "cancel_nothing": "Nothing was waiting — the server has finished or is working on it right now."
+    },
+    "notifications": {
+      "_desc": "Back office → Notifications: Mail and Administrative tabs; each with a counter, reset switch (auto / manual), “Clear all” and X per entry.",
+      "back": "← Back to Back office",
+      "tab_mail": "Mail",
+      "tab_admin": "Administrative",
+      "count_label": "New notifications",
+      "refresh": "Refresh",
+      "mode_label": "Counter reset:",
+      "mode_auto": "Auto",
+      "mode_manual": "Manual",
+      "clear_all": "Clear all",
+      "clear_question": "Remove all entries ({n}) from the list? Quantum links and Samba shares stay — only the entries go.",
+      "dismiss": "Remove entry from the list (link and share stay)",
+      "loading": "Loading notifications…",
+      "error": "Could not load notifications: {message}",
+      "empty": "No notifications.",
+      "open_cypht": "Open mail (Cypht)",
+      "mail_info": "You will add mail accounts to check in Configurations, on the Mail tile — that tile does not exist yet.",
+      "link_folder": "New folder link — needs a decision: “{name}”",
+      "link_file": "New file link: “{name}”",
+      "share": "New permanent Samba share: “{name}”",
+      "shared_by": "Shared by: {user}",
+      "samba_accounts": "Samba account: {accounts}",
+      "since": "since {date}",
+      "new_tag": "New",
+      "go_sharing": "Quantum → Sharing →",
+      "go_samba": "Samba and local network → Samba →",
+      "quantum_error": "Could not check Quantum links: {message}"
     }
   }
 }
