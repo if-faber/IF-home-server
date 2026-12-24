@@ -51,6 +51,11 @@ function moduleContext(mod) {
     },
     load: () => request(`/api/mods/${encodeURIComponent(mod.id)}/data`),
     save: (data) => request(`/api/mods/${encodeURIComponent(mod.id)}/data`, { method: "PUT", body: JSON.stringify(data || {}) }),
+    // Hasło albo klucz modułu: zapis na serwerze, bez odczytu (secretInfo mówi tylko, które są zapisane); status — wynik zadania serwera.
+    secretInfo: () => request(`/api/mods/${encodeURIComponent(mod.id)}/secret`),
+    saveSecret: (name, value) => request(`/api/mods/${encodeURIComponent(mod.id)}/secret/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify({ value }) }),
+    removeSecret: (name) => request(`/api/mods/${encodeURIComponent(mod.id)}/secret/${encodeURIComponent(name)}`, { method: "DELETE" }),
+    status: () => request(`/api/mods/${encodeURIComponent(mod.id)}/status`),
     toast: (text) => showToast(text),
     confirm: (text, options) => ifConfirm(text, options)
   };
@@ -95,7 +100,7 @@ function installedModuleNoModal(mod) {
   return /^(false|no|nie|0)$/i.test(String(mod?.modal ?? "").trim());
 }
 
-// Kafle zainstalowanych modułów — te same zasady co wbudowanych (Reguła modułów 7.12, „PIN” i „+menu” 9.12).
+// Kafle zainstalowanych modułów ({ id, html }) — te same zasady co wbudowanych (Reguła modułów 7.12, „PIN” i „+menu” 9.12).
 function renderInstalledModuleTiles() {
   return (installedModules || []).map((mod) => {
     const off = installedModuleIsOff(mod.id);
@@ -105,8 +110,8 @@ function renderInstalledModuleTiles() {
     const modalBlocked = installedModuleNoModal(mod);
     const inModal = !modalBlocked && moduleInList("modalModules", mod.id);
     const modalTip = modalBlocked ? "admin.modules.modal_blocked" : off ? "admin.modules.pin_off_module" : inModal ? "admin.modules.modal_on" : "admin.modules.modal_off";
-    return `
-    <div class="module-tile-wrap${off ? " is-off" : " is-on"}">
+    const html = `
+    <div class="module-tile-wrap${off ? " is-off" : " is-on"}" data-module-tile="${escapeHtml(mod.id)}">
     <label class="module-tile-switch" title="${escapeHtml(t(off ? "admin.modules.switch_off" : "admin.modules.switch_on"))}">
       <span class="sr-only">${escapeHtml(t("admin.modules.switch_on"))}</span>
       <input type="checkbox" role="switch" data-installed-switch="${escapeHtml(mod.id)}"${off ? "" : " checked"}>
@@ -136,7 +141,8 @@ function renderInstalledModuleTiles() {
       ${off ? `<span class="backup-badge">${escapeHtml(t("admin.modules.off"))}</span>` : ""}
     </button>
     </div>`;
-  }).join("");
+    return { id: mod.id, html };
+  });
 }
 
 function bindInstalledModuleTiles() {

@@ -927,3 +927,20 @@ input[role="switch"]:checked + .module-switch-track { background: var(--module-o
 .notif-item-icon { flex: 0 0 26px; display: inline-flex; justify-content: center; }
 .notif-item-actions { display: flex; align-items: center; gap: 8px; }
 .notif-dismiss { padding-left: 10px; padding-right: 10px; }
+/* Komunikaty serwera w Powiadomieniach (v0.7.6): treść w akapitach, dane do skopiowania w <code>; ważne na czerwono (Darek 10.12.2026). */
+.notif-message p { margin: 6px 0 0; }
+.notif-message code { user-select: all; }
+.notif-item.notif-message.is-important { border-color: color-mix(in srgb, var(--danger) 70%, transparent);
+  background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.notif-message.is-important .notif-item-icon { color: var(--danger); }
+.notif-important-tag { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 8px; color: #fff; background: #dc2626; }
+
+/* Sortowanie modułów przeciąganiem (Darek 13.12.2026) */
+.modules-sort-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; margin: 14px 0; }
+.modules-sort-bar .settings-note { flex: 1 1 220px; margin: 0; }
+.modules-sort-bar [hidden] { display: none; }
+.modules-hub-grid.is-sorting .module-tile-wrap { cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; border-radius: var(--card-radius, 16px); outline: 2px dashed color-mix(in srgb, var(--accent) 55%, transparent); outline-offset: 3px; }
+.modules-hub-grid.is-sorting .module-tile-wrap > * { pointer-events: none; }
+.modules-hub-grid.is-sorting .module-tile-wrap:focus-visible { outline-style: solid; outline-color: var(--accent); }
+.modules-hub-grid.is-sorting .module-tile-wrap.is-dragged { opacity: .3; }
+.module-tile-ghost { position: fixed; z-index: 1000; margin: 0; pointer-events: none; opacity: .92; transform: scale(1.03); }

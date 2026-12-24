@@ -10,6 +10,7 @@ author_url: https://ideaforge.pl
 license: MIT
 type: widget
 requires_startpage: 0.8.0
+access: pub
 
 ==============================================================================
 Widżet wbudowany w moduł Tablica widżetów (IF-Home-Server) — wzór dla autorów widżetów.

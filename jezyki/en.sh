@@ -309,3 +309,13 @@ T['zadanie if-aplikacje.path']='if-aplikacje.path task'
 T['Python (dla Instalatora aplikacji)']='Python (for the App installer)'
 T['Instalator aplikacji: czekanie na zlecenia ze strony (if-aplikacje.path)']='App installer: waiting for requests from the page (if-aplikacje.path)'
 T['Instalator: strona startowa → Zaplecze → Aplikacje → Instalator']='Installer: start page → Admin panel → Apps → Installer'
+
+# --- skladniki/16-quantum.sh ---
+T['działający kontener quantum']='running quantum container'
+T['Pobranie obrazu Quantum']='Downloading the Quantum image'
+T['Utworzono compose.yaml dla Quantum']='Created compose.yaml for Quantum'
+T['compose.yaml dla Quantum już jest — zostawiam bez zmian']='compose.yaml for Quantum already exists — leaving it unchanged'
+T['Uruchomienie Quantum']='Starting Quantum'
+T['Quantum: http://<adres-serwera>:5002']='Quantum: http://<server-address>:5002'
+T['Dane pierwszego logowania do Quantum: Zaplecze → Powiadomienia → Administracyjne']='Quantum first login details: Back office → Notifications → Administrative'
+T['Nie znalazłem hasła pierwszego logowania w logach Quantum']='Could not find the first login password in the Quantum logs'

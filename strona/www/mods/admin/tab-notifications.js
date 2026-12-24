@@ -130,17 +130,19 @@ function notifMarkSeen(kind, leaving = false) {
   if (!ids.length) return;
   items.forEach((n) => { n.isNew = false; });
   if (adminNotif.data?.counts) adminNotif.data.counts[kind] = 0;
-  const pin = typeof getStoredAdminPin === "function" ? getStoredAdminPin() : state.adminPin;
+  // Sesja Zaplecza jedzie w ciasteczku (v0.7.7) — przeglądarka dołącza je sama.
   const send = fetch("/api/notifications/seen", {
     method: "POST",
     keepalive: true,
-    headers: { "content-type": "application/json", ...(pin ? { "x-admin-pin": pin } : {}) },
+    credentials: "same-origin",
+    headers: { "content-type": "application/json" },
     body: JSON.stringify({ kind, ids })
   });
   if (!leaving) send.catch(() => {});
 }
 
 function notifGoTo(where) {
+  if (where === "quantum_disks" && typeof adminQuantum !== "undefined") adminQuantum.tab = "disks";
   if (where === "sharing" && typeof adminQuantum !== "undefined") adminQuantum.tab = "sharing";
   if (where === "samba" && typeof adminSiec !== "undefined") adminSiec.tab = "samba";
   switchTab(where === "samba" ? "siec" : "quantum");
@@ -151,7 +153,36 @@ function notifSince(iso) {
   try { return t("admin.notifications.since", { date: IF_FORMAT.dateTime(iso) }); } catch { return ""; }
 }
 
+// Komunikat serwera (v0.7.6): tytuł i treść z pliku języka (msg.<kod>.title / .text), zmienne w <code>,
+// żeby dało się je zaznaczyć i skopiować (np. hasło pierwszego logowania). Ważny — na czerwono.
+const NOTIF_MSG_GO = { quantum_installed: "quantum_disks", quantum_installed_nopass: "quantum_disks" };
+
+function renderNotifMessage(n) {
+  const vars = Object.fromEntries(Object.entries(n.vars || {}).map(([k, v]) => [k, `\u0000${k}\u0001`]));
+  vars.address = `\u0000address\u0001`;
+  const vals = { ...n.vars, address: `${location.hostname}${n.vars?.port ? `:${n.vars.port}` : ""}` };
+  const fillAll = (text) => escapeHtml(text).replace(/\u0000([a-z0-9_]+)\u0001/gi, (m, k) => `<code>${escapeHtml(vals[k] ?? "")}</code>`);
+  const title = t(`admin.notifications.msg.${n.code}.title`, vars);
+  const lines = String(t(`admin.notifications.msg.${n.code}.text`, vars)).split("\n").filter(Boolean);
+  const go = NOTIF_MSG_GO[n.code];
+  return `<div class="notif-item notif-message${n.important ? " is-important" : ""}${n.isNew ? " is-new" : ""}">
+    <div class="notif-item-text">
+      <span class="notif-item-icon">${uiIcon(n.important ? "warning" : "info", 22)}</span>
+      <div>
+        <strong>${fillAll(title)}</strong>${n.important ? ` <span class="notif-important-tag">${nT("important_tag")}</span>` : ""}${n.isNew ? ` <span class="notif-new-tag">${nT("new_tag")}</span>` : ""}
+        ${lines.map((line) => `<p>${fillAll(line)}</p>`).join("")}
+        <small>${escapeHtml(notifSince(n.since))}</small>
+      </div>
+    </div>
+    <div class="notif-item-actions">
+      ${go ? `<button type="button" class="button primary" data-notif-go="${go}">${nT(`go_${go}`)}</button>` : ""}
+      <button type="button" class="button notif-dismiss" data-notif-dismiss="${escapeHtml(n.id)}" title="${nT("dismiss_message")}" aria-label="${nT("dismiss_message")}">${uiIcon("close", 16)}</button>
+    </div>
+  </div>`;
+}
+
 function renderNotifItem(n) {
+  if (n.kind === "message") return renderNotifMessage(n);
   const isShare = n.kind === "share";
   const name = isShare ? n.name : (n.title || String(n.path || "").split("/").filter(Boolean).pop() || n.path || "");
   const title = isShare ? "share" : n.kind === "folder" ? "link_folder" : "link_file";

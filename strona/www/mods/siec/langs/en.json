@@ -11,7 +11,7 @@
   "scan": "Search the network",
   "scanning": "Searching the network… (about 15 s)",
   "not_scanned": "Click “Search the network” — the server will check addresses on your home network (about 15 s).",
-  "scan_note": "The server only checks what answers at each address — it changes nothing and signs in nowhere.",
+  "scan_note": "The server looks for machines with Samba (file sharing) on your home network and shows only those. It changes nothing and signs in nowhere.",
   "found": "Found {count} devices on network {siec} · checked: {czas}",
   "col_name": "Name",
   "col_address": "Address",

@@ -48,12 +48,66 @@
     if (key === widgetsKey) return;
     widgetsKey = key;
     for (const uid of Object.keys(states)) delete states[uid];
+    for (const uid of Object.keys(sizes)) delete sizes[uid];
     grid.innerHTML = widgets.map((wg) => `
       <section class="wb-widget wb-${escapeHtml(wg.type)}" data-widget-uid="${escapeHtml(wg.uid)}" style="grid-column: span ${wg.w}; grid-row: span ${wg.h};"></section>`).join("");
     for (const wg of widgets) {
       const box = grid.querySelector(`[data-widget-uid="${CSS.escape(wg.uid)}"]`);
       try { IFWidgets.types[wg.type].render(box, contextFor(wg)); } catch (error) { console.error("widget", wg.type, error); }
     }
+  }
+
+  // Telefon i tablet (Darek 13.12.2026): widżet, który nie mieści się w swoich kratkach, bierze ich tyle, ile potrzebuje.
+  // Rozmiar z ustawień to najmniejszy; zapisane ustawienia się nie zmieniają, na komputerze zostaje rozmiar z ustawień.
+  const MOBILE = window.matchMedia("(max-width: 1024px)");
+  // Na telefonie taki widżet ma pół szerokości (2 w rzędzie zamiast 3), a gdy to za mało — całą.
+  const PHONE = window.matchMedia("(max-width: 700px)");
+  const PHONE_COLS = [3, 6];
+  const MARGIN = 6;   // tyle wolnego (px) zostaje od brzegu kafla
+  const MAX_ROWS = 8;
+  const sizes = {};   // uid: { w, h } — rozmiar dobrany na małym ekranie
+  const sizeOf = (wg) => sizes[wg.uid] || { w: Number(wg.w), h: Number(wg.h) };
+
+  function setSize(box, { w, h }) {
+    box.style.gridColumn = `span ${w}`;
+    box.style.gridRow = `span ${h}`;
+  }
+
+  // Czy wszystko widać: nic nie wychodzi za kafel i żaden napis nie jest ucięty (poza skracanymi „…”).
+  function fits(box) {
+    const tile = box.getBoundingClientRect();
+    return [...box.querySelectorAll("*")].every((el) => {
+      if (el.tagName === "IMG") return true;
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return true;
+      if (r.top < tile.top + MARGIN || r.bottom > tile.bottom - MARGIN || r.left < tile.left + MARGIN || r.right > tile.right - MARGIN) return false;
+      return !el.clientWidth || el.scrollWidth <= el.clientWidth + 1 || getComputedStyle(el).textOverflow === "ellipsis";
+    });
+  }
+
+  function fitWidget(board, wg) {
+    const box = board.querySelector(`[data-widget-uid="${CSS.escape(wg.uid)}"]`);
+    if (!box || !MOBILE.matches || fits(box)) return;
+    const base = { w: Number(wg.w), h: Number(wg.h) };
+    // Od najmniejszej liczby kratek; przy równej — niższy.
+    const tries = [];
+    for (let w = base.w; w <= GRID_COLS; w += 1) if (!PHONE.matches || PHONE_COLS.includes(w)) for (let h = base.h; h <= MAX_ROWS; h += 1) tries.push({ w, h });
+    tries.sort((a, b) => a.w * a.h - b.w * b.h || a.h - b.h);
+    const size = tries.find((candidate) => { setSize(box, candidate); return fits(box); }) || base;
+    setSize(box, size);
+    sizes[wg.uid] = size;
+    fillGrid(board);
+  }
+
+  // Po obróceniu telefonu albo zmianie okna dobieramy od nowa, zaczynając od rozmiaru z ustawień.
+  function refitWidgets(board) {
+    for (const wg of widgets) {
+      delete sizes[wg.uid];
+      const box = board.querySelector(`[data-widget-uid="${CSS.escape(wg.uid)}"]`);
+      if (box) setSize(box, sizeOf(wg));
+      fitWidget(board, wg);
+    }
+    fillGrid(board);
   }
 
   // Odświeżanie według „every” rodzaju; nieudane (refresh zwraca false) — ponowna próba najwyżej po minucie.
@@ -75,7 +129,7 @@
         .then(() => def.refresh(box, ctx))
         .then((result) => { st.failed = result === false; })
         .catch((error) => { st.failed = true; console.error("widget", wg.type, error); })
-        .finally(() => { st.busy = false; });
+        .finally(() => { st.busy = false; fitWidget(board, wg); });
     }
   }
 
@@ -89,7 +143,7 @@
     const cell = (width - gap * (GRID_COLS - 1)) / GRID_COLS;
     if (!(cell > 0)) return;
     const rows = Math.max(1, Math.floor((grid.clientHeight + gap) / (cell + gap)));
-    const used = widgets.reduce((sum, wg) => sum + wg.w * wg.h, 0);
+    const used = widgets.map(sizeOf).reduce((sum, size) => sum + size.w * size.h, 0);
     const want = Math.max(0, rows * GRID_COLS - used);
     const empties = grid.querySelectorAll(".widget-board-cell");
     if (empties.length === want) return;
@@ -101,7 +155,7 @@
   async function openBoard(board) {
     await loadWidgets();
     renderWidgets(board);
-    fillGrid(board);
+    refitWidgets(board);
     refreshWidgets(board);
   }
 
@@ -130,7 +184,7 @@
     });
     // Odświeżanie widżetów co sekundę — tylko przy otwartej tablicy.
     setInterval(() => { if (board.classList.contains("is-open")) refreshWidgets(board); }, 1000);
-    window.addEventListener("resize", () => { if (board.classList.contains("is-open")) fillGrid(board); });
+    window.addEventListener("resize", () => { if (board.classList.contains("is-open")) refitWidgets(board); });
     // Jak w Androidzie: Esc albo kliknięcie poza tablicą chowa ją.
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape" && board.classList.contains("is-open")) setOpen(board, handle, false);

@@ -62,6 +62,11 @@ function popupModuleContext(mod) {
     },
     load: () => request(`/api/mods/${encodeURIComponent(mod.id)}/data`),
     save: (data) => popupRequest(`/api/mods/${encodeURIComponent(mod.id)}/data`, { method: "PUT", body: JSON.stringify(data || {}) }),
+    // Hasło albo klucz modułu: zapis na serwerze, bez odczytu (secretInfo mówi tylko, które są zapisane); status — wynik zadania serwera.
+    secretInfo: () => popupRequest(`/api/mods/${encodeURIComponent(mod.id)}/secret`),
+    saveSecret: (name, value) => popupRequest(`/api/mods/${encodeURIComponent(mod.id)}/secret/${encodeURIComponent(name)}`, { method: "PUT", body: JSON.stringify({ value }) }),
+    removeSecret: (name) => popupRequest(`/api/mods/${encodeURIComponent(mod.id)}/secret/${encodeURIComponent(name)}`, { method: "DELETE" }),
+    status: () => popupRequest(`/api/mods/${encodeURIComponent(mod.id)}/status`),
     toast: (text) => showToast(text),
     confirm: (text, options) => ifConfirm(text, options)
   };

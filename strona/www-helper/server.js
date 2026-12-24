@@ -76,6 +76,14 @@ const HOST_APPS_DIR = process.env.HOST_APPS_DIR || "/host-apps";
 // Brak nagłówków CORS celowo: strona i API działają pod tym samym adresem,
 // więc obce strony otwarte w przeglądarce nie mogą wywoływać tego API.
 app.disable("x-powered-by");
+// Zaplecze tylko na tej stronie, nie w ramce obcej strony (audyt 10.12.2026). Strona główna może być
+// osadzana dalej (np. w Home Assistancie) — bez zalogowania nic tam nie zmienisz, a ciasteczko sesji
+// (SameSite=Strict) w obcej stronie nie działa.
+app.use("/mods/admin", (req, res, next) => {
+  res.setHeader("X-Frame-Options", "SAMEORIGIN");
+  res.setHeader("Content-Security-Policy", "frame-ancestors 'self'");
+  next();
+});
 app.use(express.json({ limit: "20mb" }));
 app.use("/uploads", express.static(UPLOAD_DIR, {
   setHeaders: (res) => {
@@ -315,7 +323,8 @@ function sanitizeDashboardSettings(input) {
   // „modulesOff” — zainstalowane moduły wyłączone włącznikiem na kaflu (Darek 9.12.2026; po instalacji moduł jest włączony).
   // „modalModules” — przełącznik „Okienko” na kaflu (Darek 9.12.2026): moduł z menu strony otwiera się w okienku
   // na stronie głównej. Moduł może to zablokować w install.txt linią „modal: false” (np. Kiosk — dużo ustawień).
-  for (const key of ["menuModules", "pinModules", "modulesOff", "modalModules"]) {
+  // „modulesOrder” — kolejność kafli na stronie Moduły (Darek 13.12.2026, przycisk „Sortuj”); brak na liście = na końcu.
+  for (const key of ["menuModules", "pinModules", "modulesOff", "modalModules", "modulesOrder"]) {
     if (Array.isArray(input?.[key])) {
       output[key] = [...new Set(input[key].filter((id) => typeof id === "string" && /^[a-z][a-z0-9_]*$/.test(id)))].slice(0, 50);
     }
@@ -416,6 +425,14 @@ function getDashboardPin() {
   return String(process.env.DASHBOARD_PIN || process.env.ADMIN_PIN || DEFAULT_PIN).trim();
 }
 
+// Plik z PIN-em tylko dla właściciela — także zapisany przez wersję sprzed v0.7.7 (był czytelny dla wszystkich kont).
+(function lockDashboardEnv() {
+  try {
+    const envFile = process.env.DASHBOARD_ENV_FILE || path.join(CONFIG_DIR, "dashboard.env");
+    if (fs.existsSync(envFile)) fs.chmodSync(envFile, 0o600);
+  } catch {}
+})();
+
 function saveDashboardPin(pin) {
   const cleanPin = String(pin).replace(/\r?\n/g, "").trim();
   const targetEnv = process.env.DASHBOARD_ENV_FILE || path.join(CONFIG_DIR, "dashboard.env");
@@ -423,8 +440,9 @@ function saveDashboardPin(pin) {
   fs.writeFileSync(
     targetEnv,
     `DASHBOARD_PIN=${cleanPin}\n`,
-    "utf8"
+    { encoding: "utf8", mode: 0o600 }
   );
+  try { fs.chmodSync(targetEnv, 0o600); } catch {}   // także plik sprzed v0.7.7 (był czytelny dla wszystkich kont)
   process.env.DASHBOARD_PIN = cleanPin;
 }
 
@@ -467,7 +485,81 @@ function pinsEqual(a, b) {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+// ─── Klucz sesji Zaplecza (v0.7.7, Darek 11.12.2026: „No to koniecznie zmieniamy”) ──────────────────
+// PIN wpisany raz (POST /api/admin/unlock) → serwer daje losowy klucz w ciasteczku „ifs_sesja”:
+// HttpOnly (kod strony i modułów go nie odczyta), SameSite=Strict (nie działa w obcej stronie ani ramce).
+// PIN nie jest już zapisywany w przeglądarce. Sesja trwa tyle, ile zamek czasowy (Ustawienia ogólne,
+// domyślnie 30 min) liczony od zalogowania; „Restartuj” liczy od nowa, „Wyloguj” i zmiana PIN-u kończą sesję.
+// Sesje są w pamięci serwera — po restarcie strony trzeba wpisać PIN ponownie.
+const SESSION_COOKIE = "ifs_sesja";
+const SESSION_MAX_AGE_S = 61 * 60;            // ciasteczko żyje najwyżej godzinę (najdłuższy zamek) — resztę pilnuje serwer
+const SESSION_LIMIT = 200;
+const adminSessions = new Map();               // skrót klucza → { start }
+
+function sessionMinutes() {
+  const minutes = Number(loadDashboardSettings().autoLogoutMinutes);
+  return AUTO_LOGOUT_CHOICES.includes(minutes) ? minutes : 30;
+}
+
+function sessionHash(token) {
+  return crypto.createHash("sha256").update(String(token)).digest("hex");
+}
+
+function sessionToken(req) {
+  const header = String(req.get("cookie") || "");
+  for (const part of header.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === SESSION_COOKIE) return rest.join("=");
+  }
+  return "";
+}
+
+// Ważna sesja tego zapytania: { key, start, expiresAt } albo null (wygasłe sprzątane od razu).
+function currentSession(req) {
+  const token = sessionToken(req);
+  if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+  const key = sessionHash(token);
+  const entry = adminSessions.get(key);
+  if (!entry) return null;
+  const expiresAt = entry.start + sessionMinutes() * 60000;
+  if (Date.now() >= expiresAt) {
+    adminSessions.delete(key);
+    return null;
+  }
+  return { key, start: entry.start, expiresAt };
+}
+
+function sessionCookie(res, token, maxAge) {
+  res.append("Set-Cookie", `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}`);
+}
+
+function startSession(res) {
+  const now = Date.now();
+  for (const [key, entry] of adminSessions) {
+    if (now >= entry.start + 61 * 60000) adminSessions.delete(key);
+  }
+  while (adminSessions.size >= SESSION_LIMIT) adminSessions.delete(adminSessions.keys().next().value);
+  const token = crypto.randomBytes(32).toString("base64url");
+  adminSessions.set(sessionHash(token), { start: now });
+  sessionCookie(res, token, SESSION_MAX_AGE_S);
+  return now + sessionMinutes() * 60000;
+}
+
+function endSession(req, res) {
+  const session = currentSession(req);
+  if (session) adminSessions.delete(session.key);
+  sessionCookie(res, "", 0);
+}
+
+// Adres linku z kodem zamiast strony (audyt 10.12.2026): javascript:, data:, vbscript: — odrzucane.
+// Przeglądarka pomija przy tym spacje i znaki sterujące na początku, a w środku nazwy tab i nową linię.
+function isUnsafeLinkUrl(url) {
+  const clean = String(url || "").replace(/^[\u0000-\u0020]+/, "").replace(/[\t\n\r]/g, "").toLowerCase();
+  return /^(javascript|data|vbscript):/.test(clean);
+}
+
 function hasValidPin(req) {
+  if (currentSession(req)) return true;
   if (pinLockRemainingMs(req) > 0) return false;
   const provided = String(req.body?.pin || req.get("x-admin-pin") || "").trim();
   if (!provided) return false;
@@ -1423,8 +1515,40 @@ app.get("/api/services", (req, res) => {
   res.json(loadServices());
 });
 
-app.post("/api/admin/unlock", requirePin, (req, res) => {
-  res.json({ success: true });
+// Logowanie: PIN z okienka → nowa sesja (klucz w ciasteczku). Sama ważna sesja nie wystarczy — liczy się PIN.
+app.post("/api/admin/unlock", (req, res) => {
+  const remaining = pinLockRemainingMs(req);
+  if (remaining > 0) {
+    const seconds = Math.ceil(remaining / 1000);
+    return apiError(res, 429, "pin_locked", `Za dużo błędnych prób PIN-u. Spróbuj za ${seconds} s.`, { seconds });
+  }
+  const provided = String(req.body?.pin || "").trim();
+  const ok = Boolean(provided) && pinsEqual(provided, getDashboardPin());
+  registerPinResult(req, ok);
+  if (!ok) return apiError(res, 403, "pin_invalid", "Niepoprawny PIN");
+  const old = currentSession(req);
+  if (old) adminSessions.delete(old.key);
+  res.set("Cache-Control", "no-store").json({ success: true, expiresAt: startSession(res) });
+});
+
+// Czy ta przeglądarka jest zalogowana (Zaplecze przy wczytaniu, strona przy sprawdzaniu stanu).
+app.get("/api/admin/session", (req, res) => {
+  const session = currentSession(req);
+  res.set("Cache-Control", "no-store").json({ loggedIn: Boolean(session), expiresAt: session?.expiresAt || null });
+});
+
+// „Restartuj” na pasku „Sesja wygasa za 1 min”: sesja liczy się od nowa (nowy klucz).
+app.post("/api/admin/renew", (req, res) => {
+  const session = currentSession(req);
+  if (!session) return apiError(res, 403, "pin_invalid", "Sesja wygasła — wpisz PIN.");
+  adminSessions.delete(session.key);
+  res.set("Cache-Control", "no-store").json({ success: true, expiresAt: startSession(res) });
+});
+
+// „Wyloguj” i koniec zamka czasowego.
+app.post("/api/admin/logout", (req, res) => {
+  endSession(req, res);
+  res.set("Cache-Control", "no-store").json({ success: true });
 });
 
 app.get("/api/dashboard/settings", (req, res) => {
@@ -1477,7 +1601,12 @@ app.put("/api/dashboard/settings", (req, res) => {
   }
 
   saveDashboardSettings(settings);
-  if (newPin) saveDashboardPin(newPin);
+  if (newPin) {
+    saveDashboardPin(newPin);
+    // Nowy PIN — wszystkie sesje wygasają (ustalenie 12.10.2026: po zmianie PIN-u logujesz się od nowa).
+    adminSessions.clear();
+    sessionCookie(res, "", 0);
+  }
 
   res.json({ success: true, settings });
 });
@@ -2334,6 +2463,74 @@ app.put("/api/mods/:id/data", requirePin, (req, res) => {
   res.json({ success: true });
 });
 
+// --- Schowek na hasło modułu i stan zadania serwera (Darek 13.12.2026) ---
+// Hasło albo klucz wpisany w module: config/mods/<moduł>/secret.json, prawa 600. Nigdy nie wraca do przeglądarki —
+// strona mówi tylko, czy jest zapisany. Używa go zadanie serwera danego modułu; swój wynik zostawia w status.json.
+const MODULE_SECRET_MAX = 4096;
+
+function moduleOwnFile(id, name) {
+  return path.join(MODS_DATA_DIR, id, name);
+}
+
+// Właściciel jak folder config — zadanie serwera działa na koncie użytkownika, a kontener jako root.
+function giveToConfigOwner(target) {
+  try {
+    const { uid, gid } = fs.statSync(CONFIG_DIR);
+    fs.chownSync(target, uid, gid);
+  } catch {}
+}
+
+function installedModuleOr404(req, res, next) {
+  const id = req.params.id;
+  if (!MODULE_ID_RE.test(id) || !installedModuleInfo(id)) return apiError(res, 404, "module_not_installed", "Nie ma takiego zainstalowanego modułu.");
+  next();
+}
+
+// Moduł może mieć kilka haseł — każde pod swoją nazwą (np. osobny klucz dla każdej strony WordPress).
+function moduleSecrets(id) {
+  const values = readJsonFile(moduleOwnFile(id, "secret.json"))?.values;
+  return values && typeof values === "object" && !Array.isArray(values) ? values : {};
+}
+
+function saveModuleSecrets(id, values) {
+  const file = moduleOwnFile(id, "secret.json");
+  if (!Object.keys(values).length) return fs.rmSync(file, { force: true });
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  giveToConfigOwner(path.dirname(file));
+  const tmp = `${file}.tmp-${process.pid}`;
+  fs.rmSync(tmp, { force: true });
+  fs.writeFileSync(tmp, JSON.stringify({ values }), { encoding: "utf8", mode: 0o600 });
+  giveToConfigOwner(tmp);
+  fs.renameSync(tmp, file);
+}
+
+app.get("/api/mods/:id/secret", requirePin, installedModuleOr404, (req, res) => {
+  const names = Object.fromEntries(Object.entries(moduleSecrets(req.params.id)).map(([name, saved]) => [name, Number(saved?.savedAt) || null]));
+  res.set("Cache-Control", "no-store").json({ names });
+});
+
+app.put("/api/mods/:id/secret/:name", requirePin, installedModuleOr404, (req, res) => {
+  const value = req.body?.value;
+  const name = req.params.name;
+  const values = moduleSecrets(req.params.id);
+  if (!MODULE_ID_RE.test(name) || name.length > 40 || typeof value !== "string" || !value.trim() || value.length > MODULE_SECRET_MAX
+    || (!Object.hasOwn(values, name) && Object.keys(values).length >= 20)) {
+    return apiError(res, 400, "module_bad_secret", "Niepoprawne hasło albo klucz modułu.");
+  }
+  saveModuleSecrets(req.params.id, { ...values, [name]: { value: value.trim(), savedAt: Date.now() } });
+  res.json({ success: true });
+});
+
+app.delete("/api/mods/:id/secret/:name", requirePin, installedModuleOr404, (req, res) => {
+  const values = Object.fromEntries(Object.entries(moduleSecrets(req.params.id)).filter(([name]) => name !== req.params.name));
+  saveModuleSecrets(req.params.id, values);
+  res.json({ success: true });
+});
+
+app.get("/api/mods/:id/status", requirePin, installedModuleOr404, (req, res) => {
+  res.set("Cache-Control", "no-store").json(readJsonFile(moduleOwnFile(req.params.id, "status.json")) || {});
+});
+
 // --- Tablica widżetów: Home Assistant (Darek 9.12.2026, widżet Kamera drukarki) ---
 // Adres, encja i token HA leżą w osobnym pliku (nie w danych modułu, które są do odczytu bez PIN-u).
 // Token nigdy nie wraca do przeglądarki: strona prosi ten serwer o zdjęcie, serwer pobiera je z HA.
@@ -2663,7 +2860,7 @@ app.delete("/api/mods/installed/:id", requirePin, (req, res) => {
   fs.rmSync(path.join(INSTALLED_MODS_DIR, id), { recursive: true, force: true });
   fs.rmSync(path.join(MODS_DATA_DIR, id), { recursive: true, force: true });
   const settings = loadDashboardSettings();
-  for (const key of ["menuModules", "pinModules", "modulesOff", "modalModules"]) {
+  for (const key of ["menuModules", "pinModules", "modulesOff", "modalModules", "modulesOrder"]) {
     if (Array.isArray(settings[key])) settings[key] = settings[key].filter((item) => item !== id);
   }
   saveDashboardSettings(settings);
@@ -2969,6 +3166,9 @@ app.post("/api/services/link", requirePin, (req, res) => {
   if (!sectionId || !name || !url) {
     return apiError(res, 400, "link_data_missing", "Brakuje danych linku");
   }
+  if (isUnsafeLinkUrl(url)) {
+    return apiError(res, 400, "link_bad_url", "Adres linku nie może zaczynać się od javascript:, data: ani vbscript:.");
+  }
 
   const section = data.sections.find(item => item.id === sectionId);
 
@@ -3020,6 +3220,9 @@ app.put("/api/services/link/:id", requirePin, (req, res) => {
 
   if (!sectionId || !name || !url) {
     return apiError(res, 400, "link_data_missing", "Brakuje danych linku");
+  }
+  if (isUnsafeLinkUrl(url)) {
+    return apiError(res, 400, "link_bad_url", "Adres linku nie może zaczynać się od javascript:, data: ani vbscript:.");
   }
 
   let foundLink = null;
@@ -4970,7 +5173,43 @@ const NOTIF_FILE = path.join(CONFIG_DIR, "powiadomienia.json");
 const NOTIF_KINDS = ["mail", "admin"];
 const NOTIF_MODES = ["reczny", "auto"];
 const NOTIF_CACHE_MS = 60 * 1000;
-const NOTIF_ID = /^(link|udzial):[^\u0000-\u001f]{1,200}$/;
+const NOTIF_ID = /^(link|udzial|komunikat):[^\u0000-\u001f]{1,200}$/;
+// Komunikaty serwera (v0.7.6, Darek 10.12.2026): koniec instalacji, koniec aktualizacji, później skanowanie zdjęć, OCR…
+// Każdy komunikat to plik config/komunikaty/<nazwa>.json, który dopisuje if-server (albo inna praca serwera):
+//   { "kod": "quantum_installed", "zmienne": { "login": "admin", … }, "wazne": true, "czas": "2026-12-10T…" }
+// Tekst strona bierze z pliku języka (admin.notifications.msg.<kod>), więc komunikat jest po polsku i po angielsku.
+// Ważne (wazne: true) są na czerwono. X przy komunikacie usuwa jego plik (np. z hasłem pierwszego logowania).
+const NOTIF_MSG_DIR = path.join(CONFIG_DIR, "komunikaty");
+const NOTIF_MSG_FILE = /^[a-z0-9][a-z0-9_-]{0,79}\.json$/;
+const NOTIF_MSG_CODE = /^[a-z][a-z0-9_]{0,59}$/;
+
+function notifMessages() {
+  let files = [];
+  try { files = fs.readdirSync(NOTIF_MSG_DIR).filter((f) => NOTIF_MSG_FILE.test(f)); } catch { return []; }
+  const list = [];
+  for (const file of files.slice(0, 200)) {
+    const data = readJsonFile(path.join(NOTIF_MSG_DIR, file));
+    if (!data || !NOTIF_MSG_CODE.test(String(data.kod || ""))) continue;
+    const vars = {};
+    for (const [key, value] of Object.entries(data.zmienne && typeof data.zmienne === "object" ? data.zmienne : {}).slice(0, 20)) {
+      if (/^[a-z][a-z0-9_]{0,39}$/i.test(key) && ["string", "number"].includes(typeof value)) vars[key] = String(value).slice(0, 300);
+    }
+    list.push({ id: `komunikat:${file.slice(0, -5)}`, kind: "message", code: data.kod, vars,
+      important: data.wazne === true, time: typeof data.czas === "string" ? data.czas : "" });
+  }
+  // Ważne na górze, w każdej grupie najnowsze pierwsze.
+  return list.sort((a, b) => (b.important - a.important) || String(b.time).localeCompare(String(a.time)));
+}
+
+// X przy komunikacie: jego plik znika (tylko pliki z folderu komunikatów, nazwa sprawdzona jak przy odczycie).
+function notifRemoveMessages(ids) {
+  for (const id of ids) {
+    if (!id.startsWith("komunikat:")) continue;
+    const file = `${id.slice("komunikat:".length)}.json`;
+    if (!NOTIF_MSG_FILE.test(file)) continue;
+    try { fs.rmSync(path.join(NOTIF_MSG_DIR, file), { force: true }); } catch {}
+  }
+}
 const notifCache = { at: 0, data: null, pending: null };
 
 function notifState() {
@@ -4988,7 +5227,7 @@ function notifState() {
 
 // Lista z serwera (Quantum + Samba); drogie (logowanie do Quantum, docker exec) — pamiętane 60 s.
 async function notifCollect() {
-  const admin = [];
+  const admin = notifMessages();
   const errors = [];
   for (const u of sambaScan().registry) {
     admin.push({ id: `udzial:${u.name.toLowerCase()}`, kind: "share", name: u.name, path: u.path, accounts: u.accounts });
@@ -5111,8 +5350,10 @@ app.post("/api/notifications/dismiss", requirePin, (req, res) => {
   const kind = String(req.body?.kind || "");
   if (!NOTIF_KINDS.includes(kind)) return apiError(res, 400, "notif_bad_kind", "Nieznany rodzaj powiadomień.");
   const state = notifStateOrNew();
-  state.usuniete[kind] = [...new Set([...state.usuniete[kind], ...notifIds(req)])];
+  const ids = notifIds(req);
+  state.usuniete[kind] = [...new Set([...state.usuniete[kind], ...ids])];
   writeJsonFile(NOTIF_FILE, state);
+  if (kind === "admin") notifRemoveMessages(ids);
   res.json({ ok: true });
 });
 
@@ -5280,6 +5521,8 @@ app.post("/api/tools/page-reset", requirePin, (req, res) => {
     if (INSTALL_PIN) process.env.DASHBOARD_PIN = INSTALL_PIN;
     else delete process.env.DASHBOARD_PIN;
     ensureDataFile();
+    adminSessions.clear();          // PIN wraca do tego z instalacji — wszyscy logują się od nowa
+    sessionCookie(res, "", 0);
   } catch (error) {
     return apiError(res, 500, "page_reset_failed", "Nie udało się wyzerować strony: {error}", { error: error.message });
   }
@@ -5348,6 +5591,7 @@ app.get("/api/app/version", async (req, res) => {
 // ─── Konfiguracje → Sieć domowa (Darek 10.12.2026) ────────────────────────────────────────────
 // [Przeszukaj sieć]: strona sprawdza adresy x.x.x.1–254 sieci, z której otwarto Zaplecze — czy odpowiadają
 // porty 445 (SMB), 9090 (Cockpit), 22 (SSH), 80/443 (strona www) — i pyta o nazwę przez NetBIOS (UDP 137).
+// Na liście zostają tylko urządzenia z Sambą (v0.7.6); Cockpit, SSH i www widać przy nich w kolumnie „Co ma”.
 // Tylko odczyt, bez logowania. „Krąg” = domowe serwery wybrane przez admina; z nich bierzemy później
 // udziały sieciowe (Quantum → Udziały sieciowe). Zapis: config/siec-domowa.json.
 const SIEC_FILE = path.join(CONFIG_DIR, "siec-domowa.json");
@@ -5460,7 +5704,8 @@ async function siecRunScan(serverIp) {
   }));
   const names = await namesPromise;
   const order = ["smb", "cockpit", "ssh", "www"];
-  const urzadzenia = ips.filter((ip) => open[ip] || names[ip]).map((ip) => ({
+  // Na liście tylko maszyny z Sambą (port 445) — z nich są udziały sieciowe; reszta niepotrzebna (Darek 10.12.2026).
+  const urzadzenia = ips.filter((ip) => open[ip]?.has("smb")).map((ip) => ({
     ip,
     nazwa: names[ip] ? names[ip].toLowerCase() : "",
     co: order.filter((what) => open[ip]?.has(what)),

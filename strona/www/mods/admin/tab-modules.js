@@ -67,8 +67,14 @@ function renderModulesHubTab() {
     body = renderModulesGuide();
   } else {
     body = `<p class="settings-note">${escapeHtml(t("admin.modules.intro"))}</p>
-        <div class="modules-hub-grid" style="margin-top: 18px;">
-          ${renderModuleTiles()}${renderInstalledModuleTiles()}
+        <div class="modules-sort-bar">
+          <p class="settings-note" id="modulesSortHint" hidden>${escapeHtml(t("admin.modules.sort_hint"))}</p>
+          <button type="button" class="button" id="modulesSort"${installedModules ? "" : " disabled"}>${uiIcon("move", 16)} ${escapeHtml(t("admin.modules.sort"))}</button>
+          <button type="button" class="button" id="modulesSortCancel" hidden>${escapeHtml(t("admin.modules.sort_cancel"))}</button>
+          <button type="button" class="button primary" id="modulesSortSave" hidden>${uiIcon("save", 16)} ${escapeHtml(t("admin.modules.sort_save"))}</button>
+        </div>
+        <div class="modules-hub-grid" id="modulesGrid">
+          ${orderedModuleTiles()}
         </div>`;
   }
   return `
@@ -112,6 +118,110 @@ function renderModulesGuide() {
     <p class="settings-note">${g("full_guide")}</p>`;
 }
 
+// Kolejność kafli: zapisana przyciskiem „Sortuj”; moduł spoza listy (nowy) staje na końcu.
+function orderedModuleTiles() {
+  const order = Array.isArray(state.settings?.modulesOrder) ? state.settings.modulesOrder : [];
+  const place = (id) => { const at = order.indexOf(id); return at < 0 ? order.length : at; };
+  return [...renderModuleTiles(), ...renderInstalledModuleTiles()].sort((a, b) => place(a.id) - place(b.id)).map((tile) => tile.html).join("");
+}
+
+// „Sortuj” (Darek 13.12.2026): kursor z czterema strzałkami, przeciągnij kafel i puść, na końcu „Zapisz”.
+// Zdarzenia pointer* — tak samo myszą i palcem; z klawiatury: kafel i strzałki.
+function bindModulesSort() {
+  const grid = document.querySelector("#modulesGrid");
+  const start = document.querySelector("#modulesSort");
+  if (!grid || !start) return;
+  const save = document.querySelector("#modulesSortSave");
+  const cancel = document.querySelector("#modulesSortCancel");
+  const tiles = () => [...grid.querySelectorAll("[data-module-tile]")];
+  let drag = null;   // { tile, ghost, dx, dy, x, y, over }
+
+  const follow = () => {
+    drag.ghost.style.left = `${drag.x - drag.dx}px`;
+    drag.ghost.style.top = `${drag.y - drag.dy}px`;
+    const over = document.elementFromPoint(drag.x, drag.y)?.closest("#modulesGrid [data-module-tile]") || null;
+    // Jeden ruch na jedno wejście nad kafel — bez przeskakiwania tam i z powrotem przy kaflach różnej wielkości.
+    if (over === drag.over) return;
+    drag.over = over;
+    if (!over || over === drag.tile) return;
+    const list = tiles();
+    if (list.indexOf(over) > list.indexOf(drag.tile)) over.after(drag.tile);
+    else over.before(drag.tile);
+  };
+  // Przy górnej i dolnej krawędzi ekranu strona przewija się sama.
+  const scroll = () => {
+    if (!drag) return;
+    if (!document.body.contains(grid)) return drop();
+    const step = drag.y < 70 ? -10 : drag.y > window.innerHeight - 70 ? 10 : 0;
+    if (step) { window.scrollBy(0, step); follow(); }
+    requestAnimationFrame(scroll);
+  };
+  const drop = () => {
+    if (!drag) return;
+    drag.tile.classList.remove("is-dragged");
+    drag.ghost.remove();
+    drag = null;
+  };
+
+  start.addEventListener("click", () => {
+    grid.classList.add("is-sorting");
+    start.hidden = true;
+    for (const el of [save, cancel, document.querySelector("#modulesSortHint")]) el.hidden = false;
+    tiles().forEach((tile) => {
+      [...tile.children].forEach((child) => { child.inert = true; });   // w trakcie sortowania kafel się nie otwiera
+      tile.tabIndex = 0;
+    });
+  });
+  grid.addEventListener("pointerdown", (event) => {
+    const tile = event.target.closest("[data-module-tile]");
+    if (!grid.classList.contains("is-sorting") || drag || !tile || event.button !== 0) return;
+    event.preventDefault();
+    const box = tile.getBoundingClientRect();
+    const ghost = tile.cloneNode(true);
+    ghost.removeAttribute("data-module-tile");
+    ghost.classList.add("module-tile-ghost");
+    ghost.style.width = `${box.width}px`;
+    ghost.style.height = `${box.height}px`;
+    document.body.appendChild(ghost);
+    drag = { tile, ghost, id: event.pointerId, dx: event.clientX - box.left, dy: event.clientY - box.top, x: event.clientX, y: event.clientY, over: tile };
+    tile.classList.add("is-dragged");
+    grid.setPointerCapture(event.pointerId);
+    follow();
+    requestAnimationFrame(scroll);
+  });
+  grid.addEventListener("pointermove", (event) => {
+    if (!drag || event.pointerId !== drag.id) return;
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+    follow();
+  });
+  for (const name of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    grid.addEventListener(name, (event) => { if (drag?.id === event.pointerId) drop(); });
+  }
+  grid.addEventListener("keydown", (event) => {
+    const tile = event.target;
+    if (!grid.classList.contains("is-sorting") || !tile.matches("[data-module-tile]")) return;
+    const back = ["ArrowLeft", "ArrowUp"].includes(event.key);
+    if (!back && !["ArrowRight", "ArrowDown"].includes(event.key)) return;
+    event.preventDefault();
+    if (back) tile.previousElementSibling?.before(tile);
+    else tile.nextElementSibling?.after(tile);
+    tile.focus();
+  });
+  cancel.addEventListener("click", () => switchTab("modules"));
+  save.addEventListener("click", async () => {
+    save.disabled = true;
+    try {
+      await putSettings({ modulesOrder: tiles().map((tile) => tile.dataset.moduleTile) });
+      showToast(t("admin.modules.sort_saved"));
+      switchTab("modules");
+    } catch (error) {
+      save.disabled = false;
+      showToast(error.message);
+    }
+  });
+}
+
 function renderModuleTiles() {
   // Kafel modułu z włącznikiem (Darek 7.12.2026): przełącznik on/off w rogu kafla, obok — nie w środku przycisku.
   // Na dole kafla (Darek 9.12.2026): „PIN” — wejście z menu strony za PIN-em Zaplecza; „+menu” — moduł w menu strony. Włącznik modułu jest nadrzędny —
@@ -120,8 +230,8 @@ function renderModuleTiles() {
     const off = !!mod.isOff?.();
     const inMenu = moduleInMenu(mod.id);
     const withPin = moduleInList("pinModules", mod.id);
-    return `
-    <div class="module-tile-wrap${off ? " is-off" : " is-on"}">
+    const html = `
+    <div class="module-tile-wrap${off ? " is-off" : " is-on"}" data-module-tile="${escapeHtml(mod.id)}">
     ${mod.settingKey ? `<label class="module-tile-switch" title="${escapeHtml(t(off ? "admin.modules.switch_off" : "admin.modules.switch_on"))}">
       <span class="sr-only">${escapeHtml(t("admin.modules.switch_on"))}</span>
       <input type="checkbox" role="switch" data-module-switch="${escapeHtml(mod.settingKey)}"${off ? "" : " checked"}>
@@ -147,7 +257,8 @@ function renderModuleTiles() {
     </button>
     </div>
   `;
-  }).join("");
+    return { id: mod.id, html };
+  });
 }
 
 function bindModulesHubEvents() {
@@ -156,6 +267,7 @@ function bindModulesHubEvents() {
   bindModuleSwitches();
   bindInstalledModuleTiles();
   bindModulesInstaller();
+  bindModulesSort();
   document.querySelectorAll("[data-modules-subtab]").forEach((button) => {
     button.addEventListener("click", () => {
       modulesHubSubTab = button.dataset.modulesSubtab;

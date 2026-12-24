@@ -20,39 +20,43 @@ function escapeHtml(value) {
     .replaceAll("'", "&#039;");
 }
 
+// Logowanie (v0.7.7, Darek 11.12.2026): PIN nie jest już zapisywany w przeglądarce. Po poprawnym PIN-ie serwer daje
+// klucz sesji w ciasteczku, którego kod strony i modułów nie odczyta; przeglądarka dokłada je sama do każdego zapytania.
+// W localStorage zostaje tylko znacznik „ifs.zalogowany” (nie jest tajny) — po nim strona wie, co pokazać.
+// Nazwy funkcji zostają (getStoredAdminPin…), bo używają ich Zaplecze i moduły: „PIN” = „zalogowany”.
+const ADMIN_LOGGED_KEY = "ifs.zalogowany";
+const ADMIN_OLD_PIN_KEYS = ["myhome.admin.pin", "homedash.admin.pin"];   // sprzed v0.7.7 — kasowane
+
 function getStoredAdminPin() {
   try {
-    return localStorage.getItem("myhome.admin.pin") 
-      || sessionStorage.getItem("homedash.admin.pin") 
-      || (typeof state !== "undefined" && state ? state.adminPin : null) 
-      || "";
+    return localStorage.getItem(ADMIN_LOGGED_KEY) ? "1" : "";
   } catch {
-    return (typeof state !== "undefined" && state ? state.adminPin : null) || "";
+    return (typeof state !== "undefined" && state && state.adminPin) ? "1" : "";
   }
 }
 
 function setStoredAdminPin(pin) {
-  const clean = String(pin || "").trim();
+  const ok = Boolean(String(pin || "").trim());
+  if (!ok) return clearStoredAdminPin();
   try {
-    if (clean) {
-      localStorage.setItem("myhome.admin.pin", clean);
-      sessionStorage.setItem("homedash.admin.pin", clean);
-      localStorage.setItem("ifs.lastActivity", String(Date.now())); // zamek czasowy liczy od zalogowania
-    } else {
-      clearStoredAdminPin();
-    }
+    localStorage.setItem(ADMIN_LOGGED_KEY, "1");
+    localStorage.setItem("ifs.lastActivity", String(Date.now())); // zamek czasowy liczy od zalogowania
+    for (const key of ADMIN_OLD_PIN_KEYS) { localStorage.removeItem(key); sessionStorage.removeItem(key); }
   } catch {}
-  if (typeof state !== "undefined" && state) {
-    state.adminPin = clean || null;
-  }
+  if (typeof state !== "undefined" && state) state.adminPin = "1";
 }
 
-function clearStoredAdminPin() {
+// Wylogowanie: znacznik znika, a serwer kończy sesję (keepalive — dojdzie także przy zamykaniu strony).
+// localOnly — serwer już nie zna tej sesji (np. wygasła), więc tylko porządek w przeglądarce.
+function clearStoredAdminPin(localOnly = false) {
+  let was = false;
   try {
-    localStorage.removeItem("myhome.admin.pin");
-    sessionStorage.removeItem("homedash.admin.pin");
+    was = Boolean(localStorage.getItem(ADMIN_LOGGED_KEY));
+    localStorage.removeItem(ADMIN_LOGGED_KEY);
+    for (const key of ADMIN_OLD_PIN_KEYS) { localStorage.removeItem(key); sessionStorage.removeItem(key); }
     sessionStorage.removeItem("homedash.admin.activeTab");
   } catch {}
+  if (!localOnly && was) fetch("/api/admin/logout", { method: "POST", keepalive: true }).catch(() => {});
   if (typeof state !== "undefined" && state) {
     state.adminPin = null;
     state.unlocked = false;
@@ -61,11 +65,7 @@ function clearStoredAdminPin() {
 
 async function request(url, options = {}) {
   const headers = { "content-type": "application/json", ...(options.headers || {}) };
-  const adminPin = getStoredAdminPin();
-  if (adminPin) {
-    headers["x-admin-pin"] = adminPin;
-  }
-  const response = await fetch(url, { ...options, headers });
+  const response = await fetch(url, { ...options, headers, credentials: "same-origin" });
   const text = await response.text();
   let data = {};
   try {
@@ -74,6 +74,8 @@ async function request(url, options = {}) {
     throw new Error(t("admin.messages.err_bad_response"));
   }
   if (!response.ok) {
+    // Serwer nie zna już tej sesji (wygasła, restart strony, zmiana PIN-u) — przeglądarka też przestaje uważać się za zalogowaną.
+    if (response.status === 403 && data.code === "pin_invalid") clearStoredAdminPin(true);
     const error = new Error(serverErrorText(data, "admin.messages", data.error || data.message || t("admin.messages.err_http", { status: response.status })));
     error.code = data.code;
     error.vars = data.vars;

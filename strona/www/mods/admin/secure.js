@@ -36,7 +36,7 @@ async function unlockAdmin(e) {
     }
     showToast(t("admin.messages.login_ok"));
   } catch (error) {
-    clearStoredAdminPin();
+    clearStoredAdminPin(true);
     if (input) {
       input.value = "";
       input.focus();
@@ -59,17 +59,13 @@ function hidePinDialog() {
   if (dialog?.open) dialog.close();
 }
 
+// Wejście do Zaplecza: czy serwer zna sesję tej przeglądarki (v0.7.7 — klucz w ciasteczku, PIN nie jest zapisany).
 async function autoUnlockIfStored() {
-  const storedPin = getStoredAdminPin();
-  if (!storedPin) return showPinDialog();
+  if (!getStoredAdminPin()) return showPinDialog();
 
   try {
-    await request("/api/admin/unlock", {
-      method: "POST",
-      body: JSON.stringify({ pin: storedPin })
-    });
-
-    setStoredAdminPin(storedPin);
+    const session = await request("/api/admin/session");
+    if (!session.loggedIn) throw new Error("no_session");
 
     const [settingsData, themeData, adminThemeData] = await Promise.all([
       request("/api/dashboard/settings").catch(() => ({ settings: {} })),
@@ -89,7 +85,7 @@ async function autoUnlockIfStored() {
       switchTab(savedTab);
     }
   } catch {
-    clearStoredAdminPin();
+    clearStoredAdminPin(true);
     showPinDialog();
   }
 }

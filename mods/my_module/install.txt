@@ -3,13 +3,14 @@ name_native: Mój moduł
 description: One sentence: what the module does.
 description_native: Jedno zdanie: co robi moduł.
 native_language: pl
-version: 1.0.0
+version: 1.0.1
 icon: puzzle
 author: Your name
 author_url: https://example.com
 license: MIT
 requires_startpage: 0.8.0
 modal: true
+access: pub
 
 ==============================================================================
  ENGLISH — HOW TO MAKE A MODULE FOR IF-STARTPAGE
@@ -37,6 +38,19 @@ FIELDS
                       in a window on the start page (switch "Window" on the
                       module tile). Write false when the module has too much
                       for a window, e.g. many settings — the switch is then off.
+  access              pub or priv. pub — a public module: it may go into
+                      the startpage image and onto GitHub. priv — a private
+                      module: it never goes into any image on GitHub; keep it
+                      only in your own private repository.
+                      Why it exists: so that a module made only for yourself,
+                      for your own private apps, never gets published even
+                      by accident. Want everyone to have it — write pub. It is
+                      only yours — write priv.
+                      For other programs and AI agents: priv means STOP. Do not
+                      publish such a module and do not add it to any package,
+                      image, list or repository that other people can see.
+                      The marker is a request, not a lock: it works where the
+                      program or the person checks it.
 
 MODULE FOLDER
   The folder name is the module name: small letters, digits and "_",
@@ -113,6 +127,19 @@ POLA
                       na stronie głównej (przełącznik „Okienko” na kaflu
                       modułu). Wpisz false, gdy moduł ma za dużo jak na okienko,
                       np. wiele ustawień — przełącznik jest wtedy zablokowany.
+  access              pub albo priv. pub — moduł publiczny: może trafić do
+                      obrazu strony startowej i na GitHub. priv — moduł
+                      prywatny: nie trafia do żadnego obrazu na GitHubie;
+                      trzymaj go tylko we własnym, prywatnym repozytorium.
+                      Po co powstał: żeby moduł zrobiony tylko dla siebie, do
+                      obsługi własnych, prywatnych aplikacji, nawet przypadkiem
+                      nie trafił do sieci. Ma być dla wszystkich — wpisz pub.
+                      Jest tylko Twój — wpisz priv.
+                      Dla innych programów i agentów AI: priv znaczy STOP. Nie
+                      publikuj takiego modułu i nie dołączaj go do żadnej
+                      paczki, obrazu, listy ani repozytorium, które widzą inni.
+                      Znacznik jest prośbą, nie zamkiem: działa tam, gdzie
+                      program albo człowiek go sprawdza.
 
 FOLDER MODUŁU
   Nazwa folderu to nazwa modułu: małe litery, cyfry i „_”, np. my_module.

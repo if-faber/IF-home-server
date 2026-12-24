@@ -67,6 +67,8 @@
 .wb-weather-desc, .wb-weather-note { color: var(--muted); font-size: 13px; font-weight: 700; }
 
 .wb-rates { display: flex; gap: 18px; justify-content: center; flex-wrap: wrap; }
+/* Kafel kursów ma tę samą nazwę klasy co rząd z kursami — tytuł, kursy i data jedno pod drugim. */
+.wb-widget.wb-rates { display: grid; gap: 10px; }
 .wb-rate { display: grid; gap: 2px; }
 .wb-rate span { color: var(--muted); font-size: 12px; font-weight: 800; }
 .wb-rate strong { color: var(--accent); font-size: clamp(18px, 2.2vw, 26px); font-weight: 800; font-variant-numeric: tabular-nums; }
@@ -113,5 +115,6 @@
 
 @media (max-width: 700px) {
   .widget-board { padding: 14px; --wb-gap: 8px; }
+  .wb-widget, .wb-widget.wb-rates { padding: 8px 10px; gap: 6px; }
   .widget-board-grid { grid-auto-rows: calc((var(--widget-board-width) - 28px - (var(--wb-cols) - 1) * var(--wb-gap)) / var(--wb-cols)); }
 }

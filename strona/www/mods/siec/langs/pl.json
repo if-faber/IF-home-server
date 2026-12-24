@@ -11,7 +11,7 @@
   "scan": "Przeszukaj sieć",
   "scanning": "Przeszukuję sieć… (ok. 15 s)",
   "not_scanned": "Kliknij „Przeszukaj sieć” — serwer sprawdzi adresy w sieci domowej (ok. 15 s).",
-  "scan_note": "Serwer tylko sprawdza, co odpowiada pod każdym adresem — niczego nie zmienia i nigdzie się nie loguje.",
+  "scan_note": "Serwer szuka w sieci domowej maszyn z Sambą (udostępnianiem plików) — tylko je pokazuje. Niczego nie zmienia i nigdzie się nie loguje.",
   "found": "Znaleziono {count} urządzeń w sieci {siec} · sprawdzono: {czas}",
   "col_name": "Nazwa",
   "col_address": "Adres",

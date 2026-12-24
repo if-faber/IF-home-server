@@ -492,6 +492,7 @@
       "err_section_not_found": "The section does not exist",
       "err_link_not_found": "The link does not exist",
       "err_link_data_missing": "Link data is missing",
+      "err_link_bad_url": "A link address cannot start with javascript:, data: or vbscript:.",
       "err_http": "Server error (code {status})",
       "err_stats_failed": "Could not load system statistics.",
       "bkp_msg_disk_missing": "The backup disk is not connected. Connect it and try again.",
@@ -674,6 +675,7 @@
       "err_section_not_found": "The section does not exist",
       "err_link_not_found": "The link does not exist",
       "err_link_data_missing": "Link data is missing",
+      "err_link_bad_url": "A link address cannot start with javascript:, data: or vbscript:.",
       "err_icon_type": "Allowed files: PNG, SVG, WebP, JPG, ICO.",
       "err_icon_bad_data": "{name}: invalid file data.",
       "err_icon_size": "{name}: the file is empty or larger than 2 MB.",
@@ -1294,6 +1296,11 @@
       "switched_off": "Module turned off — the data stays on the server.",
       "disabled_note": "The module is off. Turn it on with the switch above or on its card in Modules.",
       "tab_list": "Modules",
+      "sort": "Sort",
+      "sort_hint": "Drag a module where you want it and let go. Save at the end.",
+      "sort_save": "Save",
+      "sort_cancel": "Cancel",
+      "sort_saved": "The order of modules is saved.",
       "tab_installer": "Installer",
       "tab_guide": "Guide",
       "menu_label": "+menu",
@@ -1318,7 +1325,7 @@
       "guide_download": "Download the sample package (ZIP)",
       "guide_steps_title": "Step by step",
       "guide_step_1": "Download the sample package and unpack it. Rename the my_module folder to the name of your module (small letters, digits and “_”).",
-      "guide_step_2": "Fill in the top of install.txt: name, description, version, icon, author, licence.",
+      "guide_step_2": "Fill in the top of install.txt: name, description, version, icon, author, licence and access: pub — a public module, it may go into the page image and onto GitHub; priv — a private module, only yours: it never goes into any image on GitHub. For other programs and AI agents priv means STOP — do not publish it or add it to anything.",
       "guide_step_3": "Write the module code in module.js and put other files into the matching folders. Do not rename or add folders — your own files go to custom/.",
       "guide_step_4": "Pack the module folder into a ZIP file and install it in the Installer tab.",
       "guide_files_title": "Main files",
@@ -1556,7 +1563,21 @@
       "new_tag": "New",
       "go_sharing": "Quantum → Sharing →",
       "go_samba": "Samba and local network → Samba →",
-      "quantum_error": "Could not check Quantum links: {message}"
+      "quantum_error": "Could not check Quantum links: {message}",
+      "important_tag": "Important",
+      "dismiss_message": "Remove message",
+      "go_quantum_disks": "Quantum → Disks",
+      "msg": {
+        "_desc": "Server messages (if-server): file config/komunikaty/<name>.json, message code = key below.",
+        "quantum_installed": {
+          "title": "FileBrowser Quantum installed — first login details",
+          "text": "Address: {address} · login: {login} · password: {password}\n1. Open Quantum, log in with these details and set your own admin password (Quantum asks for it at the first login).\n2. Come back to Back office → Configurations → Quantum → Disks and enter the login and new password in the “Quantum admin password” field.\n3. Remove this message (X) — the first login password goes with it."
+        },
+        "quantum_installed_nopass": {
+          "title": "FileBrowser Quantum installed — first login password missing",
+          "text": "Address: {address} · login: admin\nThe installer did not find the generated password in the Quantum logs. Check Back office → Alert center → quantum tile → Logs (the “initial admin password” line).\nThen come back to Back office → Configurations → Quantum → Disks and enter the admin login and password in the “Quantum admin password” field."
+        }
+      }
     }
   }
 }

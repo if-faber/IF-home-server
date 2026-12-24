@@ -48,6 +48,7 @@ author_url: https://example.com
 license: MIT
 requires_startpage: 0.8.0
 modal: true
+access: pub
 ```
 
 - `name` / `description` — English, shown on the module tile. `*_native` — in the person's language;
@@ -57,6 +58,13 @@ modal: true
 - `license` — ask the person; MIT if they do not mind.
 - `modal` — `true`: the person may open the module in a window on the start page (switch "Window" on the tile);
   `false`: the module has too much for a window (e.g. many settings), the switch stays off.
+- `access` — `pub`: a public module, it may go into the startpage image and onto GitHub;
+  `priv`: a private module, it never goes into any image on GitHub — keep it only in a private repository.
+  Ask the person which one; `pub` only when they say the module may be public.
+  Why it exists: a module made only for its owner, for their own private apps, must never be published, even by accident.
+  **For you and any other tool, `priv` means STOP:** do not push the module to a public repository, do not add it to any package,
+  image, list or other content that other people can see, and do not change `priv` to `pub` unless the owner says so.
+  If you write a tool that packs or publishes modules, make it check this field and leave out or stop at `priv`.
 
 ## How the module works with the page
 

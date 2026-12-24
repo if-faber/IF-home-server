@@ -6,6 +6,9 @@ Domowy serwer na Debianie 13 dla osób nietechnicznych: **program serwera `if-se
 Dockge i strona startowa IF-startpage — jedna całość, instalowana razem i poprawnie.**
 Część pakietu **IdeaForge**.
 
+**Główne aplikacje instalowane w paczce:** strona startowa IF-startpage ze wszystkimi dodatkami,
+Dockge i FileBrowser Quantum (od 0.7.9; dane pierwszego logowania czekają w Zapleczu → Powiadomienia).
+
 - `if-server` — program, który zostaje na serwerze (`sudo if-server`): instaluje, uzupełnia
   i aktualizuje wszystkie składniki (podobnie jak KIAUH dla Klippera).
 - [`strona/`](strona/) — strona startowa serwera w przeglądarce (`http://<adres-serwera>`),
@@ -41,6 +44,7 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
   Samba i sieć lokalna: konta i udziały Samby tego serwera, urządzenia w sieci i Krąg domowych serwerów.
 - **Powiadomienia** (od 0.7.5) — samolocik obok dzwonka z liczbą powiadomień; w Zapleczu zakładki
   Poczta i Administracyjne (nowe linki z Quantum, nowe udziały Samby), licznik z resetem ręcznym albo automatycznym.
+  Od 0.7.9 także komunikaty serwera, np. dane pierwszego logowania do Quantum po instalacji (ważne — na czerwono).
 - **Hasło konta root** — opcjonalnie, na tryb awaryjny (przy instalacji Debiana
   hasło roota zostawiamy puste — Debian sam daje wtedy `sudo`).
 
@@ -93,6 +97,7 @@ Zmiana języka: menu → Język / Language. Strona startowa: `http://<adres-serw
 | 0.4.1: aktualizacja aplikacji — udana, nieistniejąca wersja, wersja padająca | serwer testowy | powrót do poprzedniej wersji z danymi |
 | 0.5.0: czysta instalacja Debiana 13 po angielsku — każde okno i krok | Dell Wyse | 15 z 15, strona startowa i Dockge działają |
 | 0.6.0: aktualizacja z 0.5.0 przez `sudo if-server` → Upgrade; strona po angielsku — kopia zapasowa, Instalator aplikacji, °F, Tłumacz | Dell Wyse | zaktualizowane 3 z 3, 15 z 15, wszystko zaliczone |
+| 0.7.9: strona w przeglądarce (komputer i telefon) — logowanie PIN-em, instalacja modułów, sortowanie, widżety | serwer testowy | bez błędów; instalacja Quantum na czystym Debianie jeszcze niesprawdzona |
 
 ## Historia projektu
 

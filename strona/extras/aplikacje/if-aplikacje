@@ -26,6 +26,7 @@
 #   if-aplikacje obsluz /home/{user}/docker/app-data/if-startpage/config [kolejny folder config ...]
 #   {user} — twoja nazwa użytkownika
 #
+import hashlib
 import json
 import os
 import pwd
@@ -369,6 +370,72 @@ QUANTUM_MOJ = " – mój folder"
 PELNE_PRAWA = '{view: true, download: true, modify: true, delete: true, create: true, configured: true}'
 
 
+# Panel boczny Quantum (Darek 10.12.2026): rodzaj źródła widać po ikonie przed nazwą i pasku z lewej —
+# dysk maszyny: ikona dysku, dysk USB: ikona USB, dysk sieciowy: globus. Kolory paska spoza kolorów stanu
+# (zielona kropka = źródło działa, pomarańczowy pasek = dysk się zapełnia), żeby się nie myliły.
+# Gdy kilka źródeł leży na różnych partycjach jednego dysku fizycznego, cała grupa dostaje wspólny kolor,
+# inny dla każdego takiego dysku („losowy”, ale stały — wyliczony z modelu i nazwy dysku).
+QUANTUM_CSS = "if-zrodla.css"              # w app-data/quantum/data, w kontenerze /home/filebrowser/data
+QUANTUM_RODZAJE = {"dysk": ("hard_drive", "#9ca3af"), "usb": ("usb", "#a855f7"), "siec": ("public", "#3b82f6")}
+QUANTUM_KOLORY_GRUP = ("#ec4899", "#06b6d4", "#6366f1", "#d946ef", "#14b8a6", "#f472b6", "#0ea5e9", "#c084fc",
+                       "#2dd4bf", "#818cf8")
+
+
+def quantum_punkt(sciezka, punkty):
+    """Punkt montowania, na którym leży ścieżka (najdłuższy pasujący), albo None."""
+    pasujace = [p for p in punkty if sciezka == p or sciezka.startswith(p.rstrip("/") + "/")]
+    return max(pasujace, key=len) if pasujace else None
+
+
+def quantum_css(dyski, punkty=None, home=""):
+    """Plik CSS dla Quantum: ikona przed nazwą i kolor paska z lewej dla każdego źródła z panelu.
+    punkty: {punkt montowania: {urzadzenie, dysk, model, usb}} z lsblk (brak = wszystko jako dysk maszyny)."""
+    punkty = punkty or {}
+    zrodla = []                                # (nazwa, rodzaj, punkt montowania)
+    zrodla.append(("Home", "dysk", quantum_punkt(home, punkty) if home else None))
+    for d in dyski:
+        if d.get("siec"):
+            zrodla.append((d["zrodlo"], "siec", None))
+            continue
+        punkt = quantum_punkt(d["sciezka"], punkty)
+        rodzaj = "usb" if punkt and punkty[punkt].get("usb") else "dysk"
+        zrodla.append((d["zrodlo"], rodzaj, punkt))
+        if d.get("zrodlo_moje"):
+            zrodla.append((d["zrodlo_moje"], rodzaj, punkt))
+    # Dyski fizyczne, na których źródła leżą na kilku różnych partycjach — każdy dostaje swój kolor grupy.
+    partycje = {}
+    for _, _, punkt in zrodla:
+        if punkt:
+            partycje.setdefault(punkty[punkt].get("dysk") or "", set()).add(punkty[punkt].get("urzadzenie") or punkt)
+    kolor_grupy, zajete = {}, set()
+    for dysk in sorted(k for k, v in partycje.items() if k and len(v) > 1):
+        opis = next(o for o in punkty.values() if o.get("dysk") == dysk)
+        i = int(hashlib.sha256(f"{opis.get('model', '')}|{dysk}".encode()).hexdigest(), 16) % len(QUANTUM_KOLORY_GRUP)
+        while QUANTUM_KOLORY_GRUP[i] in zajete and len(zajete) < len(QUANTUM_KOLORY_GRUP):
+            i = (i + 1) % len(QUANTUM_KOLORY_GRUP)
+        zajete.add(QUANTUM_KOLORY_GRUP[i])
+        kolor_grupy[dysk] = QUANTUM_KOLORY_GRUP[i]
+    linie = ["/* Rodzaje źródeł w panelu bocznym — zapisane przez IF-home-server (Zaplecze → Konfiguracje → Quantum). */"]
+    for nazwa, rodzaj, punkt in zrodla:
+        ikona, kolor = QUANTUM_RODZAJE[rodzaj]
+        kolor = kolor_grupy.get(punkty[punkt].get("dysk") if punkt else None, kolor)
+        wybor = 'a.source-button[aria-label="' + nazwa.replace("\\", "\\\\").replace('"', '\\"') + '"]'
+        linie += [
+            f"{wybor} {{ border-left: 4px solid {kolor}; }}",
+            f"{wybor} .source-container > span::before {{ content: \"{ikona}\"; font-family: 'Material Symbols Outlined';"
+            f" font-feature-settings: 'liga'; font-size: 18px; color: {kolor}; vertical-align: middle; margin-right: 6px; }}",
+        ]
+    return "\n".join(linie) + "\n"
+
+
+def quantum_punkty():
+    """Punkty montowania z lsblk; przy błędzie pusto — wtedy wszystkie dyski jako dyski maszyny, bez grup."""
+    try:
+        return punkty_montowania()[0]
+    except Exception:
+        return {}
+
+
 def quantum_config(dyski):
     """config.yaml Quantum: fabryczny plik z obrazu (v2.1.0-stable) + źródła panelu."""
     zrodla = [
@@ -423,6 +490,10 @@ def quantum_config(dyski):
         "      apiFilter: 'disabled'",
         "  sources:",
         *zrodla,
+        "frontend:",
+        "  styling:",
+        "    # Kolor i ikona rodzaju źródła (dysk maszyny / USB / sieciowy) w panelu bocznym.",
+        f'    customCSS: "/home/filebrowser/data/{QUANTUM_CSS}"',
         "auth:",
         "  methods:",
         "    password:",
@@ -544,6 +615,7 @@ def quantum_zmien(config, zlecenie, rodzaj, wolumeny, dyski_po, przygotuj=None):
     # 4. Nowe pliki.
     stan_aktualizacji(config, procent=55, etap="Zapisuję ustawienia Quantum", etap_kod="write", etap_zmienne={})
     zapisz_plik(plik, nowy_tekst, uid, gid)
+    zapisz_plik(os.path.join(os.path.dirname(cfg), QUANTUM_CSS), quantum_css(dyski_po, quantum_punkty(), os.path.join(dom, QUANTUM_HOME)), uid, gid)
     zapisz_plik(cfg, quantum_config(dyski_po), uid, gid)
     zapisz_plik(lista, json.dumps({"dyski": dyski_po}, ensure_ascii=False, indent=2), uid, gid)
 
@@ -604,7 +676,8 @@ def punkty_montowania():
             return
         opis = {"urzadzenie": urz.get("path") or "", "etykieta": (urz.get("label") or "").strip(), "fs": fs,
                 "rozmiar": urz.get("size") or 0, "wolne": urz.get("fsavail"),
-                "model": (dysk.get("model") or "").strip(), "usb": (dysk.get("tran") or "").lower() == "usb"}
+                "model": (dysk.get("model") or "").strip(), "usb": (dysk.get("tran") or "").lower() == "usb",
+                "dysk": dysk.get("path") or ""}
         punkt = urz.get("mountpoint")
         if punkt:
             punkty[punkt] = opis

@@ -507,6 +507,7 @@
       "err_section_not_found": "Sekcja nie istnieje",
       "err_link_not_found": "Link nie istnieje",
       "err_link_data_missing": "Brakuje danych linku",
+      "err_link_bad_url": "Adres linku nie może zaczynać się od javascript:, data: ani vbscript:.",
       "err_http": "Błąd serwera (kod {status})",
       "err_stats_failed": "Nie udało się pobrać statystyk systemu.",
       "bkp_msg_disk_missing": "Dysk na kopie nie jest podłączony. Podłącz go i spróbuj ponownie.",
@@ -691,6 +692,7 @@
       "err_section_not_found": "Sekcja nie istnieje",
       "err_link_not_found": "Link nie istnieje",
       "err_link_data_missing": "Brakuje danych linku",
+      "err_link_bad_url": "Adres linku nie może zaczynać się od javascript:, data: ani vbscript:.",
       "err_icon_type": "Dozwolone pliki: PNG, SVG, WebP, JPG, ICO.",
       "err_icon_bad_data": "{name}: nieprawidłowe dane pliku.",
       "err_icon_size": "{name}: plik pusty albo większy niż 2 MB.",
@@ -1329,6 +1331,11 @@
       "switched_off": "Moduł wyłączony — dane zostają na serwerze.",
       "disabled_note": "Moduł jest wyłączony. Włączysz go przełącznikiem powyżej albo na kaflu w Modułach.",
       "tab_list": "Moduły",
+      "sort": "Sortuj",
+      "sort_hint": "Przeciągnij moduł tam, gdzie chcesz, i puść. Na końcu zapisz.",
+      "sort_save": "Zapisz",
+      "sort_cancel": "Anuluj",
+      "sort_saved": "Kolejność modułów zapisana.",
       "tab_installer": "Instalator",
       "tab_guide": "Instrukcja",
       "menu_label": "+menu",
@@ -1353,7 +1360,7 @@
       "guide_download": "Pobierz paczkę-wzór (ZIP)",
       "guide_steps_title": "Krok po kroku",
       "guide_step_1": "Pobierz paczkę-wzór i rozpakuj ją. Zmień nazwę folderu my_module na nazwę swojego modułu (małe litery, cyfry i „_”).",
-      "guide_step_2": "Wypełnij górę pliku install.txt: nazwa, opis, wersja, ikona, autor, licencja.",
+      "guide_step_2": "Wypełnij górę pliku install.txt: nazwa, opis, wersja, ikona, autor, licencja i dostęp (access): pub — moduł publiczny, może trafić do obrazu strony i na GitHub; priv — moduł prywatny, tylko Twój: nie trafia do żadnego obrazu na GitHubie. Dla innych programów i agentów AI priv znaczy STOP — nie publikować i nigdzie nie dołączać.",
       "guide_step_3": "Kod modułu wpisz w module.js, a inne pliki włóż do pasujących folderów. Nie zmieniaj i nie dodawaj folderów — własne pliki idą do custom/.",
       "guide_step_4": "Spakuj folder modułu do pliku ZIP i zainstaluj go w zakładce Instalator.",
       "guide_files_title": "Pliki główne",
@@ -1591,7 +1598,21 @@
       "new_tag": "Nowe",
       "go_sharing": "Quantum → Udostępnianie →",
       "go_samba": "Samba i sieć lokalna → Samba →",
-      "quantum_error": "Linków z Quantum nie udało się sprawdzić: {message}"
+      "quantum_error": "Linków z Quantum nie udało się sprawdzić: {message}",
+      "important_tag": "Ważne",
+      "dismiss_message": "Usuń komunikat",
+      "go_quantum_disks": "Quantum → Dyski",
+      "msg": {
+        "_desc": "Komunikaty serwera (if-server): plik config/komunikaty/<nazwa>.json, kod komunikatu = klucz niżej.",
+        "quantum_installed": {
+          "title": "FileBrowser Quantum zainstalowany — dane pierwszego logowania",
+          "text": "Adres: {address} · login: {login} · hasło: {password}\n1. Otwórz Quantum, zaloguj się tymi danymi i ustaw własne hasło admina (Quantum poprosi o to przy pierwszym logowaniu).\n2. Wróć do Zaplecza → Konfiguracje → Quantum → Dyski i wpisz login i nowe hasło w polu „Hasło admina Quantum”.\n3. Usuń ten komunikat (X) — hasło pierwszego logowania zniknie razem z nim."
+        },
+        "quantum_installed_nopass": {
+          "title": "FileBrowser Quantum zainstalowany — brak hasła pierwszego logowania",
+          "text": "Adres: {address} · login: admin\nInstalator nie znalazł w logach Quantum wylosowanego hasła. Sprawdź Zaplecze → Centrum Alertów → kafelek quantum → Logi (linia „initial admin password”).\nPotem wróć do Zaplecza → Konfiguracje → Quantum → Dyski i wpisz login i hasło admina w polu „Hasło admina Quantum”."
+        }
+      }
     }
   }
 }

@@ -6,6 +6,9 @@ A home server on Debian 13 for non-technical people: **the `if-server` program,
 Dockge and the IF-startpage start page — one whole, installed together and correctly.**
 Part of the **IdeaForge** package.
 
+**Main apps installed in the package:** the IF-startpage start page with all its add-ons,
+Dockge and FileBrowser Quantum (since 0.7.9; the first login details wait in Admin panel → Notifications).
+
 - `if-server` — a program that stays on the server (`sudo if-server`): it installs, completes
   and updates all components (similar to KIAUH for Klipper).
 - [`strona/`](strona/) — the server's start page in the browser (`http://<server-address>`),
@@ -41,6 +44,7 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
   Samba and local network: this server's Samba accounts and shares, network devices and a Circle of home servers.
 - **Notifications** (since 0.7.5) — a paper plane next to the bell with the number of notifications; in the Admin
   panel Mail and Administrative tabs (new Quantum links, new Samba shares), a counter with manual or automatic reset.
+  Since 0.7.9 also server messages, e.g. the Quantum first login details after installation (important — in red).
 - **Root account password** — optional, for emergency mode (when installing Debian we leave
   the root password empty — Debian then sets up `sudo` by itself).
 
@@ -93,6 +97,7 @@ Change the language: menu → Język / Language. Start page: `http://<server-add
 | 0.4.1: app update — successful, non-existent version, crashing version | test server | return to the previous version with data |
 | 0.5.0: clean Debian 13 installation in English — every window and step | Dell Wyse | 15 of 15, start page and Dockge work |
 | 0.6.0: update from 0.5.0 with `sudo if-server` → Upgrade; start page in English — backup, app installer, °F, Translator | Dell Wyse | 3 of 3 updated, 15 of 15, all checks passed |
+| 0.7.9: start page in a browser (computer and phone) — PIN login, module installation, sorting, widgets | test server | no errors; Quantum installation on a clean Debian not tested yet |
 
 ## Project history
 

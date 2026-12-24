@@ -247,8 +247,9 @@ function idleMinutes() {
   return IDLE_CHOICES.includes(minutes) ? minutes : IDLE_DEFAULT_MINUTES;
 }
 
+// Zalogowany = znacznik „ifs.zalogowany” (v0.7.7: PIN nie jest zapisywany w przeglądarce, sesję trzyma serwer).
 function idleHasPin() {
-  try { return Boolean(localStorage.getItem("myhome.admin.pin") || sessionStorage.getItem("homedash.admin.pin")); }
+  try { return Boolean(localStorage.getItem("ifs.zalogowany")); }
   catch { return false; }
 }
 
@@ -264,13 +265,16 @@ function idleRemaining() {
   return start + idleMinutes() * 60000 - Date.now();
 }
 
-// Przy wczytaniu strony — zanim strona albo Zaplecze użyje zapamiętanego PIN-u: po końcu sesji
-// (np. przeglądarka zamknięta na noc) PIN jest zapominany od razu.
+// Przy wczytaniu strony: PIN zapisany przez wersje sprzed v0.7.7 znika zawsze (trzeba raz zalogować się od nowa);
+// po końcu sesji (np. przeglądarka zamknięta na noc) znika też znacznik „zalogowany”, a serwer kończy sesję.
 (function idleStartupCheck() {
-  if (idleRemaining() > 0) return;
   try {
-    localStorage.removeItem("myhome.admin.pin");
-    sessionStorage.removeItem("homedash.admin.pin");
+    for (const key of ["myhome.admin.pin", "homedash.admin.pin"]) { localStorage.removeItem(key); sessionStorage.removeItem(key); }
+    if (idleRemaining() > 0) return;
+    if (localStorage.getItem("ifs.zalogowany")) {
+      localStorage.removeItem("ifs.zalogowany");
+      fetch("/api/admin/logout", { method: "POST", keepalive: true }).catch(() => {});
+    }
   } catch {}
 })();
 
@@ -286,8 +290,15 @@ function idleWarning(show) {
   bar.innerHTML = `<span class="incident-bar-icon">${uiIcon("clock", 22)}</span>
     <span class="incident-bar-text"><strong>${t("page.header.session_expiring")}</strong></span>
     <button type="button" class="incident-bar-btn" data-session-restart>${t("page.header.session_restart")}</button>`;
-  bar.querySelector("[data-session-restart]").addEventListener("click", () => {
-    idleTouch();
+  // „Restartuj”: serwer liczy sesję od nowa; gdy już jej nie zna — wylogowanie jak po końcu zamka.
+  bar.querySelector("[data-session-restart]").addEventListener("click", async () => {
+    try {
+      const res = await fetch("/api/admin/renew", { method: "POST", credentials: "same-origin" });
+      if (!res.ok) throw new Error(String(res.status));
+      idleTouch();
+    } catch {
+      try { localStorage.setItem(IDLE_ACTIVITY_KEY, "1"); } catch {}   // sesja skończona — zamek zadziała przy najbliższym sprawdzeniu
+    }
     idleWarning(false);
   });
   const pageAlert = document.querySelector("#headerAlert");
@@ -309,7 +320,13 @@ function initIdleLock(onLock) {
   };
   setInterval(check, 5000);
   // Inna karta zrestartowała albo zakończyła sesję — od razu ten sam stan tutaj.
-  window.addEventListener("storage", (event) => { if (event.key === IDLE_ACTIVITY_KEY || event.key === "myhome.admin.pin") check(); });
+  window.addEventListener("storage", (event) => { if (event.key === IDLE_ACTIVITY_KEY || event.key === "ifs.zalogowany") check(); });
+  // Przeglądarka uważa się za zalogowaną, a serwer tej sesji nie zna (np. restart strony) — porządek od razu.
+  if (idleHasPin()) {
+    fetch("/api/admin/session", { credentials: "same-origin" }).then((res) => res.json()).then((data) => {
+      if (data && data.loggedIn === false && typeof clearStoredAdminPin === "function") { clearStoredAdminPin(true); check(); }
+    }).catch(() => {});
+  }
   // Aktualne ustawienie z serwera (bez PIN-u) — zapamiętane na następne wczytanie.
   fetch("/api/dashboard/settings").then((res) => res.json()).then((data) => {
     const minutes = Number(data?.settings?.autoLogoutMinutes);

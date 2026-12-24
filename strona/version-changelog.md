@@ -5,6 +5,53 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.9 — 2026-12-24
+
+Wydanie zbiera też zmiany z roboczych v0.7.6 i v0.7.7 (były tylko w Gitei).
+
+**Logowanie do Zaplecza kluczem sesji; poprawki z audytu bezpieczeństwa (10.12.2026).**
+
+- **Klucz sesji zamiast PIN-u w przeglądarce:** po poprawnym PIN-ie serwer daje losowy klucz w ciasteczku `ifs_sesja`
+  (HttpOnly — kod strony i modułów go nie odczyta; SameSite=Strict — nie działa w obcej stronie ani ramce).
+  PIN nie jest już zapisywany w przeglądarce, zostaje tylko znacznik „zalogowany”. Sesja trwa tyle, ile zamek czasowy;
+  „Restartuj” liczy od nowa (nowy klucz), „Wyloguj”, zmiana PIN-u i „Wyzeruj stronę” kończą sesje. Po aktualizacji
+  i po restarcie strony trzeba raz wpisać PIN. Dla użytkownika bez zmian: to samo okienko PIN, zamek i „Wyloguj”.
+- **Zaplecze nie w obcej ramce** (`X-Frame-Options` / `frame-ancestors 'self'` dla `/mods/admin`).
+- **Linki:** adres zaczynający się od `javascript:`, `data:` albo `vbscript:` jest odrzucany.
+- **Plik z PIN-em** (`config/dashboard.env`) tylko dla właściciela (600), także ten sprzed aktualizacji.
+- **Znacznik dostępu modułu** (11.12.2026): w nagłówku `install.txt` pole `access: pub` (moduł publiczny — może trafić
+  do obrazu strony i na GitHub) albo `access: priv` (moduł prywatny — nie trafia do żadnego obrazu na GitHubie).
+  Pole nieobowiązkowe — Instalator przyjmuje paczkę i bez niego. Opis w instrukcji `install.txt` (EN i PL),
+  w `AGENTS.md` paczek, w `mods/README.md` i w Zaplecze → Moduły → Instrukcja (krok 2). `access: pub` dostały
+  Kiosk (1.0.2), Tester portów (1.0.3), paczka-wzór (1.0.1) i widżety Tablicy.
+  Instrukcje mówią też, po co znacznik powstał i że inne programy oraz agenty AI mają traktować `priv` jak STOP (13.12.2026).
+- **Tablica widżetów na telefonie** (13.12.2026): na telefonie i tablecie widżet, który się nie mieści, bierze tyle
+  kratek, ile potrzebuje (wcześniej ucinało zegar, pogodę i kursy). Na telefonie staje wtedy po 2 w rzędzie
+  zamiast 3, a gdy to za mało — na całą szerokość. Rozmiar z ustawień jest najmniejszym; na komputerze bez zmian.
+- **Sortowanie modułów** (13.12.2026): przycisk „Sortuj” na stronie Moduły — kafel przeciąga się myszą albo palcem,
+  na końcu „Zapisz”. Kolejność w ustawieniach strony (`modulesOrder`); nowy moduł staje na końcu.
+- **Schowek na hasło modułu** (13.12.2026): `ctx.saveSecret(nazwa, hasło)`, `ctx.secretInfo()`, `ctx.removeSecret(nazwa)` — hasła albo klucze
+  leżą tylko na serwerze (`config/mods/<moduł>/secret.json`, 600), zapis za PIN-em, do przeglądarki nie wracają.
+  `ctx.status()` — wynik zadania serwera danego modułu (`status.json`).
+
+---
+
+## v0.7.6 — robocza, wydana razem z v0.7.9
+
+**Quantum w paczce, komunikaty serwera w Powiadomieniach.**
+
+- **Główne aplikacje instalowane w paczce:** strona startowa ze wszystkimi dodatkami, Dockge i FileBrowser Quantum.
+  `if-server` stawia Quantum fabrycznie (stos `quantum`, port 5002); folder Home, dyski i udziały ustawia się w
+  Zaplecze → Konfiguracje → Quantum.
+- **Komunikaty serwera** w Zaplecze → Powiadomienia → Administracyjne: pliki `config/komunikaty/<nazwa>.json` dopisywane
+  przez serwer (koniec instalacji, później aktualizacje, skanowanie zdjęć, OCR…). Ważne — na czerwono z etykietą „Ważne”.
+  X usuwa komunikat razem z jego plikiem.
+- **Quantum — dane pierwszego logowania:** po instalacji ważny komunikat z adresem, loginem i hasłem pierwszego
+  logowania; kolejność: zaloguj się w Quantum i ustaw własne hasło → wróć do Konfiguracje → Quantum → Dyski i wpisz
+  dane admina → usuń komunikat.
+
+---
+
 ## v0.7.5 — 2026-12-10
 
 **Powiadomienia (samolocik), Samba i sieć lokalna, Udziały sieciowe w Quantum, przycisk Przerwij.**
