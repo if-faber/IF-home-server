@@ -799,10 +799,7 @@
       "err_language_bad_file": "To nie jest plik języka (JSON z grupami page, admin, mods).",
       "err_language_nothing_to_delete": "Ten język nie ma własnego tłumaczenia do usunięcia.",
       "err_language_delete_failed": "Nie udało się usunąć tłumaczenia.",
-      "custom_reset": "Własny wygląd odłożony do kopii — wczytuję Graphite / Amber.",
-      "err_ha_bad_url": "Niepoprawny adres Home Assistanta (np. http://192.168.50.243:8123).",
-      "err_ha_bad_entity": "Niepoprawna encja kamery (np. camera.octoprint_camera).",
-      "err_ha_bad_token": "Niepoprawny token."
+      "custom_reset": "Własny wygląd odłożony do kopii — wczytuję Graphite / Amber."
     },
     "icons": {
       "_desc": "Okienko „Lista ikon” — otwiera się z „Lista ikon” i „Wybierz ikonę” w Stronach i sekcjach.",

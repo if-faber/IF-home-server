@@ -73,21 +73,6 @@
 .wb-rate span { color: var(--muted); font-size: 12px; font-weight: 800; }
 .wb-rate strong { color: var(--accent); font-size: clamp(18px, 2.2vw, 26px); font-weight: 800; font-variant-numeric: tabular-nums; }
 
-.wb-camera { padding: 0; place-items: center; }
-.wb-camera-img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.wb-camera-img[hidden] { display: none; }
-.wb-camera .wb-weather-note { padding: 14px; }
-
-.wb-wpsite { align-content: start; justify-items: stretch; text-align: left; gap: 6px; }
-.wb-wpsite .wb-weather-place { text-align: center; }
-.wb-wp-head { color: var(--muted); font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; margin-top: 4px; }
-.wb-wp-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.wb-wp-list li { display: flex; justify-content: space-between; gap: 10px; min-width: 0; font-size: 13px; font-weight: 700; }
-.wb-wp-list a { color: var(--text); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wb-wp-list a:hover { color: var(--accent); }
-.wb-wp-list span { color: var(--muted); flex: none; font-size: 12px; }
-.wb-wp-muted { color: var(--muted); }
-
 /* Chwytak — wąski uchwyt na prawej krawędzi, w połowie wysokości; przy otwartej tablicy jedzie z nią. */
 .widget-board-handle {
   position: fixed;

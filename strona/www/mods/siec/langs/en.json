@@ -1,5 +1,5 @@
 {
-  "_desc": "Samba and local network — Back office → Configurations → Samba and local network: Samba tab (SMB users and SMB shares of this server) and Local network tab (network search, circle of home servers — source of network shares for Quantum).",
+  "_desc": "Samba and local network — Admin panel → Configurations → Samba and local network: Samba tab (SMB users and SMB shares of this server) and Local network tab (network search, circle of home servers — source of network shares for Quantum).",
   "title": "Samba and local network",
   "config_desc": "Samba accounts of this server, devices on the network and the circle of home servers.",
   "loading": "Loading…",

@@ -1,6 +1,6 @@
 /* mods/quantum/quantum.css — panel Quantum w Zapleczu (Konfiguracje → Quantum, Darek 9.12.2026).
    Zakładki poziome, podkreślone: wybrana ma kreskę pod napisem. Tylko kolory strony (wszystkie motywy). */
-.quantum-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--line); }
+.quantum-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--line); overflow: visible; }  /* ogólne „nav” ma overflow auto — dawało zbędny suwak */
 .quantum-tab {
   background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
   padding: 8px 14px; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer;

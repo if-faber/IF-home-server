@@ -40,6 +40,7 @@ zainstaluj() {
     fi
 
     chown -R "${TARGET_USER}:${TARGET_USER}" "${USER_HOME}/docker"
+    pobierz_obrazy "$compose"
     run "$(t 'Uruchomienie Dockge')" docker compose -f "$compose" up -d
     info "$(t 'Dockge: http://<adres-serwera>:5001')"
 }

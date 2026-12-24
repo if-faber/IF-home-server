@@ -33,6 +33,10 @@ T['lista pakietów']='package list'
 T['Gotowe: zainstalowano %d z %d.']='Done: installed %d of %d.'
 T['Przerwano na: %s. Zainstalowano %d z %d.']='Stopped at: %s. Installed %d of %d.'
 T['Szczegóły w dzienniku: %s']='Details in the log: %s'
+T['Często wystarczy wyjść z programu i uruchomić go jeszcze raz: sudo if-server → Upgrade.']='Often it is enough to exit the program and run it again: sudo if-server → Upgrade.'
+T['To, co już zainstalowane, zostanie pominięte.']='What is already installed will be skipped.'
+T['Pobieranie obrazu %s']='Downloading image %s'
+T['Pobieranie nie powiodło się — za chwilę próba %d z %d']='Download failed — trying again in a moment, attempt %d of %d'
 T['Zalecany restart serwera: sudo reboot']='Restart of the server recommended: sudo reboot'
 T['Naciśnij Enter, aby wrócić do menu... ']='Press Enter to return to the menu... '
 T['Rozpoznałem składniki, które już są na tym serwerze (liczba: %d).
@@ -141,6 +145,11 @@ T['Usunięto stary wpis sudo bez hasła']='Removed the old passwordless sudo ent
 T["'%s' w sudo (z hasłem użytkownika)"]="'%s' in sudo (with the user password)"
 T['Wyłączenie uśpienia i hibernacji']='Turning off sleep and hibernation'
 T['Ustawienia klapy i bezczynności zadziałają po najbliższym ponownym uruchomieniu']='Lid and idle settings take effect after the next restart'
+T['Wi-Fi nie zasypia (oszczędzanie energii karty wyłączone)']='Wi-Fi does not sleep (card power saving off)'
+T['serwer łączy się przez Wi-Fi — kabel będzie szybszy i pewniejszy']='the server connects over Wi-Fi — a cable will be faster and more reliable'
+T['Instalacja iw (ustawienia karty Wi-Fi)']='Installing iw (Wi-Fi card settings)'
+T['Wyłączenie oszczędzania energii karty Wi-Fi %s']='Turning off power saving of Wi-Fi card %s'
+T['Serwer łączy się przez Wi-Fi. Jeśli możesz, podłącz go kablem — będzie szybszy i pewniejszy']='The server connects over Wi-Fi. If you can, connect it with a cable — it will be faster and more reliable'
 
 # --- skladniki/02-cichy-start.sh ---
 T['Cichy start']='Quiet boot'
@@ -312,10 +321,9 @@ T['Instalator: strona startowa → Zaplecze → Aplikacje → Instalator']='Inst
 
 # --- skladniki/16-quantum.sh ---
 T['działający kontener quantum']='running quantum container'
-T['Pobranie obrazu Quantum']='Downloading the Quantum image'
 T['Utworzono compose.yaml dla Quantum']='Created compose.yaml for Quantum'
 T['compose.yaml dla Quantum już jest — zostawiam bez zmian']='compose.yaml for Quantum already exists — leaving it unchanged'
 T['Uruchomienie Quantum']='Starting Quantum'
 T['Quantum: http://<adres-serwera>:5002']='Quantum: http://<server-address>:5002'
-T['Dane pierwszego logowania do Quantum: Zaplecze → Powiadomienia → Administracyjne']='Quantum first login details: Back office → Notifications → Administrative'
+T['Dane pierwszego logowania do Quantum: Zaplecze → Powiadomienia → Administracyjne']='Quantum first login details: Admin panel → Notifications → Administrative'
 T['Nie znalazłem hasła pierwszego logowania w logach Quantum']='Could not find the first login password in the Quantum logs'

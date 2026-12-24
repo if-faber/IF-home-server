@@ -45,6 +45,8 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
 - **Notifications** (since 0.7.5) — a paper plane next to the bell with the number of notifications; in the Admin
   panel Mail and Administrative tabs (new Quantum links, new Samba shares), a counter with manual or automatic reset.
   Since 0.7.9 also server messages, e.g. the Quantum first login details after installation (important — in red).
+- **Server always at hand** — the server does not sleep, and since 0.7.10 neither does the Wi-Fi card
+  (when the server connects over Wi-Fi, Server status suggests a cable: faster and more reliable).
 - **Root account password** — optional, for emergency mode (when installing Debian we leave
   the root password empty — Debian then sets up `sudo` by itself).
 
@@ -97,7 +99,8 @@ Change the language: menu → Język / Language. Start page: `http://<server-add
 | 0.4.1: app update — successful, non-existent version, crashing version | test server | return to the previous version with data |
 | 0.5.0: clean Debian 13 installation in English — every window and step | Dell Wyse | 15 of 15, start page and Dockge work |
 | 0.6.0: update from 0.5.0 with `sudo if-server` → Upgrade; start page in English — backup, app installer, °F, Translator | Dell Wyse | 3 of 3 updated, 15 of 15, all checks passed |
-| 0.7.9: start page in a browser (computer and phone) — PIN login, module installation, sorting, widgets | test server | no errors; Quantum installation on a clean Debian not tested yet |
+| 0.7.9: start page in a browser (computer and phone) — PIN login, module installation, sorting, widgets | test server | no errors |
+| 0.7.9: clean Debian 13 installation of all components, with FileBrowser Quantum | Lenovo ThinkCentre | 16 of 16 in two runs (an image download failed once; running Upgrade again finished the job) |
 
 ## Project history
 

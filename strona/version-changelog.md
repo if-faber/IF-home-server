@@ -5,6 +5,19 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.10 — 2026-12-24
+
+- **Tablica widżetów:** usunięte widżety Kamera (razem z połączeniem z Home Assistantem) i Strona WordPress
+  (ideaforge.pl). Zostają Zegar, Pogoda i Kursy walut. Sztuki zapisane na tablicy znikają same.
+- **Język po instalacji:** nowa strona startuje w języku wybranym w instalatorze (wcześniej zawsze po angielsku).
+- **Po angielsku** Zaplecze nazywa się wszędzie „Admin panel” (w Powiadomieniach zostało „Back office”).
+- **Zakładki w Powiadomieniach i Konfiguracjach** bez zbędnego małego suwaka.
+- **Program serwera (`if-server`):** karta Wi-Fi nie zasypia (składnik Podstawy systemu, wersja 3) — serwer na Wi-Fi
+  gubił połączenia i ładował strony po kilka sekund; obrazy aplikacji pobierają się do 3 razy, a po przerwanej
+  instalacji jest podpowiedź, co zrobić.
+
+---
+
 ## v0.7.9 — 2026-12-24
 
 Wydanie zbiera też zmiany z roboczych v0.7.6 i v0.7.7 (były tylko w Gitei).

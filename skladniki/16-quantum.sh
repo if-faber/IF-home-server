@@ -63,7 +63,7 @@ zainstaluj() {
     if [ ! -f "$compose" ]; then
         # Fabryczny config.yaml z obrazu — musi być przed startem (inaczej Docker zrobi w jego miejscu folder).
         if [ ! -s "${dane}/data/config.yaml" ]; then
-            run "$(t 'Pobranie obrazu Quantum')" docker pull "$QUANTUM_OBRAZ"
+            pobierz_obraz "$QUANTUM_OBRAZ"
             docker run --rm --entrypoint cat "$QUANTUM_OBRAZ" /home/filebrowser/data/config.yaml \
                 > "${dane}/data/config.yaml"
         fi
@@ -92,6 +92,7 @@ zainstaluj() {
     fi
 
     chown -R "${TARGET_USER}:${TARGET_USER}" "${USER_HOME}/docker/app/quantum" "$dane"
+    pobierz_obrazy "$compose"
     run "$(t 'Uruchomienie Quantum')" docker compose -f "$compose" up -d
     info "$(t 'Quantum: http://<adres-serwera>:5002')"
     # Komunikat tylko przy pierwszej instalacji — stos, który już był, ma swoje konto admina.

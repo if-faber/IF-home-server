@@ -407,7 +407,7 @@
     },
     "notif_preview": {
       "_desc": "Notifications preview — window opened by the paper plane next to the bell: kind and number of new notifications, no details.",
-      "eyebrow": "Back office",
+      "eyebrow": "Admin panel",
       "title": "Notifications",
       "close": "Close",
       "open_page": "Notifications →",
@@ -782,10 +782,7 @@
       "err_language_bad_file": "This is not a language file (JSON with the groups page, admin, mods).",
       "err_language_nothing_to_delete": "This language has no own translation to delete.",
       "err_language_delete_failed": "The translation could not be deleted.",
-      "custom_reset": "Custom look moved to a copy — loading Graphite / Amber.",
-      "err_ha_bad_url": "Invalid Home Assistant address (e.g. http://192.168.1.10:8123).",
-      "err_ha_bad_entity": "Invalid camera entity (e.g. camera.octoprint_camera).",
-      "err_ha_bad_token": "Invalid token."
+      "custom_reset": "Custom look moved to a copy — loading Graphite / Amber."
     },
     "icons": {
       "_desc": "Icon list window — opens from “Icon list” and “Choose icon” in Pages and sections.",
@@ -1537,8 +1534,8 @@
       "cancel_nothing": "Nothing was waiting — the server has finished or is working on it right now."
     },
     "notifications": {
-      "_desc": "Back office → Notifications: Mail and Administrative tabs; each with a counter, reset switch (auto / manual), “Clear all” and X per entry.",
-      "back": "← Back to Back office",
+      "_desc": "Admin panel → Notifications: Mail and Administrative tabs; each with a counter, reset switch (auto / manual), “Clear all” and X per entry.",
+      "back": "← Back to Admin panel",
       "tab_mail": "Mail",
       "tab_admin": "Administrative",
       "count_label": "New notifications",
@@ -1571,11 +1568,11 @@
         "_desc": "Server messages (if-server): file config/komunikaty/<name>.json, message code = key below.",
         "quantum_installed": {
           "title": "FileBrowser Quantum installed — first login details",
-          "text": "Address: {address} · login: {login} · password: {password}\n1. Open Quantum, log in with these details and set your own admin password (Quantum asks for it at the first login).\n2. Come back to Back office → Configurations → Quantum → Disks and enter the login and new password in the “Quantum admin password” field.\n3. Remove this message (X) — the first login password goes with it."
+          "text": "Address: {address} · login: {login} · password: {password}\n1. Open Quantum, log in with these details and set your own admin password (Quantum asks for it at the first login).\n2. Come back to Admin panel → Configurations → Quantum → Disks and enter the login and new password in the “Quantum admin password” field.\n3. Remove this message (X) — the first login password goes with it."
         },
         "quantum_installed_nopass": {
           "title": "FileBrowser Quantum installed — first login password missing",
-          "text": "Address: {address} · login: admin\nThe installer did not find the generated password in the Quantum logs. Check Back office → Alert center → quantum tile → Logs (the “initial admin password” line).\nThen come back to Back office → Configurations → Quantum → Disks and enter the admin login and password in the “Quantum admin password” field."
+          "text": "Address: {address} · login: admin\nThe installer did not find the generated password in the Quantum logs. Check Admin panel → Alert center → quantum tile → Logs (the “initial admin password” line).\nThen come back to Admin panel → Configurations → Quantum → Disks and enter the admin login and password in the “Quantum admin password” field."
         }
       }
     }

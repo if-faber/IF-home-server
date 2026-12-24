@@ -11,7 +11,7 @@
 NAZWA="$(t 'IF-startpage (strona startowa)')"
 WERSJA=8
 
-IFSTARTPAGE_TAG="v0.7.9"
+IFSTARTPAGE_TAG="v0.7.10"
 
 ifstartpage_compose() {
     printf '%s\n' "${USER_HOME}/docker/app/if-startpage/compose.yaml"
@@ -139,6 +139,7 @@ zainstaluj() {
             stary="$(ifstartpage_etykieta com.docker.compose.project.config_files)"
             info "$(t 'Strona startowa: %s → %s' "$(ifstartpage_wersja)" "${IFSTARTPAGE_TAG}")"
             sed -i "s#\(image: *ghcr.io/if-faber/if-startpage:\)v[0-9.]*#\1${IFSTARTPAGE_TAG}#" "$stary"
+            pobierz_obrazy "$stary"
             run "$(t 'Aktualizacja strony startowej')" docker compose -f "$stary" up -d
         else
             info "$(t 'Strona startowa %s — aktualna, zostawiam bez zmian' "$(ifstartpage_wersja)")"
@@ -163,7 +164,12 @@ zainstaluj() {
         if [ ! -f "${data}/config/dashboard.json" ]; then
             printf '{\n  "defaultHost": "%s"\n}\n' "$(hostname -s)" > "${data}/config/dashboard.json"
         fi
+        # Strona startuje w języku wybranym w instalatorze (Darek 24.12.2026) — tylko nowa; zapisany wybór i dane strony zostają.
+        if [ ! -f "${data}/config/language.json" ] && [ ! -f "${data}/config/services.json" ]; then
+            printf '{\n  "language": "%s"\n}\n' "$IF_LANG" > "${data}/config/language.json"
+        fi
         chown -R "${TARGET_USER}:${TARGET_USER}" "$dir" "$data"
+        pobierz_obrazy "$compose"
         run "$(t 'Uruchomienie strony startowej')" docker compose -f "$compose" up -d
     fi
 

@@ -2531,69 +2531,6 @@ app.get("/api/mods/:id/status", requirePin, installedModuleOr404, (req, res) => 
   res.set("Cache-Control", "no-store").json(readJsonFile(moduleOwnFile(req.params.id, "status.json")) || {});
 });
 
-// --- Tablica widżetów: Home Assistant (Darek 9.12.2026, widżet Kamera drukarki) ---
-// Adres, encja i token HA leżą w osobnym pliku (nie w danych modułu, które są do odczytu bez PIN-u).
-// Token nigdy nie wraca do przeglądarki: strona prosi ten serwer o zdjęcie, serwer pobiera je z HA.
-const WIDGETS_HA_FILE = path.join(MODS_DATA_DIR, "widgets", "ha.json");
-const HA_CAMERA_RE = /^camera\.[a-z0-9_]+$/;
-
-function readWidgetsHa() {
-  const data = readJsonFile(WIDGETS_HA_FILE) || {};
-  return { url: typeof data.url === "string" ? data.url : "", entity: typeof data.entity === "string" ? data.entity : "", token: typeof data.token === "string" ? data.token : "" };
-}
-
-function normalizeHaUrl(value) {
-  const text = String(value || "").trim().replace(/\/+$/, "");
-  if (!text) return "";
-  let url;
-  try { url = new URL(text); } catch { return null; }
-  if (!/^https?:$/.test(url.protocol) || url.username || url.password) return null;
-  return url.origin;
-}
-
-app.get("/api/widgets/ha", requirePin, (req, res) => {
-  const ha = readWidgetsHa();
-  res.set("Cache-Control", "no-store").json({ url: ha.url, entity: ha.entity, hasToken: Boolean(ha.token) });
-});
-
-// Puste pole tokenu = zostaw zapisany (żeby nie trzeba go było wklejać przy każdej zmianie).
-app.put("/api/widgets/ha", requirePin, (req, res) => {
-  const body = req.body || {};
-  const url = normalizeHaUrl(body.url);
-  if (url === null) return apiError(res, 400, "ha_bad_url", "Niepoprawny adres Home Assistanta (np. http://192.168.50.243:8123).");
-  const entity = String(body.entity || "").trim();
-  if (entity && !HA_CAMERA_RE.test(entity)) return apiError(res, 400, "ha_bad_entity", "Niepoprawna encja kamery (np. camera.octoprint_camera).");
-  const token = String(body.token || "").trim();
-  if (token && (token.length > 1000 || /\s/.test(token))) return apiError(res, 400, "ha_bad_token", "Niepoprawny token.");
-  const current = readWidgetsHa();
-  const next = { url, entity, token: token || current.token };
-  fs.mkdirSync(path.dirname(WIDGETS_HA_FILE), { recursive: true });
-  fs.writeFileSync(WIDGETS_HA_FILE, JSON.stringify(next, null, 2), { encoding: "utf8", mode: 0o600 });
-  res.json({ success: true, hasToken: Boolean(next.token) });
-});
-
-// Zdjęcie z kamery (camera_proxy HA) — bez PIN-u, jak reszta tablicy na stronie głównej.
-app.get("/api/widgets/ha/camera", async (req, res) => {
-  const ha = readWidgetsHa();
-  if (!ha.url || !ha.token || !HA_CAMERA_RE.test(ha.entity)) return apiError(res, 404, "ha_not_set", "Kamera Home Assistanta nie jest ustawiona.");
-  try {
-    const response = await fetch(`${ha.url}/api/camera_proxy/${ha.entity}`, {
-      headers: { Authorization: `Bearer ${ha.token}` },
-      redirect: "error",
-      signal: AbortSignal.timeout(8000)
-    });
-    if (response.status === 401 || response.status === 403) return apiError(res, 502, "ha_auth", "Home Assistant nie przyjął tokenu.");
-    if (!response.ok) return apiError(res, 502, "ha_camera_error", `Home Assistant odpowiedział: ${response.status}.`, { status: response.status });
-    const type = response.headers.get("content-type") || "";
-    if (!/^image\/(jpeg|png|webp|gif)/i.test(type)) return apiError(res, 502, "ha_camera_error", "Home Assistant nie zwrócił obrazu.");
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (buffer.length > 10 * 1024 * 1024) return apiError(res, 502, "ha_camera_error", "Obraz z kamery jest za duży.");
-    res.set({ "Content-Type": type, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }).send(buffer);
-  } catch {
-    apiError(res, 502, "ha_unreachable", "Brak połączenia z Home Assistantem.");
-  }
-});
-
 // ─── Instalator Modułów (Darek 9.12.2026) ─────────────────────────────────────────
 // Paczka = ZIP z jednym folderem modułu. Instalator sprawdza tylko foldery i pliki główne (lista kontrolna);
 // braki i rzeczy spoza listy nie przechodzą. Kod modułu działa w przeglądarce — serwer go nie uruchamia.

@@ -5,11 +5,13 @@
 //   IFWidgets.add("<rodzaj>", { icon, size, sizes, every, render, refresh, options, label }).
 // Wbudowane rodzaje leżą w www/mods/widgets/types/<rodzaj>/ (napisy w mods/widgets/langs, klucze mods.widgets.*).
 //
-// Na tablicy są SZTUKI widżetów (Darek 9.12.2026: kilka sztuk tego samego, np. dwie kamery, poczta 1x1 na skrzynkę).
+// Na tablicy są SZTUKI widżetów (Darek 9.12.2026: kilka sztuk tego samego, np. pogoda w dwóch miejscach).
 // Dane modułu /api/mods/widgets/data → { version: 2, widgets: [ { uid, type, w, h, on, …ustawienia sztuki } ] };
 // kolejność na tablicy = kolejność listy.
 
-const IF_WIDGET_BUILTIN = ["clock", "weather", "rates", "camera", "wpsite"];
+const IF_WIDGET_BUILTIN = ["clock", "weather", "rates"];
+// Usunięte rodzaje (Darek 24.12.2026: Kamera i Strona WordPress) — sztuki z zapisanych ustawień są pomijane.
+const IF_WIDGET_REMOVED = ["camera", "wpsite"];
 
 // Rozmiary do wyboru (jak w Androidzie): szerokość × wysokość w kratkach; tablica ma 6 kratek w poprzek.
 const IF_WIDGET_SIZES = ["1x1", "2x1", "2x2", "3x1", "3x2", "3x3", "4x2"];
@@ -74,7 +76,7 @@ function ifWidgetsNormalize(data) {
   }
   const out = [];
   for (const raw of list) {
-    if (!raw || typeof raw !== "object" || !/^[a-z][a-z0-9_]*$/.test(raw.type || "")) continue;
+    if (!raw || typeof raw !== "object" || !/^[a-z][a-z0-9_]*$/.test(raw.type || "") || IF_WIDGET_REMOVED.includes(raw.type)) continue;
     const uid = /^[a-z0-9_-]{1,40}$/.test(raw.uid || "") && !out.some((wg) => wg.uid === raw.uid) ? raw.uid : ifWidgetNewUid(raw.type, out);
     const def = IFWidgets.types[raw.type];
     const size = ifWidgetSizeOf(def);

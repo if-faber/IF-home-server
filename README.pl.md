@@ -45,6 +45,8 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
 - **Powiadomienia** (od 0.7.5) — samolocik obok dzwonka z liczbą powiadomień; w Zapleczu zakładki
   Poczta i Administracyjne (nowe linki z Quantum, nowe udziały Samby), licznik z resetem ręcznym albo automatycznym.
   Od 0.7.9 także komunikaty serwera, np. dane pierwszego logowania do Quantum po instalacji (ważne — na czerwono).
+- **Serwer zawsze pod ręką** — serwer nie zasypia, a od 0.7.10 nie zasypia też karta Wi-Fi
+  (gdy serwer łączy się przez Wi-Fi, Stan serwera radzi kabel: szybszy i pewniejszy).
 - **Hasło konta root** — opcjonalnie, na tryb awaryjny (przy instalacji Debiana
   hasło roota zostawiamy puste — Debian sam daje wtedy `sudo`).
 
@@ -97,7 +99,8 @@ Zmiana języka: menu → Język / Language. Strona startowa: `http://<adres-serw
 | 0.4.1: aktualizacja aplikacji — udana, nieistniejąca wersja, wersja padająca | serwer testowy | powrót do poprzedniej wersji z danymi |
 | 0.5.0: czysta instalacja Debiana 13 po angielsku — każde okno i krok | Dell Wyse | 15 z 15, strona startowa i Dockge działają |
 | 0.6.0: aktualizacja z 0.5.0 przez `sudo if-server` → Upgrade; strona po angielsku — kopia zapasowa, Instalator aplikacji, °F, Tłumacz | Dell Wyse | zaktualizowane 3 z 3, 15 z 15, wszystko zaliczone |
-| 0.7.9: strona w przeglądarce (komputer i telefon) — logowanie PIN-em, instalacja modułów, sortowanie, widżety | serwer testowy | bez błędów; instalacja Quantum na czystym Debianie jeszcze niesprawdzona |
+| 0.7.9: strona w przeglądarce (komputer i telefon) — logowanie PIN-em, instalacja modułów, sortowanie, widżety | serwer testowy | bez błędów |
+| 0.7.9: czysta instalacja Debiana 13 i wszystkich składników, z FileBrowser Quantum | Lenovo ThinkCentre | 16 z 16 w dwóch podejściach (raz nie pobrał się obraz; ponowny Upgrade dokończył instalację) |
 
 ## Historia projektu
 

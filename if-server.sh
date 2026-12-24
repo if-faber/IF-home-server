@@ -416,6 +416,38 @@ run_sh() {
     run "$desc" bash -c "$1"
 }
 
+# pobierz_obraz <obraz> — obraz Dockera, którego jeszcze nie ma na serwerze; nieudane pobieranie ponawia
+# (razem POBIERANIE_PROBY prób). Kawałki pobrane wcześniej Docker zachowuje.
+# Przypadek: MyHome 24.12.2026, Dockge — jedna część obrazu poszła przez IPv6, „network is unreachable”.
+POBIERANIE_PROBY=3
+POBIERANIE_PRZERWA=10
+pobierz_obraz() {
+    local obraz="$1" proba
+    if docker image inspect "$obraz" >/dev/null 2>&1; then
+        return 0
+    fi
+    for (( proba = 1; proba <= POBIERANIE_PROBY; proba++ )); do
+        if [ "$proba" -gt 1 ]; then
+            warn "$(t 'Pobieranie nie powiodło się — za chwilę próba %d z %d' "$proba" "$POBIERANIE_PROBY")"
+            sleep "$POBIERANIE_PRZERWA"
+        fi
+        if run "$(t 'Pobieranie obrazu %s' "$obraz")" docker pull "$obraz"; then
+            return 0
+        fi
+    done
+    return 1
+}
+
+# pobierz_obrazy <plik compose> — wszystkie obrazy stosu, przed jego uruchomieniem.
+pobierz_obrazy() {
+    local lista obraz
+    lista="$(docker compose -f "$1" config --images 2>>"$LOG_FILE")" || return 1
+    while IFS= read -r obraz; do
+        [ -n "$obraz" ] || continue
+        pobierz_obraz "$obraz" || return 1
+    done <<< "$lista"
+}
+
 # ---------------------------------------------------------------------------
 # Upgrade: instalacja nowych, uzupełnienie niepełnych, aktualizacja przepisów
 # ---------------------------------------------------------------------------
@@ -557,6 +589,8 @@ run_upgrade() {
         printf "%s%s%s%s\n" "$GREEN" "$BOLD" "$(t 'Gotowe: zainstalowano %d z %d.' "$done_count" "${#files[@]}")" "$RESET"
     else
         printf "%s%s%s%s\n" "$RED" "$BOLD" "$(t 'Przerwano na: %s. Zainstalowano %d z %d.' "$failed" "$done_count" "${#files[@]}")" "$RESET"
+        echo "  $(t 'Często wystarczy wyjść z programu i uruchomić go jeszcze raz: sudo if-server → Upgrade.')"
+        echo "  $(t 'To, co już zainstalowane, zostanie pominięte.')"
         echo "  $(t 'Szczegóły w dzienniku: %s' "$LOG_FILE")"
     fi
     if [ "$reboot" -eq 1 ]; then
