@@ -113,6 +113,9 @@ zainstaluj() {
     chmod 644 "$LOGIND_IF"
     info "$(t 'Ustawienia klapy i bezczynności zadziałają po najbliższym ponownym uruchomieniu')"
 
+    info "$(t 'Dlaczego serwer nie zasypia: śpiący nie otworzy strony, nie poda plików i nie zrobi kopii')"
+    info "$(t 'Laptop jako serwer: po zamknięciu klapy pracuje dalej. Zostaw go podłączonego do prądu')"
+
     # Karta Wi-Fi też ma nie zasypiać: z włączonym oszczędzaniem energii serwer gubi
     # połączenia, a strony ładują się po kilka sekund. Na stałe (także po restarcie
     # i po ponownym połączeniu z siecią) i od razu.

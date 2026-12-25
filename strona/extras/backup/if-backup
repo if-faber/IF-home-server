@@ -13,6 +13,8 @@
 #
 # Przywracanie: jedna aplikacja z wybranej kopii (akcja „przywroc”); obecne dane odkładane
 # do ~/backups/przed-przywroceniem — nic nie jest kasowane.
+# Nazwy w /mnt (akcja „przywroc_nazwy”): dyski i udziały sieciowe dostają z powrotem nazwy z kopii
+# (Darek 25.12.2026), żeby działały ustawienia zrobione pod te nazwy. Pliki na dyskach nietknięte.
 #
 # Kopia: na wybranym dysku folder IF-kopie (zakładany przy pierwszej kopii, z plikiem-znacznikiem),
 # w nim kopie w folderach z datą. Kolejne kopie zajmują tylko zmiany (rsync --link-dest).
@@ -25,6 +27,7 @@
 #   {user} — twoja nazwa użytkownika
 #
 import fcntl
+import glob
 import json
 import os
 import pwd
@@ -42,9 +45,17 @@ DOBRE_FS = {"ext4", "btrfs", "xfs"}
 FS_WINDOWS = {"vfat", "exfat", "ntfs", "ntfs3"}
 
 # Części kopii (zakres) — nazwy jak na stronie.
-USTAWIENIA_SERWERA = ["/etc/samba", "/var/lib/samba", "/etc/cups"]
+USTAWIENIA_SERWERA = ["/etc/samba", "/var/lib/samba", "/etc/cups", "/etc/if-home-server"]
+# Nazwy w /mnt (Darek 25.12.2026): który dysk i który udział sieciowy jest pod jaką nazwą. Na tych nazwach stoją
+# ustawienia Quantum, Samby i aplikacji, więc po odtworzeniu serwera muszą być takie same jak były.
+# Loginy i hasła do udziałów: /etc/if-home-server/siec (wyżej), w kopii też tylko dla roota.
+FSTAB = "/etc/fstab"
+JEDNOSTKI = "/etc/systemd/system"
+HASLA_UDZIALOW = "/etc/if-home-server/siec"
+WPISY_MNT = [FSTAB, JEDNOSTKI + "/mnt-*.mount"]
 WOLUMENY_DOCKERA = "/var/lib/docker/volumes"
 MNT = "/mnt"                            # „Twoje pliki”
+PLIKI_OSOBISTE = "pliki"                # ~/pliki: Home w Quantum, foldery domowników (Darek 25.12.2026) — też „Twoje pliki”
 BLOKADA = "/run/if-backup.lock"         # jedna praca naraz (kopia albo przywracanie)
 
 FOLDER_KOPII = "IF-kopie"
@@ -62,7 +73,7 @@ class Blad(Exception):
     kod i zmienne — dla tłumaczeń (plan „Język”, Darek 11.11.2026): strona dobiera tekst po kodzie,
     polski tekst zostaje jako zapas."""
 
-    def __init__(self, tekst, kod=None, **zmienne):
+    def __init__(self, tekst, kod=None, /, **zmienne):
         super().__init__(tekst)
         self.kod = kod
         self.zmienne = zmienne
@@ -120,6 +131,14 @@ def du(sciezki, pomin=()):
         if len(czesci) == 2 and czesci[1] == "total":
             return int(czesci[0])
     return 0
+
+
+def pliki_osobiste(dom):
+    """[~/pliki] (Home w Quantum) albo [], gdy go nie ma lub leży w /mnt — wtedy i tak jest w kopii."""
+    folder = os.path.join(dom, PLIKI_OSOBISTE)
+    if not os.path.isdir(folder) or (os.path.realpath(folder) + "/").startswith(MNT + "/"):
+        return []
+    return [folder]
 
 
 def nazwa_dysku(dysk, partycja):
@@ -197,7 +216,7 @@ def skanuj(config):
     pomin = [wybrany["zamontowany"]] if wybrany and wybrany.get("zamontowany") else []
     szacunek = {
         "aplikacje": du([os.path.join(dom, "docker"), WOLUMENY_DOCKERA]),
-        "pliki": du(["/mnt"], pomin=pomin),
+        "pliki": du([MNT, *pliki_osobiste(dom)], pomin=pomin),
         "ustawienia": du(USTAWIENIA_SERWERA),
     }
 
@@ -276,8 +295,9 @@ def kopie(folder):
     return sorted(n for n in os.listdir(folder) if WZOR_KOPII.match(n) and os.path.isdir(os.path.join(folder, n)))
 
 
-def rsync(zrodlo, cel, poprzednia, wyklucz=(), postep=None):
-    """Kopia folderu (zrodlo z „/” na końcu); niezmienione pliki jako dowiązania do poprzedniej kopii."""
+def rsync(zrodlo, cel, poprzednia, wyklucz=(), postep=None, przerwij=True):
+    """Kopia folderu (zrodlo z „/” na końcu); niezmienione pliki jako dowiązania do poprzedniej kopii.
+    przerwij=False: błąd nie przerywa całej kopii, tylko wraca jako tekst (pusty = bez błędu)."""
     os.makedirs(cel, exist_ok=True)
     polecenie = ["rsync", "-aH", "--numeric-ids", "--info=progress2", "--no-inc-recursive"]
     if poprzednia and os.path.isdir(poprzednia):
@@ -298,9 +318,59 @@ def rsync(zrodlo, cel, poprzednia, wyklucz=(), postep=None):
     bledy = proces.stderr.read().decode("utf-8", "replace")
     kod = proces.wait()
     # 24 = część plików zniknęła w trakcie kopii (zwykłe przy działających programach) — nie błąd.
+    if kod not in (0, 24) and not przerwij:
+        return f"rsync {kod}: {bledy.strip().splitlines()[0] if bledy.strip() else ''}"
     if kod not in (0, 24):
         raise Blad(f"Kopiowanie {zrodlo} nie powiodło się (rsync {kod}): {bledy.strip().splitlines()[-1] if bledy.strip() else ''}",
                    "rsync_failed", zrodlo=zrodlo, kod=kod, blad=bledy.strip().splitlines()[-1] if bledy.strip() else "")
+
+
+def udzialy_w_mnt():
+    """Udziały sieciowe podłączone w /mnt (np. /mnt/siec/... z Konfiguracje → Quantum)."""
+    wynik = uruchom(["findmnt", "-J", "-l", "-o", "TARGET,FSTYPE"])
+    try:
+        punkty = json.loads(wynik.stdout or "{}").get("filesystems") or []
+    except ValueError:
+        punkty = []
+    return sorted(p["target"] for p in punkty if p["target"].startswith(MNT + "/") and p.get("fstype") in SIECIOWE_FS)
+
+
+def kopiuj_mnt(cel_kopii, roboczy, poprzednia, postep):
+    """Cały /mnt razem z udziałami sieciowymi (Darek 25.12.2026: „cały mnt”), bez dysku, na którym leżą kopie.
+    Udziały kopiowane osobno: gdy urządzenie w sieci nie odpowiada albo nie daje czytać części plików, reszta kopii
+    i tak powstaje. Zwraca listę uwag (trafia do manifest.json)."""
+    udzialy = udzialy_w_mnt()
+    wyklucz = ["/" + os.path.relpath(u, MNT) + "/" for u in udzialy]
+    if cel_kopii.startswith(MNT + "/"):
+        wyklucz.append("/" + os.path.relpath(cel_kopii, MNT) + "/")
+    rsync(MNT + "/", os.path.join(roboczy, "pliki", "mnt"), poprzednia("pliki", "mnt"), wyklucz=wyklucz, postep=postep)
+    uwagi = []
+    for udzial in udzialy:
+        sciezka = os.path.relpath(udzial, MNT)
+        blad = rsync(udzial + "/", os.path.join(roboczy, "pliki", "mnt", sciezka), poprzednia("pliki", "mnt", sciezka),
+                     postep=postep, przerwij=False)
+        if blad:
+            uwagi.append(f"{udzial}: {blad}")
+            print(f"if-backup: {udzial} skopiowany nie w całości — {blad}", file=sys.stderr)
+    return uwagi
+
+
+def kopiuj_osobiste(dom, roboczy, poprzednia, postep):
+    """Pliki osobiste z Quantum: ~/pliki → pliki/osobiste (w środku foldery kont, jak w Home)."""
+    for folder in pliki_osobiste(dom):
+        rsync(folder + "/", os.path.join(roboczy, "pliki", "osobiste"), poprzednia("pliki", "osobiste"), postep=postep)
+
+
+def kopiuj_ustawienia(roboczy, poprzednia):
+    """Ustawienia serwera: foldery z USTAWIENIA_SERWERA i wpisy, które tworzą nazwy w /mnt."""
+    cel = os.path.join(roboczy, "ustawienia")
+    for zrodlo in USTAWIENIA_SERWERA:
+        if os.path.isdir(zrodlo):
+            rsync(zrodlo + "/", os.path.join(cel, zrodlo.strip("/")), poprzednia("ustawienia", zrodlo.strip("/")))
+    for wzor in WPISY_MNT:
+        for plik in sorted(glob.glob(wzor)):
+            os.makedirs(os.path.dirname(os.path.join(cel, plik.strip("/"))), exist_ok=True)
+            shutil.copy2(plik, os.path.join(cel, plik.strip("/")))
 
 
 def docker_ids(*filtry):
@@ -396,24 +466,17 @@ def kopia(config, tylko=None):
                     rsync(zrodlo + "/", os.path.join(roboczy, "aplikacje", "wolumeny", wol), z_poprzedniej("aplikacje", "wolumeny", wol))
         zrobione += wagi["aplikacje"]
 
+    uwagi = []
     if "pliki" in czesci:
-        # Bez dysku z kopiami i bez dysków sieciowych (NAS) podpiętych w /mnt.
-        wyklucz = []
-        for linia in uruchom(["findmnt", "-rno", "TARGET,FSTYPE", "-R", MNT]).stdout.splitlines():
-            punkt, _, fs = linia.partition(" ")
-            if punkt != MNT and fs in SIECIOWE_FS:
-                wyklucz.append("/" + os.path.relpath(punkt, MNT) + "/")
-        if cel.startswith(MNT + "/"):
-            wyklucz.append("/" + os.path.relpath(cel, MNT) + "/")
-        rsync(MNT + "/", os.path.join(roboczy, "pliki", "mnt"), z_poprzedniej("pliki", "mnt"), wyklucz=wyklucz,
-              postep=lambda p: postep("pliki", p / 100, f"Twoje pliki: {p}%", "files", procent=p))
+        # Najpierw pliki osobiste: są najważniejsze, a /mnt bywa duży.
+        kopiuj_osobiste(dom, roboczy, z_poprzedniej, lambda p: postep("pliki", 0, "Twoje pliki: 0%", "files", procent=0))
+        uwagi = kopiuj_mnt(cel, roboczy, z_poprzedniej,
+                           lambda p: postep("pliki", p / 100, f"Twoje pliki: {p}%", "files", procent=p))
         zrobione += wagi["pliki"]
 
     if "ustawienia" in czesci:
         postep("ustawienia", 0, "Ustawienia serwera", "settings")
-        for zrodlo in USTAWIENIA_SERWERA:
-            if os.path.isdir(zrodlo):
-                rsync(zrodlo + "/", os.path.join(roboczy, "ustawienia", zrodlo.strip("/")), z_poprzedniej("ustawienia", zrodlo.strip("/")))
+        kopiuj_ustawienia(roboczy, z_poprzedniej)
         zrobione += wagi["ustawienia"]
 
     if "aplikacje" not in czesci:
@@ -422,7 +485,7 @@ def kopia(config, tylko=None):
     czas = int(time.time() - start)
     with open(os.path.join(roboczy, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump({"data": teraz(), "serwer": socket.gethostname(), "zakres": czesci, "rozmiar": rozmiar, "czas_s": czas,
-                   "wolumeny": wolumeny_stosow, "czesciowa": tylko or ""}, f, ensure_ascii=False, indent=2)
+                   "wolumeny": wolumeny_stosow, "czesciowa": tylko or "", "uwagi": uwagi, "dyski_mnt": opisy_dyskow()}, f, ensure_ascii=False, indent=2)
     os.rename(roboczy, os.path.join(folder, nazwa))
 
     # Liczba kopii według ustawień — osobno dla każdego rodzaju: kopie „Wszystko” i kopie każdej
@@ -456,7 +519,8 @@ def opis_kopii(folder):
         aplikacje = sorted(n for n in os.listdir(app) if os.path.isdir(os.path.join(app, n))) if os.path.isdir(app) else []
         opis.append({"nazwa": nazwa, "data": manifest.get("data"), "rozmiar": manifest.get("rozmiar"),
                      "czesciowa": manifest.get("czesciowa") or "",
-                     "aplikacje": [a for a in aplikacje if a not in NIE_ZATRZYMUJ]})
+                     "aplikacje": [a for a in aplikacje if a not in NIE_ZATRZYMUJ],
+                     "nazwy": nazwy_ze_stanem(os.path.join(folder, nazwa))})
     return opis
 
 
@@ -554,6 +618,227 @@ def przywroc_jedna(config, nazwa_kopii, stos, licznik, nr=0, ile=0):
     return odloz
 
 
+# ─── Przywracanie nazw w /mnt (dyski i udziały sieciowe) ──────────────────────
+
+NAZWA_MNT = re.compile(r"^/mnt(/[^/\x00-\x1f]+)+$")
+# Z jednostki udziału w kopii bierzemy tylko te pola — nic, co mogłoby uruchomić program.
+POLA_JEDNOSTKI = {"Description", "Wants", "After", "Before", "What", "Where", "Type", "Options", "TimeoutSec", "WantedBy"}
+
+
+def odkoduj(pole):
+    """Pole fstab: \\040 to spacja itd."""
+    return re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), pole)
+
+
+def poprawna_nazwa(sciezka):
+    return bool(NAZWA_MNT.match(sciezka)) and os.path.normpath(sciezka) == sciezka
+
+
+def wpisy_fstab(tekst):
+    """Dyski z fstab: [{uuid, cel, linia, nr}] — tylko wpisy po UUID (litery sda/sdb się zmieniają)."""
+    wpisy = []
+    for nr, linia in enumerate(tekst.splitlines()):
+        pola = linia.split()
+        if len(pola) < 4 or pola[0].startswith("#"):
+            continue
+        m = re.match(r'^(?:UUID=|/dev/disk/by-uuid/)"?([0-9A-Za-z-]+)"?$', pola[0])
+        wpisy.append({"uuid": m.group(1) if m else "", "cel": odkoduj(pola[1]), "linia": linia, "nr": nr})
+    return wpisy
+
+
+def jednostka_udzialu(plik):
+    """Udział z pliku .mount: {co, cel, haslo, tekst} albo None, gdy to nie jest zwykły udział SMB z /mnt."""
+    try:
+        with open(plik, encoding="utf-8") as f:
+            linie = f.read().splitlines()
+    except (OSError, UnicodeDecodeError):
+        return None
+    pola, tekst = {}, []
+    for linia in linie:
+        czysta = linia.strip()
+        if re.fullmatch(r"\[(Unit|Mount|Install)\]", czysta) or not czysta or czysta.startswith("#"):
+            tekst.append(czysta)
+            continue
+        klucz, znak, wartosc = czysta.partition("=")
+        if not znak or klucz not in POLA_JEDNOSTKI or czysta.endswith("\\"):
+            return None
+        pola[klucz] = wartosc
+        tekst.append(czysta)
+    cel, co = pola.get("Where", ""), pola.get("What", "").replace("%%", "%")
+    if pola.get("Type") != "cifs" or not co.startswith("//") or not poprawna_nazwa(cel):
+        return None
+    m = re.search(r"(?:^|,)credentials=([^,]+)", pola.get("Options", ""))
+    haslo = m.group(1) if m else ""
+    if haslo and os.path.dirname(haslo) != HASLA_UDZIALOW:
+        return None
+    return {"co": co, "cel": cel, "haslo": haslo, "tekst": "\n".join(tekst) + "\n"}
+
+
+def udzialy_z(folder):
+    udzialy = {}
+    for plik in sorted(glob.glob(os.path.join(glob.escape(folder), "mnt-*.mount"))):
+        udzial = jednostka_udzialu(plik)
+        if udzial:
+            udzialy[udzial["cel"]] = {**udzial, "plik": os.path.basename(plik)}
+    return udzialy
+
+
+def czytaj_tekst(plik):
+    try:
+        with open(plik, encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def opisy_dyskow():
+    """{UUID: „model rozmiar”} dysków serwera — po ludzku, żeby było wiadomo, o który dysk chodzi."""
+    try:
+        urzadzenia = json.loads(uruchom(["lsblk", "-J", "-b", "-o", "NAME,UUID,MODEL,SIZE,LABEL,TYPE"]).stdout or "{}").get("blockdevices") or []
+    except ValueError:
+        return {}
+    opisy = {}
+
+    def przejdz(u, dysk):
+        if u.get("uuid"):
+            gb = int(dysk.get("size") or 0) / 1e9
+            rozmiar = f"{gb / 1000:.0f} TB" if gb >= 950 else f"{gb:.0f} GB"
+            nazwa = " ".join(x for x in ((dysk.get("model") or "").strip(), rozmiar) if x)
+            opisy[u["uuid"]] = nazwa + (f" ({u['label']})" if u.get("label") else "")
+        for p in u.get("children") or []:
+            przejdz(p, dysk)
+
+    for d in urzadzenia:
+        przejdz(d, d)
+    return opisy
+
+
+def nazwy_w_kopii(sciezka_kopii):
+    """Nazwy zapisane w kopii: (dyski {cel: wpis fstab}, udziały {cel: jednostka})."""
+    etc = os.path.join(sciezka_kopii, "ustawienia")
+    dyski = {w["cel"]: w for w in wpisy_fstab(czytaj_tekst(etc + FSTAB)) if w["uuid"] and poprawna_nazwa(w["cel"])}
+    return dyski, udzialy_z(etc + JEDNOSTKI)
+
+
+def nazwy_ze_stanem(sciezka_kopii):
+    """Lista na stronę: co pod jaką nazwą było w kopii i jak jest teraz.
+    stan: ok — tak samo jak w kopii; inna — dysk ma teraz inną nazwę; nowa — nazwy brak; brak — dysk niepodłączony."""
+    dyski, udzialy = nazwy_w_kopii(sciezka_kopii)
+    if not dyski and not udzialy:
+        return []
+    opisy = opisy_dyskow()
+    zapisane = (czytaj_json(os.path.join(sciezka_kopii, "manifest.json")) or {}).get("dyski_mnt") or {}
+    obecne = {w["uuid"]: w["cel"] for w in wpisy_fstab(czytaj_tekst(FSTAB)) if w["uuid"]}
+    lista = []
+    for cel, w in sorted(dyski.items()):
+        teraz_ma = obecne.get(w["uuid"], "")
+        stan = "ok" if teraz_ma == cel else "brak" if w["uuid"] not in opisy else "inna" if teraz_ma else "nowa"
+        lista.append({"rodzaj": "dysk", "nazwa": cel, "opis": opisy.get(w["uuid"]) or zapisane.get(w["uuid"]) or w["uuid"],
+                      "stan": stan, "teraz": teraz_ma})
+    mam = udzialy_z(JEDNOSTKI)
+    for cel, u in sorted(udzialy.items()):
+        teraz_co = mam.get(cel, {}).get("co", "")
+        lista.append({"rodzaj": "udzial", "nazwa": cel, "opis": u["co"],
+                      "stan": "ok" if teraz_co == u["co"] else "inna" if teraz_co else "nowa", "teraz": teraz_co})
+    return lista
+
+
+def nowy_fstab(tekst, dyski):
+    """fstab z nazwami z kopii dla wybranych dysków. Zastąpione linie zostają jako komentarz."""
+    uuidy, cele = {w["uuid"] for w in dyski}, {w["cel"] for w in dyski}
+    linie = tekst.splitlines()
+    for w in wpisy_fstab(tekst):
+        if w["uuid"] in uuidy:
+            if not (w["cel"].startswith("/mnt/") or w["cel"] == PUNKT_MONTOWANIA):
+                raise Blad(f"Dysk jest teraz podpięty jako {w['cel']} — to nie jest nazwa z /mnt, nic nie zmieniam.", "names_in_use", nazwa=w["cel"])
+        elif w["cel"] in cele:
+            raise Blad(f"Nazwę {w['cel']} ma teraz inny dysk. Zaznacz także ten drugi dysk albo zmień jego nazwę w Cockpit.",
+                       "names_taken", nazwa=w["cel"])
+        else:
+            continue
+        linie[w["nr"]] = "# if-backup, przed przywróceniem nazw: " + w["linia"]
+    linie.append(f"# if-backup: nazwy dysków z kopii ({teraz()[:10]})")
+    for w in dyski:
+        pola = w["linia"].split()
+        # nofail: odpięty dysk nie może zatrzymać startu serwera.
+        if "nofail" not in pola[3].split(","):
+            pola[3] += ",nofail"
+        linie.append(" ".join(pola))
+    return "\n".join(linie) + "\n"
+
+
+def przywroc_nazwy(config, nazwa_kopii, wybrane):
+    """Nazwy dysków i udziałów z kopii. Dyski: tylko wpis w fstab, działa po ponownym uruchomieniu serwera
+    (działających aplikacji nie odcinamy od plików). Udziały sieciowe: podłączane od razu."""
+    if not WZOR_KOPII.match(nazwa_kopii or "") or not isinstance(wybrane, list) or not wybrane:
+        raise Blad("Niepoprawna kopia.", "bad_copy")
+    uuid = (czytaj_json(os.path.join(config, "backup-ustawienia.json")) or {}).get("dysk")
+    if not uuid:
+        raise Blad("Nie wybrano dysku z kopiami.", "no_copy_disk")
+    zapisz_stan(config, stan="trwa", rodzaj="przywracanie", procent=10, etap="Przywracanie nazw dysków i udziałów", etap_kod="restore_names",
+                etap_zmienne={}, start=teraz(), koniec=None, komunikat="", komunikat_kod="", zmienne={})
+    folder = os.path.join(podepnij_dysk(uuid), FOLDER_KOPII)
+    if not os.path.isfile(os.path.join(folder, ZNACZNIK)):
+        raise Blad("Na dysku nie ma kopii IF (brak znacznika).", "no_if_copies")
+    zrodlo = os.path.join(folder, nazwa_kopii)
+    dyski, udzialy = nazwy_w_kopii(zrodlo)
+    if any(n not in dyski and n not in udzialy for n in wybrane):
+        raise Blad("Tej nazwy nie ma w wybranej kopii — odśwież stronę.", "names_missing")
+    obecne = {w["uuid"]: w["cel"] for w in wpisy_fstab(czytaj_tekst(FSTAB)) if w["uuid"]}
+    do_dyskow = [dyski[n] for n in dyski if n in wybrane and obecne.get(dyski[n]["uuid"]) != n]
+    do_udzialow = [udzialy[n] for n in udzialy if n in wybrane]
+
+    # 1. Obecne wpisy odłożone — z nich można wszystko cofnąć.
+    odloz = os.path.join(katalog_domowy(config), "backups", "przed-przywroceniem", datetime.now().strftime("%Y-%m-%d_%H%M%S") + "-nazwy")
+    os.makedirs(odloz)
+    for plik in [FSTAB, *glob.glob(os.path.join(JEDNOSTKI, "mnt-*.mount"))]:
+        if os.path.isfile(plik):
+            shutil.copy2(plik, odloz)
+
+    # 2. Dyski: nowy fstab sprawdzony, zanim zastąpi obecny.
+    if do_dyskow:
+        zapisz_stan(config, procent=30)
+        nowy = FSTAB + ".if-backup"
+        with open(nowy, "w", encoding="utf-8") as f:
+            f.write(nowy_fstab(czytaj_tekst(FSTAB), do_dyskow))
+        for w in do_dyskow:
+            os.makedirs(w["cel"], exist_ok=True)
+        shutil.copymode(FSTAB, nowy)
+        # Odłączony dysk to nie błąd (nofail), dlatego liczą się tylko błędy samego zapisu.
+        sprawdzenie = uruchom(["findmnt", "--verify", "--tab-file", nowy])
+        if sprawdzenie.returncode < 0 or re.search(r"parse error at|\b[1-9]\d* parse error", sprawdzenie.stdout + sprawdzenie.stderr):
+            os.remove(nowy)
+            raise Blad("Wpisy dysków z kopii są uszkodzone — nic nie zostało zmienione.", "names_bad_fstab")
+        os.replace(nowy, FSTAB)
+        uruchom(["systemctl", "daemon-reload"])
+
+    # 3. Udziały sieciowe: login z kopii (gdy go nie ma), wpis i podłączenie.
+    uwagi = []
+    for n, u in enumerate(do_udzialow):
+        zapisz_stan(config, procent=50 + int(45 * n / len(do_udzialow)))
+        if u["haslo"] and not os.path.exists(u["haslo"]):
+            z_kopii = os.path.join(zrodlo, "ustawienia", u["haslo"].strip("/"))
+            if os.path.isfile(z_kopii) and not os.path.islink(z_kopii):
+                os.makedirs(HASLA_UDZIALOW, exist_ok=True)
+                os.chmod(HASLA_UDZIALOW, 0o700)
+                with open(os.open(u["haslo"], os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+                    f.write(czytaj_tekst(z_kopii))
+        os.makedirs(u["cel"], exist_ok=True)
+        stary = czytaj_tekst(os.path.join(JEDNOSTKI, u["plik"]))
+        if stary != u["tekst"]:
+            with open(os.path.join(JEDNOSTKI, u["plik"]), "w", encoding="utf-8") as f:
+                f.write(u["tekst"])
+        uruchom(["systemctl", "daemon-reload"])
+        uruchom(["systemctl", "enable", u["plik"]])
+        wynik = uruchom(["systemctl", "restart" if stary and stary != u["tekst"] else "start", u["plik"]])
+        if wynik.returncode != 0:
+            uwagi.append(u["cel"])
+    zapisz_stan(config, stan="gotowa", procent=100, etap="Gotowe", etap_kod="done", etap_zmienne={}, koniec=teraz(), komunikat="",
+                kopie_opis=opis_kopii(folder),
+                przywrocenie={"data": teraz(), "kopia": nazwa_kopii, "aplikacja": "nazwy dysków i udziałów", "nazwy": len(do_dyskow) + len(do_udzialow),
+                              "restart": bool(do_dyskow), "niepodlaczone": uwagi, "wynik": "ok", "odlozone": odloz})
+
+
 def z_blokada(config, rodzaj, praca):
     """Jedna praca naraz (kopia albo przywracanie); błąd opisany na stronie zamiast awarii."""
     with open(BLOKADA, "w") as blokada:
@@ -598,6 +883,8 @@ def obsluz(config):
         z_blokada(config, "kopia", lambda: kopia(config, tylko))
     elif akcja == "przywroc":
         z_blokada(config, "przywracanie", lambda: przywroc(config, zlecenie.get("kopia"), zlecenie.get("aplikacja")))
+    elif akcja == "przywroc_nazwy":
+        z_blokada(config, "przywracanie", lambda: przywroc_nazwy(config, zlecenie.get("kopia"), zlecenie.get("nazwy")))
     elif akcja:
         print(f"if-backup: nieznana akcja „{akcja}”", file=sys.stderr)
 

@@ -116,7 +116,7 @@ async function notifDismiss(ids) {
 }
 
 async function notifClearAll() {
-  const ids = (adminNotif.data?.[adminNotif.tab] || []).map((n) => n.id);
+  const ids = (adminNotif.data?.[adminNotif.tab] || []).filter((n) => !n.confirmed).map((n) => n.id);
   if (!ids.length) return;
   const ok = await ifConfirm(t("admin.notifications.clear_question", { n: ids.length }), { okLabel: t("admin.notifications.clear_all"), danger: true });
   if (ok) notifDismiss(ids);
@@ -143,6 +143,8 @@ function notifMarkSeen(kind, leaving = false) {
 
 function notifGoTo(where) {
   if (where === "quantum_disks" && typeof adminQuantum !== "undefined") adminQuantum.tab = "disks";
+  if (where === "quantum_net" && typeof adminQuantum !== "undefined") adminQuantum.tab = "net";
+  if (where === "quantum_viewer" && typeof adminQuantum !== "undefined") adminQuantum.tab = "viewer";
   if (where === "sharing" && typeof adminQuantum !== "undefined") adminQuantum.tab = "sharing";
   if (where === "samba" && typeof adminSiec !== "undefined") adminSiec.tab = "samba";
   switchTab(where === "samba" ? "siec" : "quantum");
@@ -155,7 +157,18 @@ function notifSince(iso) {
 
 // Komunikat serwera (v0.7.6): tytuł i treść z pliku języka (msg.<kod>.title / .text), zmienne w <code>,
 // żeby dało się je zaznaczyć i skopiować (np. hasło pierwszego logowania). Ważny — na czerwono.
-const NOTIF_MSG_GO = { quantum_installed: "quantum_disks", quantum_installed_nopass: "quantum_disks" };
+const NOTIF_MSG_GO = { quantum_installed: "quantum_disks", quantum_installed_nopass: "quantum_disks",
+  quantum_updated: "quantum_viewer", quantum_update_failed: "quantum_viewer", quantum_viewer_on: "quantum_viewer",
+  quantum_viewer_off: "quantum_viewer", quantum_viewer_failed: "quantum_viewer", quantum_viewer_lost: "quantum_viewer",
+  quantum_disk_lost: "quantum_disks", quantum_share_lost: "quantum_net", quantum_share_offline: "quantum_net" };
+
+// Dyski i udziały (Darek 25.12.2026): treść to napis wyniku pracy z modułu Quantum albo Samby; bez napisu — opis z serwera.
+function notifStorage(n) {
+  const v = n.vars || {};
+  const key = [`mods.quantum.job_${v.praca}`, `mods.siec.job_${v.praca}`].find((k) => IF_I18N.has(k));
+  return { text: key ? t(key, v) : v.opis_pl || "",
+    go: /samba|quantum_udzial/.test(v.rodzaj || "") ? "samba" : /siec/.test(v.rodzaj || "") ? "quantum_net" : "quantum_disks" };
+}
 
 function renderNotifMessage(n) {
   const vars = Object.fromEntries(Object.entries(n.vars || {}).map(([k, v]) => [k, `\u0000${k}\u0001`]));
@@ -163,8 +176,9 @@ function renderNotifMessage(n) {
   const vals = { ...n.vars, address: `${location.hostname}${n.vars?.port ? `:${n.vars.port}` : ""}` };
   const fillAll = (text) => escapeHtml(text).replace(/\u0000([a-z0-9_]+)\u0001/gi, (m, k) => `<code>${escapeHtml(vals[k] ?? "")}</code>`);
   const title = t(`admin.notifications.msg.${n.code}.title`, vars);
-  const lines = String(t(`admin.notifications.msg.${n.code}.text`, vars)).split("\n").filter(Boolean);
-  const go = NOTIF_MSG_GO[n.code];
+  const storage = n.code.startsWith("quantum_storage_") ? notifStorage(n) : null;
+  const lines = storage ? [storage.text] : String(t(`admin.notifications.msg.${n.code}.text`, vars)).split("\n").filter(Boolean);
+  const go = storage ? storage.go : NOTIF_MSG_GO[n.code];
   return `<div class="notif-item notif-message${n.important ? " is-important" : ""}${n.isNew ? " is-new" : ""}">
     <div class="notif-item-text">
       <span class="notif-item-icon">${uiIcon(n.important ? "warning" : "info", 22)}</span>
@@ -181,8 +195,31 @@ function renderNotifMessage(n) {
   </div>`;
 }
 
+// Fioletowe „Udziały Quantum”: aktywny link do pliku albo folderu (Darek 25.12.2026). Jest na liście aż do wygaśnięcia.
+function renderNotifLink(n) {
+  const name = n.title || String(n.path || "").split("/").filter(Boolean).pop() || n.path || "";
+  const until = n.expires ? nT("link_until", { date: IF_FORMAT.dateTime(new Date(n.expires).toISOString()) }) : nT("link_forever");
+  const meta = [n.user ? nT("shared_by", { user: n.user }) : "", escapeHtml(notifSince(n.since)), `<code>${escapeHtml(n.hostPath || n.path || "")}</code>`].filter(Boolean).join(" · ");
+  return `<div class="notif-item notif-link">
+    <div class="notif-item-text">
+      <span class="notif-item-icon">${uiIcon("link", 22)}</span>
+      <div>
+        <span class="notif-link-tag">${nT("link_tag")}</span>${n.isNew ? ` <span class="notif-new-tag">${nT("new_tag")}</span>` : ""}
+        <strong>${nT(n.kind === "folder" ? "link_folder" : "link_file", { name })}</strong>
+        <p>${until}</p>
+        <small>${meta}</small>
+      </div>
+    </div>
+    <div class="notif-item-actions">
+      <button type="button" class="button primary" data-notif-go="sharing">${nT("go_sharing")}</button>
+      ${n.confirmed ? "" : `<button type="button" class="button notif-dismiss" data-notif-dismiss="${escapeHtml(n.id)}" title="${nT("link_confirm")}" aria-label="${nT("link_confirm")}">${uiIcon("check", 16)}</button>`}
+    </div>
+  </div>`;
+}
+
 function renderNotifItem(n) {
   if (n.kind === "message") return renderNotifMessage(n);
+  if (n.link) return renderNotifLink(n);
   const isShare = n.kind === "share";
   const name = isShare ? n.name : (n.title || String(n.path || "").split("/").filter(Boolean).pop() || n.path || "");
   const title = isShare ? "share" : n.kind === "folder" ? "link_folder" : "link_file";
@@ -225,7 +262,7 @@ function renderNotificationsBody() {
     button.setAttribute("aria-pressed", String(active));
   });
   const clear = document.querySelector("[data-notif-clear]");
-  if (clear) clear.disabled = !(d?.[adminNotif.tab] || []).length;
+  if (clear) clear.disabled = !(d?.[adminNotif.tab] || []).some((n) => !n.confirmed);
   if (adminNotif.error) {
     body.innerHTML = `<div class="empty" style="color: var(--danger);">${nT("error", { message: adminNotif.error })}</div>`;
     return;

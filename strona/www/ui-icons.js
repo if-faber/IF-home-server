@@ -208,6 +208,10 @@ function backupResultDialog(s) {
     const r = s.lastRestore;
     const m = /^(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})/.exec(r.kopia || "");
     const copy = m ? `${Number(m[3])}.${m[2]}.${m[1]}, ${m[4]}:${m[5]}` : r.kopia;
+    if (r.nazwy) {
+      const notes = [r.restart ? uiT("names_restart") : "", r.niepodlaczone?.length ? uiT("names_not_connected", { names: r.niepodlaczone.join("\n") }) : ""].filter(Boolean);
+      return ifAlert([uiT("names_done", { copy, when: dt(r.data), moved: r.odlozone || "" }), ...notes].join("\n\n"), { title: uiT("done_title") });
+    }
     return ifAlert(uiT("restore_done", { app: r.wszystkie ? uiT("restore_all_apps") : r.aplikacja, copy, when: dt(r.data), moved: r.odlozone || "" }), { title: uiT("done_title") });
   }
   const message = backupMessageText(s, window.IF_MESSAGES_SECTION || "page.messages");

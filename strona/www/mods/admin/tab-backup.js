@@ -36,6 +36,7 @@ function renderBackupTab() {
         <h2>${uiIcon("refresh", 22)} ${bkT("restore_title")}</h2>
         <div id="backupProgressPrzywracanie"></div>
         <div id="restoreTool"><div class="empty">${bkT("loading")}</div></div>
+        <div id="restoreNames"></div>
       </section>
       <div class="admin-section-divider"></div>
       <section class="admin-section-card page-reset-card">
@@ -296,6 +297,7 @@ async function renderRestoreTool() {
   const list = await request("/api/tools/backup/copies").catch(() => ({ copies: [] }));
   const status = backupData?.status || {};
   const copies = [...(list.copies || [])].reverse();
+  renderRestoreNames(copies, status.state === "trwa");
   if (!copies.length) {
     box.innerHTML = `<p class="settings-note">${bkT("no_copies")}</p>`;
     return;
@@ -303,7 +305,7 @@ async function renderRestoreTool() {
   const r = status.lastRestore;
   const lastText = !r ? "" : r.wynik === "ok"
     ? `<p class="settings-note">${bkT("last_restore_ok", { app: "{app}", copy: backupCopyLabel(r.kopia), when: IF_FORMAT.dateTime(r.data), moved: "{moved}" })
-        .replace("{app}", `<strong>${escapeHtml(r.wszystkie ? t("admin.backup.all_apps") : r.aplikacja)}</strong>`)
+        .replace("{app}", `<strong>${escapeHtml(r.nazwy ? t("admin.backup.names_what") : r.wszystkie ? t("admin.backup.all_apps") : r.aplikacja)}</strong>`)
         .replace("{moved}", `<code>${escapeHtml(r.odlozone || "")}</code>`)}</p>`
     : `<p class="backup-disk-warn">${uiIcon("warning", 14)} ${bkT("last_restore_failed", { error: backupJobText(r.kod, r.zmienne, r.komunikat, "admin.backup") })}</p>`;
   box.innerHTML = `
@@ -329,6 +331,63 @@ async function renderRestoreTool() {
   fillApps();
   box.querySelector("#btnRestore").disabled = status.state === "trwa";
   box.querySelector("#btnRestore").addEventListener("click", restoreApp);
+}
+
+// Nazwy w /mnt (Darek 25.12.2026): lista „nazwa → dysk albo udział” z kopii. Zaznaczone to, co teraz jest inaczej;
+// na nazwach stoją ustawienia Quantum, Samby i aplikacji.
+function renderRestoreNames(copies, busy) {
+  const box = document.querySelector("#restoreNames");
+  if (!box) return;
+  const withNames = copies.filter((c) => (c.nazwy || []).length);
+  const head = `<h3 class="backup-step">${bkT("names_title")}</h3><p class="settings-note" style="margin:-4px 0 10px;">${bkT("names_intro")}</p>`;
+  if (!withNames.length) {
+    box.innerHTML = `${head}<p class="settings-note">${bkT("names_none")}</p>`;
+    return;
+  }
+  box.innerHTML = `${head}
+    <div class="restore-form">
+      <label>${bkT("copy")}
+        <select id="namesCopy">${withNames.map((c) => `<option value="${escapeHtml(c.nazwa)}">${escapeHtml(backupCopyLabel(c.nazwa))}</option>`).join("")}</select>
+      </label>
+    </div>
+    <div class="restore-names" id="namesList"></div>
+    <div class="backup-actions">
+      <button type="button" class="button danger" id="btnRestoreNames">${uiIcon("refresh", 16)} ${bkT("names_restore")}</button>
+    </div>`;
+  const button = box.querySelector("#btnRestoreNames");
+  const chosen = () => [...box.querySelectorAll("#namesList input:checked")].map((input) => input.value);
+  const update = () => { button.disabled = busy || !chosen().length; };
+  const fill = () => {
+    const names = withNames.find((c) => c.nazwa === box.querySelector("#namesCopy").value)?.nazwy || [];
+    box.querySelector("#namesList").innerHTML = names.map((n) => {
+      const same = n.stan === "ok";
+      return `<label class="restore-name${same ? " is-same" : ""}">
+        <input type="checkbox" value="${escapeHtml(n.nazwa)}"${same ? " disabled" : " checked"}>
+        <span><strong><code>${escapeHtml(n.nazwa)}</code></strong> ← ${escapeHtml(n.opis)}
+          <span class="${same ? "settings-note" : "backup-disk-warn"}">${bkT(`names_state_${["ok", "inna", "brak"].includes(n.stan) ? n.stan : "nowa"}`, { now: n.teraz || "" })}</span></span>
+      </label>`;
+    }).join("");
+    box.querySelectorAll("#namesList input").forEach((input) => input.addEventListener("change", update));
+    update();
+  };
+  box.querySelector("#namesCopy").addEventListener("change", fill);
+  fill();
+  button.addEventListener("click", () => restoreNames(box.querySelector("#namesCopy").value, chosen()));
+}
+
+async function restoreNames(kopia, nazwy) {
+  if (!nazwy.length) return;
+  const ok = await ifConfirm(t("admin.backup.names_confirm", { copy: backupCopyLabel(kopia), names: nazwy.join("\n") }),
+    { title: t("admin.backup.names_confirm_title"), okLabel: t("admin.backup.names_restore"), danger: true });
+  if (!ok) return;
+  try {
+    await request("/api/tools/backup/restore-names", { method: "POST", body: JSON.stringify({ kopia, nazwy }) });
+    notifyBackupStarted();
+    document.querySelector("#btnRestoreNames").disabled = true;
+    watchBackupProgress();
+  } catch (error) {
+    showToast(error.message);
+  }
 }
 
 async function restoreApp() {

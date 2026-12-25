@@ -36,15 +36,18 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
   (`install-myhome.sh`) is recognized without reinstalling anything.
 - **Backup and restore** — following the settings on the start page (disk, how often,
   how many copies); later copies take only the changes; restore all apps or just one.
+  Since 0.7.11 also personal files from Quantum and the names of disks and shares.
 - **Apps** — an installer (the compose file from the app's repository, adjusted to the server:
   data in `app-data`, a fixed version, free ports) and one-click updates: a copy, the new version,
   a check, and if something goes wrong, a return to the previous version together with its data.
 - **Configurations** (since 0.7.4) — Quantum (FileBrowser Quantum): start folder, disks, Quantum links
-  and turning them into a permanent Samba share, network shares from other devices;
+  and turning them into a permanent Samba share, network shares from other devices (since 0.7.11 they reconnect by themselves);
+  since 0.7.11 Word, Excel and PowerPoint documents open in the browser (File Viewer; needs Quantum 2.2, currently a beta);
   Samba and local network: this server's Samba accounts and shares, network devices and a Circle of home servers.
 - **Notifications** (since 0.7.5) — a paper plane next to the bell with the number of notifications; in the Admin
   panel Mail and Administrative tabs (new Quantum links, new Samba shares), a counter with manual or automatic reset.
   Since 0.7.9 also server messages, e.g. the Quantum first login details after installation (important — in red).
+  Since 0.7.11 warnings about disconnected disks and shares, and active Quantum links with their expiry date.
 - **Server always at hand** — the server does not sleep, and since 0.7.10 neither does the Wi-Fi card
   (when the server connects over Wi-Fi, Server status suggests a cable: faster and more reliable).
 - **Root account password** — optional, for emergency mode (when installing Debian we leave

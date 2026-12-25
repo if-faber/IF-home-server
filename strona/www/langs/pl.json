@@ -76,7 +76,8 @@
       "bkp_step_restore_start": "Przywracanie: {aplikacja} — uruchomienie aplikacji",
       "bkp_step_error": "Błąd",
       "session_expiring": "Sesja Zaplecza wygasa za 1 min",
-      "session_restart": "Restartuj"
+      "session_restart": "Restartuj",
+      "bkp_step_restore_names": "Przywracanie nazw dysków i udziałów"
     },
     "links": {
       "_desc": "Linki i sekcje — środek strony: kafelki linków (edytuj / usuń), menu ⚙️ na dole, podpowiedzi na pustej stronie, link otwarty wewnątrz strony.",
@@ -418,7 +419,11 @@
       "bkp_msg_no_if_copies": "Na dysku nie ma kopii IF (brak znacznika).",
       "bkp_msg_copy_no_app": "W kopii {kopia} nie ma aplikacji {aplikacja}.",
       "bkp_msg_backup_unexpected": "Kopia nie powiodła się (szczegóły: journalctl -u if-backup).",
-      "bkp_msg_restore_unexpected": "Przywracanie nie powiodło się (szczegóły: journalctl -u if-backup)."
+      "bkp_msg_restore_unexpected": "Przywracanie nie powiodło się (szczegóły: journalctl -u if-backup).",
+      "bkp_msg_names_in_use": "Dysk jest teraz podpięty jako {nazwa} — to nie jest nazwa z /mnt, nic nie zmieniam.",
+      "bkp_msg_names_taken": "Nazwę {nazwa} ma teraz inny dysk. Zaznacz także ten drugi dysk albo zmień jego nazwę w Cockpit.",
+      "bkp_msg_names_missing": "Tej nazwy nie ma w wybranej kopii — odśwież stronę.",
+      "bkp_msg_names_bad_fstab": "Wpisy dysków z kopii są uszkodzone — nic nie zostało zmienione."
     },
     "notif_preview": {
       "_desc": "Podgląd powiadomień — okienko otwierane samolocikiem obok dzwonka: rodzaj i liczba nowych powiadomień, bez szczegółów.",
@@ -527,7 +532,14 @@
       "bkp_msg_copy_no_app": "W kopii {kopia} nie ma aplikacji {aplikacja}.",
       "bkp_msg_backup_unexpected": "Kopia nie powiodła się (szczegóły: journalctl -u if-backup).",
       "bkp_msg_restore_unexpected": "Przywracanie nie powiodło się (szczegóły: journalctl -u if-backup).",
-      "restore_all_apps": "wszystkie aplikacje"
+      "restore_all_apps": "wszystkie aplikacje",
+      "bkp_msg_names_in_use": "Dysk jest teraz podpięty jako {nazwa} — to nie jest nazwa z /mnt, nic nie zmieniam.",
+      "bkp_msg_names_taken": "Nazwę {nazwa} ma teraz inny dysk. Zaznacz także ten drugi dysk albo zmień jego nazwę w Cockpit.",
+      "bkp_msg_names_missing": "Tej nazwy nie ma w wybranej kopii — odśwież stronę.",
+      "bkp_msg_names_bad_fstab": "Wpisy dysków z kopii są uszkodzone — nic nie zostało zmienione.",
+      "names_done": "Nazwy przywrócone z kopii z: {copy}\nKiedy: {when}\n\nPoprzednie wpisy (nic nie zostało usunięte):\n{moved}",
+      "names_restart": "Uruchom serwer ponownie — dopiero wtedy dyski dostaną te nazwy.",
+      "names_not_connected": "Te udziały mają już wpis, ale nie udało się ich teraz podłączyć (sprawdź, czy tamten komputer działa):\n{names}"
     },
     "not_found": {
       "_desc": "Strona 404 — zły adres albo wyłączony moduł",
@@ -799,7 +811,15 @@
       "err_language_bad_file": "To nie jest plik języka (JSON z grupami page, admin, mods).",
       "err_language_nothing_to_delete": "Ten język nie ma własnego tłumaczenia do usunięcia.",
       "err_language_delete_failed": "Nie udało się usunąć tłumaczenia.",
-      "custom_reset": "Własny wygląd odłożony do kopii — wczytuję Graphite / Amber."
+      "custom_reset": "Własny wygląd odłożony do kopii — wczytuję Graphite / Amber.",
+      "bkp_msg_names_in_use": "Dysk jest teraz podpięty jako {nazwa} — to nie jest nazwa z /mnt, nic nie zmieniam.",
+      "bkp_msg_names_taken": "Nazwę {nazwa} ma teraz inny dysk. Zaznacz także ten drugi dysk albo zmień jego nazwę w Cockpit.",
+      "bkp_msg_names_missing": "Tej nazwy nie ma w wybranej kopii — odśwież stronę.",
+      "bkp_msg_names_bad_fstab": "Wpisy dysków z kopii są uszkodzone — nic nie zostało zmienione.",
+      "names_done": "Nazwy przywrócone z kopii z: {copy}\nKiedy: {when}\n\nPoprzednie wpisy (nic nie zostało usunięte):\n{moved}",
+      "names_restart": "Uruchom serwer ponownie — dopiero wtedy dyski dostaną te nazwy.",
+      "names_not_connected": "Te udziały mają już wpis, ale nie udało się ich teraz podłączyć (sprawdź, czy tamten komputer działa):\n{names}",
+      "err_restore_no_names": "Tych nazw nie ma w tej kopii — odśwież listę kopii."
     },
     "icons": {
       "_desc": "Okienko „Lista ikon” — otwiera się z „Lista ikon” i „Wybierz ikonę” w Stronach i sekcjach.",
@@ -984,7 +1004,11 @@
       "bkp_msg_no_if_copies": "Na dysku nie ma kopii IF (brak znacznika).",
       "bkp_msg_copy_no_app": "W kopii {kopia} nie ma aplikacji {aplikacja}.",
       "bkp_msg_backup_unexpected": "Kopia nie powiodła się (szczegóły: journalctl -u if-backup).",
-      "bkp_msg_restore_unexpected": "Przywracanie nie powiodło się (szczegóły: journalctl -u if-backup)."
+      "bkp_msg_restore_unexpected": "Przywracanie nie powiodło się (szczegóły: journalctl -u if-backup).",
+      "bkp_msg_names_in_use": "Dysk jest teraz podpięty jako {nazwa} — to nie jest nazwa z /mnt, nic nie zmieniam.",
+      "bkp_msg_names_taken": "Nazwę {nazwa} ma teraz inny dysk. Zaznacz także ten drugi dysk albo zmień jego nazwę w Cockpit.",
+      "bkp_msg_names_missing": "Tej nazwy nie ma w wybranej kopii — odśwież stronę.",
+      "bkp_msg_names_bad_fstab": "Wpisy dysków z kopii są uszkodzone — nic nie zostało zmienione."
     },
     "logs": {
       "_desc": "Okienko logów — otwiera się z „Logi” w Centrum alertów.",
@@ -1311,7 +1335,23 @@
       "bkp_msg_no_if_copies": "Na dysku nie ma kopii IF (brak znacznika).",
       "bkp_msg_copy_no_app": "W kopii {kopia} nie ma aplikacji {aplikacja}.",
       "bkp_msg_backup_unexpected": "Kopia nie powiodła się (szczegóły: journalctl -u if-backup).",
-      "bkp_msg_restore_unexpected": "Przywracanie nie powiodło się (szczegóły: journalctl -u if-backup)."
+      "bkp_msg_restore_unexpected": "Przywracanie nie powiodło się (szczegóły: journalctl -u if-backup).",
+      "names_title": "Nazwy dysków i udziałów",
+      "names_intro": "Dyski i udziały sieciowe dostają takie nazwy, jakie miały w kopii. Dzięki temu działają ustawienia zrobione pod te nazwy (Quantum, Samba, aplikacje). Pliki na dyskach zostają nietknięte.",
+      "names_none": "W kopiach nie ma jeszcze zapisanych nazw. Zapisze je następna kopia z zaznaczonymi ustawieniami serwera.",
+      "names_what": "nazwy dysków i udziałów",
+      "names_restore": "Przywróć nazwy",
+      "names_state_ok": "tak samo jak w kopii",
+      "names_state_inna": "teraz jest inaczej: {now}",
+      "names_state_nowa": "teraz tej nazwy nie ma",
+      "names_state_brak": "dysk nie jest podłączony — dostanie tę nazwę, gdy go podłączysz",
+      "names_confirm": "Przywrócić te nazwy z kopii {copy}?\n\n{names}\n\nNazwy dysków zadziałają po ponownym uruchomieniu serwera, udziały sieciowe od razu. Obecne wpisy zostaną odłożone.",
+      "names_confirm_title": "Przywrócić nazwy?",
+      "bkp_step_restore_names": "Przywracanie nazw dysków i udziałów",
+      "bkp_msg_names_in_use": "Dysk jest teraz podpięty jako {nazwa} — to nie jest nazwa z /mnt, nic nie zmieniam.",
+      "bkp_msg_names_taken": "Nazwę {nazwa} ma teraz inny dysk. Zaznacz także ten drugi dysk albo zmień jego nazwę w Cockpit.",
+      "bkp_msg_names_missing": "Tej nazwy nie ma w wybranej kopii — odśwież stronę.",
+      "bkp_msg_names_bad_fstab": "Wpisy dysków z kopii są uszkodzone — nic nie zostało zmienione."
     },
     "modules": {
       "_desc": "Moduły — karta Zaplecza z kafelkami modułów (Tester portów, Tłumacz, Szybkie notatki i zainstalowane moduły) i ich włącznikami.",
@@ -1579,15 +1619,15 @@
       "mode_auto": "Auto",
       "mode_manual": "Ręczny",
       "clear_all": "Wyczyść wszystkie",
-      "clear_question": "Usunąć z listy wszystkie wpisy ({n})? Linki w Quantum i udziały Samby zostają — znikają tylko wpisy.",
+      "clear_question": "Usunąć z listy wpisy ({n})? Aktywne linki Quantum zostaną na liście aż do wygaśnięcia, tylko przestaną się liczyć jako nowe. Udziały Samby zostają — znika tylko wpis.",
       "dismiss": "Usuń wpis z listy (link i udział zostają)",
       "loading": "Pobieranie powiadomień…",
       "error": "Nie udało się pobrać powiadomień: {message}",
       "empty": "Brak powiadomień.",
       "open_cypht": "Otwórz pocztę (Cypht)",
       "mail_info": "Konta poczty do sprawdzania dodasz w Konfiguracjach, w kaflu Poczta — tego kafla jeszcze nie ma.",
-      "link_folder": "Nowy link do folderu — do decyzji: „{name}”",
-      "link_file": "Nowy link do pliku: „{name}”",
+      "link_folder": "Link do folderu „{name}” jest aktywny",
+      "link_file": "Link do pliku „{name}” jest aktywny",
       "share": "Nowy stały udział Samby: „{name}”",
       "shared_by": "Udostępnił: {user}",
       "samba_accounts": "Konto Samby: {accounts}",
@@ -1608,8 +1648,56 @@
         "quantum_installed_nopass": {
           "title": "FileBrowser Quantum zainstalowany — brak hasła pierwszego logowania",
           "text": "Adres: {address} · login: admin\nInstalator nie znalazł w logach Quantum wylosowanego hasła. Sprawdź Zaplecze → Centrum Alertów → kafelek quantum → Logi (linia „initial admin password”).\nPotem wróć do Zaplecza → Konfiguracje → Quantum → Dyski i wpisz login i hasło admina w polu „Hasło admina Quantum”."
+        },
+        "quantum_updated": {
+          "title": "Quantum zaktualizowane do wersji {wersja}",
+          "text": "Konta, udostępnienia i pliki zostały. Kopia bazy i ustawień: {kopia}."
+        },
+        "quantum_update_failed": {
+          "title": "Aktualizacja Quantum się nie udała",
+          "text": "{powod}"
+        },
+        "quantum_viewer_on": {
+          "title": "Podgląd dokumentów połączony z Quantum",
+          "text": "Dokumenty z Worda, Excela i PowerPointa otwierają się w Quantum po kliknięciu."
+        },
+        "quantum_viewer_off": {
+          "title": "Podgląd dokumentów rozłączony",
+          "text": "Dokumenty nie otwierają się już w Quantum. Połączysz je znowu w zakładce Podgląd."
+        },
+        "quantum_viewer_failed": {
+          "title": "Nie udało się zmienić połączenia z podglądem dokumentów",
+          "text": "{powod}"
+        },
+        "quantum_viewer_lost": {
+          "title": "Quantum straciło połączenie z podglądem dokumentów",
+          "text": "Dokumenty nie otworzą się po kliknięciu. Pliki są bezpieczne.\nOtwórz zakładkę Podgląd i kliknij „Połącz”. Ten komunikat zniknie sam."
+        },
+        "quantum_storage_done": {
+          "title": "Dyski i udziały: zrobione"
+        },
+        "quantum_storage_failed": {
+          "title": "Dyski i udziały: nie udało się"
+        },
+        "quantum_disk_lost": {
+          "title": "Dysk „{nazwa}” nie jest podłączony",
+          "text": "Quantum pokazuje pusty folder zamiast dysku {miejsce}. Nie wgrywaj tam plików, bo trafią na dysk systemowy.\nSprawdź, czy dysk jest podłączony do serwera. Jeśli przeniosłeś go gdzie indziej, usuń go w Quantum → Dyski."
+        },
+        "quantum_share_lost": {
+          "title": "Udział „{nazwa}” nie jest podłączony",
+          "text": "Quantum pokazuje pusty folder zamiast udziału {miejsce}. Nie wgrywaj tam plików, bo trafią na dysk systemowy.\nSprawdź, czy urządzenie jest włączone, i kliknij „Podłącz ponownie” w Udziałach sieciowych."
+        },
+        "quantum_share_offline": {
+          "title": "Udział „{nazwa}” nie odpowiada",
+          "text": "Urządzenie z udziałem {miejsce} jest wyłączone albo poza siecią. Gdy wróci, ten komunikat zniknie sam."
         }
-      }
+      },
+      "go_quantum_viewer": "Quantum → Podgląd",
+      "go_quantum_net": "Quantum → Udziały sieciowe",
+      "link_tag": "Udziały Quantum",
+      "link_until": "Wygasa: {date}.",
+      "link_forever": "Bez daty końca. Działa, dopóki go nie usuniesz.",
+      "link_confirm": "Widziałem. Link zostaje na liście, dopóki jest aktywny"
     }
   }
 }

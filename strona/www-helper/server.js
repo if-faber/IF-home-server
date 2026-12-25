@@ -1353,50 +1353,52 @@ function formatMountName(target) {
   return target || "—";
 }
 
+// Dyski serwera: systemowy („/” kontenera leży na nim) i te z /mnt (wolumen „/mnt:/host/mnt:ro,rslave”).
+// Każdy dysk raz (Darek 25.12.2026: Statystyki Live pokazywały dysk systemowy dwa razy, a innych wcale).
+// Udziałów sieciowych nie pytamy o miejsce — wyłączony komputer zatrzymałby całą listę.
+const DISK_NET_FS = /^(cifs|smb3?|nfs4?|sshfs|fuse\.sshfs|fuse\.rclone|autofs)$/;
+
 async function readDisks() {
+  let mounts;
   try {
-    const { stdout } = await execFileAsync("df", ["-k", "-P"], { timeout: 3000 });
-    const lines = stdout.trim().split(/\r?\n/).slice(1);
-    const seenFs = new Set();
-    const disks = [];
-
-    for (const line of lines) {
-      const parts = line.trim().split(/\s+/);
-      if (parts.length < 6) continue;
-      const filesystem = parts[0];
-      const total = Number(parts[1]) * 1024;
-      const used = Number(parts[2]) * 1024;
-      const available = Number(parts[3]) * 1024;
-      const percent = Number(String(parts[4]).replace("%", ""));
-      const mount = parts[5];
-
-      if (!total || total <= 0) continue;
-      // Pomiń pseudopartytycje i wirtualne systemy plików
-      if (filesystem === "tmpfs" || filesystem === "shm" || filesystem === "devtmpfs") continue;
-      if (mount.startsWith("/proc") || mount.startsWith("/sys") || mount.startsWith("/dev") || mount.startsWith("/run")) continue;
-      
-      // Pomiń wewnętrzne montowania kontenera Docker (/app/*, /etc/*)
-      if (mount.startsWith("/app/") || mount.startsWith("/etc/")) continue;
-      
-      // Deduplikacja wg urządzenia (aby ten sam dysk nie powtarzał się wielokrotnie)
-      const fsKey = filesystem.startsWith("/dev/") ? filesystem : mount;
-      if (seenFs.has(fsKey)) continue;
-      seenFs.add(fsKey);
-
-      disks.push({
-        filesystem,
-        mount: formatMountName(mount),
-        mountRoot: mount === "/" || mount === "/host/root",
-        total,
-        used,
-        available,
-        percent
-      });
-    }
-    return disks;
+    mounts = fs.readFileSync("/proc/mounts", "utf8").trim().split("\n").map((line) => {
+      const [device, mount, type] = line.split(" ").map((part) => part.replace(/\\([0-7]{3})/g, (_, code) => String.fromCharCode(parseInt(code, 8))));
+      return { device, mount, type };
+    });
   } catch {
     return [];
   }
+  const wanted = mounts.filter((m) => m.mount === "/"
+    || (m.mount.startsWith("/host/mnt/") && m.device.startsWith("/dev/") && !DISK_NET_FS.test(m.type)));
+  // Folder na dysku systemowym podpięty w /mnt to nie osobny dysk.
+  const system = mounts.find((m) => m.mount === HOST_APPS_DIR || m.mount === "/host/mnt")?.device;
+  const seen = new Set(system ? [system] : []);
+  const unique = wanted.filter((m) => m.mount === "/" || (!seen.has(m.device) && seen.add(m.device)));
+
+  const rows = await Promise.all(unique.map(async (m) => {
+    try {
+      const s = await Promise.race([
+        fs.promises.statfs(m.mount),
+        new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 3000).unref())
+      ]);
+      const total = s.blocks * s.bsize;
+      const used = (s.blocks - s.bfree) * s.bsize;
+      const available = s.bavail * s.bsize;
+      if (!total) return null;
+      return {
+        filesystem: m.device,
+        mount: formatMountName(m.mount),
+        mountRoot: m.mount === "/",
+        total,
+        used,
+        available,
+        percent: used + available > 0 ? Math.ceil((used / (used + available)) * 100) : 0
+      };
+    } catch {
+      return null; // dysk odłączony albo nie odpowiada — reszta listy zostaje
+    }
+  }));
+  return rows.filter(Boolean).sort((x, y) => Number(y.mountRoot) - Number(x.mountRoot) || x.mount.localeCompare(y.mount));
 }
 
 async function readTopProcesses() {
@@ -4411,7 +4413,21 @@ const QUANTUM_NET_GRANT_FILE = path.join(CONFIG_DIR, "quantum-siec-dostep.json")
 const QUANTUM_NET_MNT = "/mnt/siec";
 const QUANTUM_JOBS = ["quantum_home", "quantum_dysk_dodaj", "quantum_dysk_usun", "quantum_udzial", "quantum_samba_konto_dodaj",
   "quantum_samba_konto_haslo", "quantum_samba_konto_usun", "quantum_samba_udzial_wlacz", "quantum_samba_udzial_usun",
-  "quantum_siec_polacz", "quantum_siec_dodaj"];
+  "quantum_siec_polacz", "quantum_siec_dodaj", "quantum_podglad", "quantum_aktualizuj", "quantum_siec_ponow"];
+// Podgląd dokumentów (File Viewer, Darek 25.12.2026) — usługa w stosie Quantum. Zadanie if-aplikacje porównuje ją
+// ze swoim wzorem (quantum_podglad_compose), więc zmiana tutaj wymaga tej samej zmiany tam.
+const QUANTUM_VIEWER = "podglad";
+const QUANTUM_VIEWER_IMAGE = "gtstef/filebrowser:2.2.1-beta"; // do tej wersji aktualizuje zakładka Podgląd (jak QUANTUM_OBRAZ_PODGLADU)
+const QUANTUM_VIEWER_PORT = 5003;
+function quantumViewerService(dataDir) {
+  return {
+    image: "flyfishdev/file-viewer:3.4.3", container_name: "quantum-podglad", restart: "unless-stopped",
+    command: ["nginx", "-g", "load_module modules/ngx_http_js_module.so; daemon off;"],
+    ports: [`${QUANTUM_VIEWER_PORT}:8080`],
+    volumes: [`${dataDir}/${QUANTUM_VIEWER}/podglad.conf:/etc/nginx/conf.d/if-podglad.conf:ro`,
+      `${dataDir}/${QUANTUM_VIEWER}/podglad.js:/etc/nginx/if-podglad.js:ro`]
+  };
+}
 
 function quantumVolume(entry) {
   if (entry && typeof entry === "object") return { source: String(entry.source || ""), target: String(entry.target || "") };
@@ -4462,6 +4478,31 @@ function quantumDisks() {
     .map((d) => ({ id: d.id, path: String(d.sciezka || ""), source: String(d.zrodlo || ""), ownSource: String(d.zrodlo_moje || ""),
       net: d.siec && typeof d.siec === "object"
         ? { ip: String(d.siec.ip || ""), share: String(d.siec.udzial || ""), device: String(d.siec.urzadzenie || "") } : null }));
+}
+
+// Czy Quantum widzi prawdziwe dyski i udziały. Gdy dysk albo udział nie jest podłączony, w kontenerze jest pusty folder
+// z dysku systemowego: rozmiar 0, a wgrany plik trafiłby nie tam, gdzie trzeba (25.12.2026).
+// Wynik: { <id>: "ok" | "missing" (niepodłączony) | "offline" (podłączony, ale urządzenie nie odpowiada) }; null — nie wiadomo.
+async function quantumDiskHealth(container, disks) {
+  if (!disks.length || !isSafeName(container)) return {};
+  const { stdout } = await execFileAsync("docker", ["exec", container, "cat", "/proc/self/mountinfo"], { timeout: 5000 });
+  const plain = (s) => s.replace(/\\([0-7]{3})/g, (m, o) => String.fromCharCode(parseInt(o, 8)));
+  const mounts = new Map(stdout.split("\n").filter(Boolean).map((line) => {
+    const [left, right = ""] = line.split(" - ");
+    const f = left.split(" ");
+    return [plain(f[4] || ""), { root: plain(f[3] || ""), type: right.split(" ")[0] }];
+  }));
+  return Object.fromEntries(await Promise.all(disks.map(async (d) => {
+    const target = `${QUANTUM_DISKS_TARGET}/${d.id}`;
+    const mount = mounts.get(target);
+    if (!mount) return [d.id, "missing"];
+    if (!d.net) return [d.id, mount.root === d.path ? "missing" : "ok"];   // cała ścieżka z serwera = folder na dysku systemowym
+    if (!/^(cifs|smb3)$/.test(mount.type)) return [d.id, "missing"];
+    try {
+      await execFileAsync("docker", ["exec", container, "timeout", "4", "ls", target], { timeout: 6000, maxBuffer: 8 * 1024 * 1024 });
+      return [d.id, "ok"];
+    } catch { return [d.id, "offline"]; }
+  })));
 }
 
 // Urządzenia z kręgu, które mają SMB, i ich udziały (po „Połącz”).
@@ -4590,6 +4631,34 @@ async function quantumSetScopes(api, secret, login, scopes) {
   if (r.status !== 200 && r.status !== 204) throw new Error(`Quantum: zmiana dostępu konta ${login} (${r.status}).`);
 }
 
+// Wejście na podgląd jest w Quantum od 2.2; tag bez numeru (beta, latest) — zakładamy, że tak.
+function quantumHasViewerEntry(image) {
+  const m = /:v?(\d+)\.(\d+)/.exec(String(image || ""));
+  return !m || Number(m[1]) > 2 || (Number(m[1]) === 2 && Number(m[2]) >= 2);
+}
+
+// Stan zakładki Podgląd. „linked” to prawdziwe połączenie, a nie sam zapis: ustawienia Quantum wskazują viewer
+// i Quantum dostaje od niego odpowiedź. Oba pytania zadaje kontener Quantum.
+async function quantumViewerState(found, container, running) {
+  const image = String(found.service.image || "");
+  const address = String(readJsonFile(QUANTUM_DISKS_FILE)?.podglad?.adres || "");
+  const installed = Boolean(found.doc.getIn(["services", QUANTUM_VIEWER]));
+  const state = { supported: quantumHasViewerEntry(image), version: image.split(":")[1] || "", newVersion: QUANTUM_VIEWER_IMAGE.split(":")[1],
+    installed, running: false, linked: false, address, files: [] };
+  if (!installed) return state;
+  const viewer = await quantumContainer(QUANTUM_VIEWER);
+  state.running = viewer.state === "running" && !/unhealthy/.test(viewer.status);
+  if (!state.running || !running || !isSafeName(container.name)) return state;
+  const url = `http://${QUANTUM_VIEWER}:8080`;
+  try {
+    const { stdout } = await execFileAsync("docker", ["exec", container.name, "sh", "-c",
+      `grep -qF 'internalUrl: "${url}"' /home/filebrowser/data/config.yaml && echo LINKED; wget -q -T 4 -O - ${url}/hosting/discovery`], { timeout: 8000 });
+    state.files = [...stdout.matchAll(/<action [^>]*ext="([a-z0-9]+)"/g)].map((m) => m[1]);
+    state.linked = Boolean(address) && stdout.startsWith("LINKED") && state.files.length > 0;
+  } catch { /* brak odpowiedzi = nie połączone */ }
+  return state;
+}
+
 app.get("/api/quantum", requirePin, async (req, res) => {
   try {
     res.set("cache-control", "no-store");
@@ -4602,6 +4671,8 @@ app.get("/api/quantum", requirePin, async (req, res) => {
     const running = container.state === "running" && !/unhealthy/.test(container.status);
     const scan = readJsonFile(QUANTUM_SCAN_FILE) || {};
     const disks = quantumDisks();
+    const health = running ? await quantumDiskHealth(container.name, disks).catch(() => ({})) : {};
+    for (const d of disks) d.health = health[d.id] || "";
     // Dostęp kont do dysków — tylko gdy jest zapisane hasło admina Quantum i Quantum działa.
     const secret = quantumSecret();
     let users = null;
@@ -4633,7 +4704,8 @@ app.get("/api/quantum", requirePin, async (req, res) => {
         unmounted: Array.isArray(scan.niezamontowane) ? scan.niezamontowane : [] },
       passwordSet: Boolean(secret), adminLogin: secret?.user || "",
       access: users, accessError, accessErrorCode,
-      net: quantumNetDevices()
+      net: quantumNetDevices(),
+      viewer: await quantumViewerState(found, container, running)
     });
   } catch (error) {
     res.status(500).json({ ok: false, message: error.message });
@@ -4656,6 +4728,62 @@ app.post("/api/quantum/home", requirePin, async (req, res) => {
     else if (items) items.add(entry);
     else found.doc.setIn(["services", found.name, "volumes"], [entry]);
     if (!quantumRequest(res, "quantum_home", quantumJobRequest(found, "quantum_home"))) return;
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// Udziały sieciowe → „Podłącz ponownie”: udziały, które się nie podłączyły (np. przy starcie serwera).
+app.post("/api/quantum/net/retry", requirePin, (req, res) => {
+  try {
+    const found = findQuantumService();
+    if (!found) return apiError(res, 404, "quantum_not_found", "Nie znaleziono Quantum na serwerze (stos „quantum” w ~/docker/app).");
+    if (!quantumRequest(res, "quantum_siec_ponow", quantumJobRequest(found, "quantum_siec_ponow"))) return;
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// Zakładka Podgląd → „Zaktualizuj Quantum”: tylko ze starej wersji, bez wejścia na podgląd. Kopię bazy robi if-aplikacje.
+app.post("/api/quantum/update", requirePin, (req, res) => {
+  try {
+    const found = findQuantumService();
+    if (!found) return apiError(res, 404, "quantum_not_found", "Nie znaleziono Quantum na serwerze (stos „quantum” w ~/docker/app).");
+    if (!found.volumes.some((v) => v.target === QUANTUM_HOME_TARGET)) {
+      return apiError(res, 409, "quantum_home_first", "Najpierw utwórz folder Home (zakładka Home).");
+    }
+    if (quantumHasViewerEntry(found.service.image)) {
+      return apiError(res, 409, "quantum_already_new", "Quantum ma już wersję, która obsługuje podgląd.");
+    }
+    found.doc.setIn(["services", found.name, "image"], QUANTUM_VIEWER_IMAGE);
+    if (!quantumRequest(res, "quantum_aktualizuj", quantumJobRequest(found, "quantum_aktualizuj"))) return;
+    res.json({ ok: true });
+  } catch (error) {
+    res.status(500).json({ ok: false, message: error.message });
+  }
+});
+
+// Zakładka Podgląd → „Połącz” / „Połącz ponownie” / „Rozłącz”: File Viewer jako druga usługa w stosie Quantum.
+app.post("/api/quantum/viewer", requirePin, async (req, res) => {
+  try {
+    const found = findQuantumService();
+    if (!found) return apiError(res, 404, "quantum_not_found", "Nie znaleziono Quantum na serwerze (stos „quantum” w ~/docker/app).");
+    if (!found.volumes.some((v) => v.target === QUANTUM_HOME_TARGET)) {
+      return apiError(res, 409, "quantum_home_first", "Najpierw utwórz folder Home (zakładka Home).");
+    }
+    const on = req.body?.on === true;
+    if (on && !quantumHasViewerEntry(found.service.image)) {
+      return apiError(res, 409, "quantum_viewer_old", "Podgląd dokumentów wymaga Quantum 2.2 albo nowszego — najpierw zaktualizuj Quantum.");
+    }
+    if (on) {
+      const dataDir = path.join(await hostDockerDir(), "app-data", QUANTUM_STACK);
+      found.doc.setIn(["services", QUANTUM_VIEWER], found.doc.createNode(quantumViewerService(dataDir)));
+    } else {
+      found.doc.deleteIn(["services", QUANTUM_VIEWER]);
+    }
+    if (!quantumRequest(res, "quantum_podglad", quantumJobRequest(found, "quantum_podglad", { wlacz: on }))) return;
     res.json({ ok: true });
   } catch (error) {
     res.status(500).json({ ok: false, message: error.message });
@@ -4952,7 +5080,7 @@ async function quantumLinkList(found, api, container) {
     const where = quantumLinkPaths(roots, s);
     return {
       hash: String(s.hash), user: String(s.username || ""), source: String(s.source || ""), path: String(s.path || ""),
-      title: String(s.title || ""), hostPath: where?.host || "",
+      title: String(s.title || ""), hostPath: where?.host || "", expires: Number(s.expire) > 0 ? Number(s.expire) * 1000 : 0,
       folder: Boolean(where && await quantumIsDir(container, where.inside))
     };
   }));
@@ -5110,7 +5238,7 @@ const NOTIF_FILE = path.join(CONFIG_DIR, "powiadomienia.json");
 const NOTIF_KINDS = ["mail", "admin"];
 const NOTIF_MODES = ["reczny", "auto"];
 const NOTIF_CACHE_MS = 60 * 1000;
-const NOTIF_ID = /^(link|udzial|komunikat):[^\u0000-\u001f]{1,200}$/;
+const NOTIF_ID = /^(link|udzial|komunikat|stan):[^\u0000-\u001f]{1,200}$/;
 // Komunikaty serwera (v0.7.6, Darek 10.12.2026): koniec instalacji, koniec aktualizacji, później skanowanie zdjęć, OCR…
 // Każdy komunikat to plik config/komunikaty/<nazwa>.json, który dopisuje if-server (albo inna praca serwera):
 //   { "kod": "quantum_installed", "zmienne": { "login": "admin", … }, "wazne": true, "czas": "2026-12-10T…" }
@@ -5162,6 +5290,30 @@ function notifState() {
   };
 }
 
+// Ostrzeżenie „na żywo” (bez pliku): File Viewer jest zainstalowany, a Quantum nie jest z nim połączone (Darek 25.12.2026).
+// Znika samo po połączeniu. W trakcie pracy zadania i tuż po starcie kontenerów — cisza, żeby nie było fałszywego alarmu.
+// Dysk albo udział, którego Quantum teraz nie widzi — też „na żywo”.
+async function notifDisksLost(found) {
+  const disks = quantumDisks();
+  if (!found || !disks.length || (readJsonFile(APPS_STATE_FILE) || {}).stan === "trwa") return [];
+  const quantum = await quantumContainer(found.name);
+  if (quantum.state !== "running" || /unhealthy|starting/.test(quantum.status)) return [];
+  const health = await quantumDiskHealth(quantum.name, disks);
+  return disks.filter((d) => ["missing", "offline"].includes(health[d.id])).map((d) => ({
+    id: `stan:quantum-dysk-${d.id}`, kind: "message", important: true, time: "",
+    code: !d.net ? "quantum_disk_lost" : health[d.id] === "offline" ? "quantum_share_offline" : "quantum_share_lost",
+    vars: { nazwa: d.source, miejsce: d.net ? `//${d.net.device || d.net.ip}/${d.net.share}` : d.path }
+  }));
+}
+
+async function notifViewerLost(found) {
+  if (!found?.doc.getIn(["services", QUANTUM_VIEWER]) || (readJsonFile(APPS_STATE_FILE) || {}).stan === "trwa") return null;
+  const [quantum, viewer] = await Promise.all([quantumContainer(found.name), quantumContainer(QUANTUM_VIEWER)]);
+  if (quantum.state !== "running" || /unhealthy|starting/.test(quantum.status) || /starting/.test(viewer.status)) return null;
+  if ((await quantumViewerState(found, quantum, true)).linked) return null;
+  return { id: "stan:quantum-podglad", kind: "message", code: "quantum_viewer_lost", vars: {}, important: true, time: "" };
+}
+
 // Lista z serwera (Quantum + Samba); drogie (logowanie do Quantum, docker exec) — pamiętane 60 s.
 async function notifCollect() {
   const admin = notifMessages();
@@ -5171,6 +5323,11 @@ async function notifCollect() {
   }
   try {
     const found = findQuantumService();
+    const [viewer, disks] = await Promise.all([notifViewerLost(found), notifDisksLost(found)]);
+    admin.unshift(...disks, ...(viewer ? [viewer] : []));
+  } catch { /* brak Dockera albo Quantum — resztę powie Centrum Alertów */ }
+  try {
+    const found = findQuantumService();
     const secret = quantumSecret();
     if (found && secret) {
       const api = await quantumLogin(found, secret);
@@ -5178,7 +5335,7 @@ async function notifCollect() {
       const container = (await quantumContainer(found.name)).name;
       for (const l of await quantumLinkList(found, api, container)) {
         admin.push({ id: `link:${l.hash}`, kind: l.folder ? "folder" : "file", user: l.user, source: l.source,
-          path: l.path, title: l.title, hostPath: l.hostPath });
+          path: l.path, title: l.title, hostPath: l.hostPath, link: true, expires: l.expires });
       }
     }
   } catch (error) {
@@ -5211,15 +5368,19 @@ async function notifData(fresh = false) {
   const keep = (lists) => Object.fromEntries(NOTIF_KINDS.map((k) => [k, lists[k].filter((id) => ids[k].includes(id))]));
   const next = { tryb: state.tryb, widziane: keep(state.widziane), usuniete: keep(state.usuniete), pierwszy };
   if (!old || JSON.stringify(next) !== JSON.stringify(old)) writeJsonFile(NOTIF_FILE, next);
-  // Skasowane wpisy nie wracają na listę (link / udział mogą dalej istnieć).
-  const shown = Object.fromEntries(NOTIF_KINDS.map((k) => [k, data[k].filter((n) => !next.usuniete[k].includes(n.id))]));
+  // Skasowane wpisy nie wracają na listę (udział może dalej istnieć). Link z Quantum jest na liście, dopóki jest aktywny
+  // (Darek 25.12.2026): X tylko potwierdza, że admin go widział — wpis zostaje, ale nie liczy się w liczniku.
+  const active = (n) => !n.link || !n.expires || n.expires > Date.now();
+  const shown = Object.fromEntries(NOTIF_KINDS.map((k) => [k, data[k].filter(active)
+    .map((n) => (n.link ? { ...n, confirmed: next.usuniete[k].includes(n.id) } : n))
+    .filter((n) => n.link || !next.usuniete[k].includes(n.id))]));
   return { ...data, ...shown, state: next };
 }
 
 function notifCounts(data) {
   return Object.fromEntries(NOTIF_KINDS.map((k) => [k, data.state.tryb[k] === "auto"
-    ? data[k].filter((n) => !data.state.widziane[k].includes(n.id)).length
-    : data[k].length]));
+    ? data[k].filter((n) => !n.confirmed && !data.state.widziane[k].includes(n.id)).length
+    : data[k].filter((n) => !n.confirmed).length]));
 }
 
 function notifStateOrNew() {
@@ -5264,7 +5425,7 @@ app.get("/api/notifications", requirePin, async (req, res) => {
   try {
     res.set("cache-control", "no-store");
     const data = await notifData(req.query.fresh === "1");
-    const mark = (k) => data[k].map((n) => ({ ...n, isNew: !data.state.widziane[k].includes(n.id), since: data.state.pierwszy[n.id] || "" }));
+    const mark = (k) => data[k].map((n) => ({ ...n, isNew: !n.confirmed && !data.state.widziane[k].includes(n.id), since: data.state.pierwszy[n.id] || "" }));
     res.json({ ok: true, counts: notifCounts(data), modes: data.state.tryb, mail: mark("mail"), admin: mark("admin"),
       errors: data.errors, cyphtPort: cyphtPort() });
   } catch (error) {
@@ -5390,7 +5551,7 @@ app.get("/api/tools/backup/status", (req, res) => {
   // Zlecona, a serwer jeszcze nie zaczął — pokazujemy jako „trwa”, z „Czekam na serwer”.
   // Zlecenie czeka na serwer — rodzaj pracy bierzemy z karteczki, nie z poprzedniej operacji.
   const requested = readJsonFile(BACKUP_REQUEST_FILE)?.akcja;
-  const waiting = ["kopia", "przywroc"].includes(requested);
+  const waiting = ["kopia", "przywroc", "przywroc_nazwy"].includes(requested);
   res.set("cache-control", "no-store");
   res.json({
     ok: true,
@@ -5404,7 +5565,7 @@ app.get("/api/tools/backup/status", (req, res) => {
     stepVars: waiting && s.stan !== "trwa" ? {} : (s.etap_zmienne || {}),
     messageCode: s.komunikat_kod || "",
     messageVars: s.zmienne || {},
-    kind: waiting && s.stan !== "trwa" ? (requested === "przywroc" ? "przywracanie" : "kopia") : (s.rodzaj || "kopia"),
+    kind: waiting && s.stan !== "trwa" ? (requested === "kopia" ? "kopia" : "przywracanie") : (s.rodzaj || "kopia"),
     last: s.ostatnia || null,
     lastRestore: s.przywrocenie || null,
     copies: Array.isArray(s.kopie) ? s.kopie : [],
@@ -5430,6 +5591,20 @@ app.post("/api/tools/backup/restore", requirePin, (req, res) => {
   }
   if (s.stan === "trwa") return apiError(res, 409, "backup_busy", "Trwa kopia albo przywracanie — poczekaj na koniec.");
   writeJsonFile(BACKUP_REQUEST_FILE, { akcja: "przywroc", kopia, aplikacja, zlecono: new Date().toISOString() });
+  res.json({ ok: true });
+});
+
+// Nazwy dysków i udziałów w /mnt z wybranej kopii (Darek 25.12.2026) — robi serwer (akcja „przywroc_nazwy”).
+app.post("/api/tools/backup/restore-names", requirePin, (req, res) => {
+  const s = readJsonFile(BACKUP_STATE_FILE) || {};
+  const kopia = normalizeText(req.body?.kopia);
+  const known = ((s.kopie_opis || []).find((c) => c.nazwa === kopia)?.nazwy || []).map((n) => n.nazwa);
+  const nazwy = Array.isArray(req.body?.nazwy) ? req.body.nazwy : [];
+  if (!nazwy.length || !nazwy.every((n) => known.includes(n))) {
+    return apiError(res, 400, "restore_no_names", "Tych nazw nie ma w tej kopii — odśwież listę kopii.");
+  }
+  if (s.stan === "trwa") return apiError(res, 409, "backup_busy", "Trwa kopia albo przywracanie — poczekaj na koniec.");
+  writeJsonFile(BACKUP_REQUEST_FILE, { akcja: "przywroc_nazwy", kopia, nazwy, zlecono: new Date().toISOString() });
   res.json({ ok: true });
 });
 

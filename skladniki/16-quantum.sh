@@ -3,7 +3,7 @@
 # główne aplikacje paczki to strona startowa ze wszystkimi dodatkami, Dockge i Quantum).
 #
 # Instalacja fabryczna, jak na iflab 9.12.2026 (dziennik 2026-12-09-filebrowser-quantum.md):
-#   - obraz 2.1.0-stable, port 5002 (pula Administracja & Narzędzia 5000–5099),
+#   - obraz 2.2.1-beta (Darek 25.12.2026: od 2.2 Quantum ma wejście na podgląd dokumentów), port 5002 (pula Administracja & Narzędzia 5000–5099),
 #   - data/config.yaml = fabryczny plik z obrazu, bez zmian,
 #   - fabryczne źródło /srv = pusty folder app-data/quantum/files (Quantum nie widzi danych serwera).
 # Folder Home, dyski i udziały ustawia potem strona: Zaplecze → Konfiguracje → Quantum.
@@ -11,7 +11,7 @@
 NAZWA="FileBrowser Quantum"
 WERSJA=1
 
-QUANTUM_OBRAZ="gtstef/filebrowser:2.1.0-stable"
+QUANTUM_OBRAZ="gtstef/filebrowser:2.2.1-beta"
 
 # Komunikat w Zaplecze → Powiadomienia → Administracyjne (Darek 10.12.2026): dane pierwszego logowania, na czerwono
 # jako ważne. Quantum przy pierwszym starcie losuje hasło admina i wypisuje je raz w logach, np.:

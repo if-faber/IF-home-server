@@ -1,0 +1,9 @@
+[Unit]
+Description=IF-home-server: udziały sieciowe Quantum — sprawdzenie co 5 minut
+
+[Timer]
+OnBootSec=1min
+OnUnitInactiveSec=5min
+
+[Install]
+WantedBy=timers.target

@@ -36,15 +36,18 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
   (`install-myhome.sh`) jest rozpoznawany bez instalowania czegokolwiek od nowa.
 - **Kopia zapasowa i przywracanie** — według ustawień ze strony startowej (dysk, jak często,
   ile kopii); kolejne kopie zajmują tylko zmiany; przywracanie wszystkich aplikacji albo jednej.
+  Od 0.7.11 także pliki osobiste z Quantum oraz nazwy dysków i udziałów.
 - **Aplikacje** — Instalator (compose z repozytorium aplikacji dopasowany do serwera: dane
   w `app-data`, stała wersja, wolne porty) i aktualizacje jednym przyciskiem: kopia, nowa wersja,
   sprawdzenie, a przy błędzie powrót do poprzedniej wersji razem z danymi.
 - **Konfiguracje** (od 0.7.4) — Quantum (FileBrowser Quantum): folder startowy, dyski, linki
-  z Quantum i ich zamiana w stały udział Samby, udziały sieciowe z innych urządzeń;
+  z Quantum i ich zamiana w stały udział Samby, udziały sieciowe z innych urządzeń (od 0.7.11 same podłączają się ponownie);
+  od 0.7.11 podgląd dokumentów Worda, Excela i PowerPointa w przeglądarce (File Viewer; wymaga Quantum 2.2, dziś w wersji beta);
   Samba i sieć lokalna: konta i udziały Samby tego serwera, urządzenia w sieci i Krąg domowych serwerów.
 - **Powiadomienia** (od 0.7.5) — samolocik obok dzwonka z liczbą powiadomień; w Zapleczu zakładki
   Poczta i Administracyjne (nowe linki z Quantum, nowe udziały Samby), licznik z resetem ręcznym albo automatycznym.
   Od 0.7.9 także komunikaty serwera, np. dane pierwszego logowania do Quantum po instalacji (ważne — na czerwono).
+  Od 0.7.11 ostrzeżenia o odłączonych dyskach i udziałach oraz aktywne linki z Quantum z datą wygaśnięcia.
 - **Serwer zawsze pod ręką** — serwer nie zasypia, a od 0.7.10 nie zasypia też karta Wi-Fi
   (gdy serwer łączy się przez Wi-Fi, Stan serwera radzi kabel: szybszy i pewniejszy).
 - **Hasło konta root** — opcjonalnie, na tryb awaryjny (przy instalacji Debiana

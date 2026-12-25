@@ -666,6 +666,11 @@ dialog.if-confirm { width: min(440px, calc(100vw - 28px)); }
 .restore-form { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin: 10px 0; }
 .restore-form label { display: grid; gap: 4px; font-size: 12px; font-weight: 700; color: var(--muted); }
 .restore-form select { min-width: 200px; }
+.restore-names { display: grid; gap: 8px; margin: 10px 0; }
+.restore-name { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; overflow-wrap: anywhere; }
+.restore-name input { min-height: auto; margin-top: 3px; flex: none; }
+.restore-name > span > span { display: block; }
+.restore-name.is-same { opacity: .7; }
 /* Postęp kopii / przywracania — przyklejony u góry, widoczny przy przewijaniu. */
 .backup-progress-sticky { position: sticky; top: 0; z-index: 20; }
 .backup-progress-sticky:empty { display: none; }
@@ -934,6 +939,12 @@ input[role="switch"]:checked + .module-switch-track { background: var(--module-o
   background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .notif-message.is-important .notif-item-icon { color: var(--danger); }
 .notif-important-tag { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 8px; color: #fff; background: #dc2626; }
+/* Udziały Quantum — aktywne linki, na fioletowo (Darek 25.12.2026). */
+.notif-item.notif-link { border-color: color-mix(in srgb, #8b5cf6 60%, transparent); background: color-mix(in srgb, #8b5cf6 12%, transparent); }
+.notif-link .notif-item-icon { color: #a78bfa; }
+.notif-link strong { display: block; margin-top: 4px; }
+.notif-link p { margin: 4px 0 0; }
+.notif-link-tag { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 8px; color: #fff; background: #7c3aed; }
 
 /* Sortowanie modułów przeciąganiem (Darek 13.12.2026) */
 .modules-sort-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; margin: 14px 0; }

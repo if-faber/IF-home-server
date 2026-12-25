@@ -60,3 +60,12 @@
 .net-dev { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin: 0 0 10px; }
 .net-dev-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
 .net-dev-head span { color: var(--muted); }
+/* Podgląd (Darek 25.12.2026): lista sprawdzeń połączenia Quantum i File Viewer. */
+.quantum-checks { list-style: none; margin: 10px 0 14px; padding: 0; display: grid; gap: 10px; }
+.quantum-check { display: flex; align-items: flex-start; gap: 10px; color: var(--muted); }
+.quantum-check .ui-icon { flex: none; margin-top: 2px; }
+.quantum-check.is-ok .ui-icon { color: var(--module-on, #3ec46d); }
+.quantum-check.is-bad .ui-icon { color: var(--danger); }
+.quantum-check div { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.quantum-check strong { color: var(--text); }
+.quantum-viewer-actions { flex-wrap: wrap; gap: 10px; }

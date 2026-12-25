@@ -7,6 +7,7 @@
 //           cały dysk tylko do oglądania i pobierania + własny folder <dysk>/pliki/<login> z pełnymi prawami.
 //   Udziały sieciowe — udział SMB z urządzenia w kręgu (Samba i sieć lokalna) → podłączony na serwerze → źródło
 //           w Quantum dla wybranego konta (Darek 10.12.2026). Na liście Dysków na niebiesko.
+//   Podgląd — File Viewer połączony z Quantum: stan, aktualizacja Quantum, połącz / połącz ponownie / rozłącz.
 //   Udostępnianie — każdy link z Quantum (kto co udostępnia); folder → „Zmień w stały udział SMB” (net conf, jak Cockpit),
 //           potem link w Quantum znika. Pojedyncze pliki zostają tylko linkami.
 // Zmiany z restartem Quantum robi zadanie if-aplikacje (akcje quantum_*), dostęp kont — strona przez API Quantum.
@@ -17,10 +18,11 @@ const qT = (key, vars) => escapeHtml(t(`mods.quantum.${key}`, vars));
 const QUANTUM_TABS = [
   { id: "home", label: "tab_home" },
   { id: "disks", label: "tab_disks" },
+  { id: "viewer", label: "tab_viewer" },
   { id: "sharing", label: "tab_sharing" },
   { id: "net", label: "tab_net" }
 ];
-const QUANTUM_JOBS = ["quantum_home", "quantum_dysk_dodaj", "quantum_dysk_usun", "quantum_udzial", "quantum_siec_polacz", "quantum_siec_dodaj"];
+const QUANTUM_JOBS = ["quantum_home", "quantum_dysk_dodaj", "quantum_dysk_usun", "quantum_udzial", "quantum_siec_polacz", "quantum_siec_dodaj", "quantum_podglad", "quantum_aktualizuj", "quantum_siec_ponow"];
 const QUANTUM_SCAN_MAX_AGE = 5 * 60 * 1000;
 
 const adminQuantum = { tab: "home", status: null, busy: false, timer: null, scanning: false, shares: null, sambaScanning: false, netEdit: {} };
@@ -56,6 +58,9 @@ function bindQuantumTabEvents() {
     if (event.target.closest("[data-q-refresh]")) loadQuantumStatus();
     if (event.target.closest("[data-apps-cancel]")) appsCancelRequest().then(() => watchQuantumJob(false));
     if (event.target.closest("[data-q-scan]")) scanQuantumDisks();
+    if (event.target.closest("[data-q-net-retry]") && !adminQuantum.busy) startQuantumJob("/api/quantum/net/retry", {});
+    const viewer = event.target.closest("[data-q-viewer]");
+    if (viewer) quantumViewerAction(viewer.dataset.qViewer);
     const add = event.target.closest("[data-q-add]");
     if (add) addQuantumDisk(add.dataset.qAdd);
     const remove = event.target.closest("[data-q-remove]");
@@ -130,6 +135,7 @@ function renderQuantumBody() {
   }
   const content = adminQuantum.tab === "disks" ? renderQuantumDisks(s)
     : adminQuantum.tab === "home" ? renderQuantumHome(s)
+      : adminQuantum.tab === "viewer" ? renderQuantumViewer(s)
       : adminQuantum.tab === "sharing" ? renderQuantumSharing(s)
         : adminQuantum.tab === "net" ? renderQuantumNet(s)
         : `<p class="settings-note">${qT("tab_soon")}</p>`;
@@ -185,6 +191,83 @@ async function createQuantumHome() {
   const ok = await ifConfirm(t("mods.quantum.home_confirm"), { okLabel: t("mods.quantum.home_create") });
   if (!ok) return;
   await startQuantumJob("/api/quantum/home", {});
+}
+
+// ─── Podgląd (File Viewer połączony z Quantum, Darek 25.12.2026) ─────────────────────────
+// Cztery sprawdzenia i tylko te przyciski, które teraz mają sens. Wszystko bez terminala.
+
+function quantumViewerRow(ok, title, text) {
+  const mark = ok === null ? uiIcon("clock", 18) : uiIcon(ok ? "check" : "triangle-alert", 18);
+  return `<li class="quantum-check ${ok === null ? "" : ok ? "is-ok" : "is-bad"}">${mark}<div><strong>${title}</strong><span>${text}</span></div></li>`;
+}
+
+// Czy to urządzenie (nie serwer) dosięga podglądu. Strona po https nie może zapytać adresu http — wtedy bez wiersza.
+function checkQuantumViewerDevice(address) {
+  if (!address || window.location.protocol === "https:") return;
+  adminQuantum.viewerDevice = { address, ok: null };
+  const done = (ok) => {
+    if (adminQuantum.viewerDevice?.address !== address) return;
+    adminQuantum.viewerDevice = { address, ok };
+    if (adminQuantum.tab === "viewer") renderQuantumBody();
+  };
+  fetch(`${address}/`, { mode: "no-cors", cache: "no-store", signal: AbortSignal.timeout(6000) }).then(() => done(true), () => done(false));
+}
+
+function renderQuantumViewer(s) {
+  if (!s.homeSet) return `<p class="settings-note">${qT("viewer_home_first")}</p>`;
+  const v = s.viewer || {};
+  const off = adminQuantum.busy ? "disabled" : "";
+  if (v.linked && adminQuantum.viewerDevice?.address !== v.address) checkQuantumViewerDevice(v.address);
+  const device = v.linked && adminQuantum.viewerDevice?.address === v.address ? adminQuantum.viewerDevice : null;
+  const button = (action, label, primary) =>
+    `<button type="button" class="button ${primary ? "primary" : ""}" data-q-viewer="${action}" ${off}>${qT(label)}</button>`;
+  const rows = [
+    quantumViewerRow(Boolean(s.running && v.supported), "Quantum",
+      !s.running ? qT("app_stopped", { state: s.containerState || "—" }) : qT(v.supported ? "viewer_q_ok" : "viewer_q_old", { version: v.version || "—" })),
+    quantumViewerRow(Boolean(v.running), "File Viewer", qT(v.running ? "viewer_v_ok" : v.installed ? "viewer_v_stopped" : "viewer_v_none")),
+    quantumViewerRow(Boolean(v.linked), qT("viewer_link"), qT(v.linked ? "viewer_link_ok" : "viewer_link_none", { count: (v.files || []).length }))
+  ];
+  if (device) {
+    rows.push(quantumViewerRow(device.ok, qT("viewer_device"),
+      qT(device.ok === null ? "viewer_device_wait" : device.ok ? "viewer_device_ok" : "viewer_device_bad", { address: v.address })));
+  }
+  const actions = !v.supported ? button("update", "viewer_update", true)
+    : !v.linked ? button("on", "viewer_connect", true) + (v.installed ? button("off", "viewer_disconnect") : "")
+      : button("on", "viewer_reconnect") + button("off", "viewer_disconnect");
+  return `
+    <div class="hp-box quantum-home-box">
+      <h3 class="hp-card-subtitle">${uiIcon("file", 18)} ${qT("viewer_title")}</h3>
+      <ul class="quantum-checks">${rows.join("")}</ul>
+      ${v.supported ? "" : `<p class="settings-note">${qT("viewer_update_note", { version: v.newVersion || "" })}</p>`}
+      <div class="quantum-actions quantum-viewer-actions">
+        <button type="button" class="button" data-q-viewer="check" ${off}>${uiIcon("refresh", 16)} ${qT("viewer_check")}</button>
+        ${actions}
+      </div>
+    </div>
+    <ul class="quantum-points">
+      <li>${qT("viewer_point_open")}</li>
+      <li>${qT("viewer_point_read")}</li>
+      <li>${qT("viewer_point_rights")}</li>
+      <li>${qT("viewer_point_light")}</li>
+      ${(v.files || []).length ? `<li>${qT("viewer_files", { files: v.files.join(", ") })}</li>` : ""}
+    </ul>`;
+}
+
+async function quantumViewerAction(action) {
+  if (adminQuantum.busy) return;
+  adminQuantum.viewerDevice = null;
+  if (action === "check") {
+    await loadQuantumStatus();
+    showToast(t(adminQuantum.status?.viewer?.linked ? "mods.quantum.viewer_link_ok" : "mods.quantum.viewer_link_none",
+      { count: (adminQuantum.status?.viewer?.files || []).length }));
+    return;
+  }
+  const label = { update: "viewer_update", off: "viewer_disconnect", on: adminQuantum.status?.viewer?.linked ? "viewer_reconnect" : "viewer_connect" }[action];
+  if (!label) return;
+  const ok = await ifConfirm(t(`mods.quantum.viewer_confirm_${action}`), { okLabel: t(`mods.quantum.${label}`) });
+  if (!ok) return;
+  if (action === "update") await startQuantumJob("/api/quantum/update", {});
+  else await startQuantumJob("/api/quantum/viewer", { on: action === "on" });
 }
 
 // ─── Dyski ───────────────────────────────────────────────────────────────────────────
@@ -520,7 +603,7 @@ function renderQuantumNet(s) {
   const added = netDisks.length
     ? `<table class="net-table"><thead><tr><th>${qT("net_col_share")}</th><th>${qT("net_col_user")}</th><th>${qT("net_col_source")}</th><th></th></tr></thead>
       <tbody>${netDisks.map((d) => `<tr>
-        <td><b>${escapeHtml(`\\\\${d.net.device}\\${d.net.share}`)}</b></td>
+        <td><b>${escapeHtml(`\\\\${d.net.device}\\${d.net.share}`)}</b>${["missing", "offline"].includes(d.health) ? `<br><span class="quantum-bad">${uiIcon("triangle-alert", 14)} ${qT(`net_${d.health}`)}</span>` : ""}</td>
         <td>${escapeHtml(whoHas(d))}</td>
         <td>${qT("net_source", { name: d.source })}</td>
         <td><button type="button" class="button" data-q-remove="${escapeHtml(d.id)}" ${adminQuantum.busy ? "disabled" : ""}>${qT("net_remove")}</button></td>
@@ -558,6 +641,7 @@ function renderQuantumNet(s) {
     <div class="hp-box net-card quantum-disk-net">
       <h3 class="hp-card-subtitle">${uiIcon("link", 18)} ${qT("net_added_title")}</h3>
       ${added}
+      ${netDisks.some((d) => ["missing", "offline"].includes(d.health)) ? `<div class="quantum-actions"><button type="button" class="button primary" data-q-net-retry ${adminQuantum.busy ? "disabled" : ""}>${uiIcon("refresh", 16)} ${qT("net_retry")}</button></div>` : ""}
       <p class="settings-note">${qT("net_added_note")}</p>
     </div>
     <div class="hp-box net-card">

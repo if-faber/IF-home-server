@@ -1,0 +1,8 @@
+[Unit]
+Description=IF-home-server: udziały sieciowe Quantum — podłączenie tych, które się nie podłączyły
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+# {user} — twoja nazwa użytkownika.
+ExecStart=/usr/local/bin/if-aplikacje udzialy /home/{user}/docker/app-data/if-startpage/config

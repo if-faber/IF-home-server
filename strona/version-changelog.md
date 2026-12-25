@@ -5,6 +5,25 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.11 — 2026-12-25
+
+- **Konfiguracje → Quantum → Podgląd** (nowa zakładka): dokumenty Worda, Excela i PowerPointa otwierają się w przeglądarce
+  po kliknięciu w Quantum (File Viewer, tylko do oglądania). Przyciski: Zaktualizuj Quantum, Połącz, Połącz ponownie, Rozłącz,
+  Sprawdź połączenie. Podgląd wymaga Quantum 2.2, dziś w wersji próbnej (2.2.1-beta): istniejący Quantum zmienia się dopiero
+  po kliknięciu, z kopią bazy i powrotem przy błędzie; nowe serwery dostają 2.2.1-beta od razu.
+- **Udziały sieciowe w Quantum:** gdy nie podłączyły się po starcie serwera, serwer sam próbuje ponownie co 5 minut
+  (`if-udzialy.timer`); jest też przycisk „Podłącz ponownie” i znak przy udziale, który nie działa.
+- **Powiadomienia → Administracyjne:** zmiany i awarie dysków, udziałów i podglądu; fioletowe „Udziały Quantum” — aktywne linki
+  z datą wygaśnięcia, na liście aż do wygaśnięcia albo usunięcia.
+- **Kopia zapasowa:** „Twoje pliki” to teraz także pliki osobiste z Quantum (`~/pliki`) i cały `/mnt` z udziałami sieciowymi; błąd na jednym
+  udziale nie przerywa kopii. Nowe: przywracanie nazw dysków i udziałów z `/mnt`.
+- **Statystyki Live:** wolne miejsce na dyskach serwera.
+- **Kolory w Quantum:** jeden dysk fizyczny — jeden kolor, także dla dysków w sieci; kolor się nie zmienia.
+- **Zakładka Home:** poprawiony opis — folder osobisty powstaje przy założeniu konta, nie przy logowaniu.
+- **Program serwera (`if-server`):** przy Podstawach systemu wyjaśnienie, dlaczego serwer nie zasypia, także laptop z zamkniętą klapą.
+
+---
+
 ## v0.7.10 — 2026-12-24
 
 - **Tablica widżetów:** usunięte widżety Kamera (razem z połączeniem z Home Assistantem) i Strona WordPress

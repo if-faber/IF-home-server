@@ -145,6 +145,8 @@ T['Usunięto stary wpis sudo bez hasła']='Removed the old passwordless sudo ent
 T["'%s' w sudo (z hasłem użytkownika)"]="'%s' in sudo (with the user password)"
 T['Wyłączenie uśpienia i hibernacji']='Turning off sleep and hibernation'
 T['Ustawienia klapy i bezczynności zadziałają po najbliższym ponownym uruchomieniu']='Lid and idle settings take effect after the next restart'
+T['Dlaczego serwer nie zasypia: śpiący nie otworzy strony, nie poda plików i nie zrobi kopii']='Why the server never sleeps: asleep, it cannot open the page, share files or make backups'
+T['Laptop jako serwer: po zamknięciu klapy pracuje dalej. Zostaw go podłączonego do prądu']='Laptop as a server: it keeps working with the lid closed. Leave it plugged in'
 T['Wi-Fi nie zasypia (oszczędzanie energii karty wyłączone)']='Wi-Fi does not sleep (card power saving off)'
 T['serwer łączy się przez Wi-Fi — kabel będzie szybszy i pewniejszy']='the server connects over Wi-Fi — a cable will be faster and more reliable'
 T['Instalacja iw (ustawienia karty Wi-Fi)']='Installing iw (Wi-Fi card settings)'
@@ -315,8 +317,10 @@ T['Ustawienia kopii: strona startowa → Zaplecze → Kopia zapasowa']='Backup s
 T['Instalator aplikacji']='App installer'
 T['skrypt if-aplikacje']='if-aplikacje script'
 T['zadanie if-aplikacje.path']='if-aplikacje.path task'
+T['zadanie if-udzialy.timer']='if-udzialy.timer task'
 T['Python (dla Instalatora aplikacji)']='Python (for the App installer)'
 T['Instalator aplikacji: czekanie na zlecenia ze strony (if-aplikacje.path)']='App installer: waiting for requests from the page (if-aplikacje.path)'
+T['Udziały sieciowe: podłączanie po starcie serwera (if-udzialy.timer)']='Network shares: connecting after server start (if-udzialy.timer)'
 T['Instalator: strona startowa → Zaplecze → Aplikacje → Instalator']='Installer: start page → Admin panel → Apps → Installer'
 
 # --- skladniki/16-quantum.sh ---

@@ -11,7 +11,7 @@
 NAZWA="$(t 'IF-startpage (strona startowa)')"
 WERSJA=8
 
-IFSTARTPAGE_TAG="v0.7.10"
+IFSTARTPAGE_TAG="v0.7.11"
 
 ifstartpage_compose() {
     printf '%s\n' "${USER_HOME}/docker/app/if-startpage/compose.yaml"
@@ -123,6 +123,12 @@ ifstartpage_przenies() {
     info "$(t 'Stare dane zostały w %s — po sprawdzeniu strony można je usunąć' "${stare_dane}")"
 }
 
+# Strony postawione wcześniej nie widzą dysków z /mnt (Statystyki Live) — dopisuje ten wolumen, reszta bez zmian.
+ifstartpage_dopisz_mnt() {
+    grep -q ':/host/mnt' "$1" && return 0
+    sed -i 's#^\( *- \)[^ ]*:/host-apps *$#&\n\1/mnt:/host/mnt:ro,rslave#' "$1"
+}
+
 zainstaluj() {
     local compose dir data stary
     compose="$(ifstartpage_compose)"
@@ -139,6 +145,7 @@ zainstaluj() {
             stary="$(ifstartpage_etykieta com.docker.compose.project.config_files)"
             info "$(t 'Strona startowa: %s → %s' "$(ifstartpage_wersja)" "${IFSTARTPAGE_TAG}")"
             sed -i "s#\(image: *ghcr.io/if-faber/if-startpage:\)v[0-9.]*#\1${IFSTARTPAGE_TAG}#" "$stary"
+            ifstartpage_dopisz_mnt "$stary"
             pobierz_obrazy "$stary"
             run "$(t 'Aktualizacja strony startowej')" docker compose -f "$stary" up -d
         else

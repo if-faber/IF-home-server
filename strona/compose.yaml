@@ -11,7 +11,7 @@
 # od tego, jak Dockge widzi swój katalog stosów.
 services:
   if-startpage:
-    image: ghcr.io/if-faber/if-startpage:v0.7.10
+    image: ghcr.io/if-faber/if-startpage:v0.7.11
     container_name: if-startpage
     restart: unless-stopped
     ports:
@@ -31,5 +31,7 @@ services:
       # Zakładka Aktualizacje: odczyt i zapis tagów wersji w compose.yaml
       # innych stosów — dlatego cały katalog docker/app/, nie tylko ten stos.
       - /home/{user}/docker/app:/host-apps
+      # Statystyki Live: wolne miejsce na dyskach z /mnt (tylko odczyt).
+      - /mnt:/host/mnt:ro,rslave
       # Diagnostyka, Status kontenerów, Aktualizacje — wgląd w Dockera hosta.
       - /var/run/docker.sock:/var/run/docker.sock

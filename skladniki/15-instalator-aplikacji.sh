@@ -5,7 +5,8 @@
 # aplikacje-zlecenie.json w swoim folderze config; if-aplikacje.path ją zauważa i uruchamia
 # if-aplikacje.service (foldery z prawami użytkownika, sprawdzenie compose). Pliki: strona/extras/aplikacje/.
 NAZWA="$(t 'Instalator aplikacji')"
-WERSJA=1
+# WERSJA 2: if-udzialy.timer — udziały sieciowe Quantum, które nie podłączyły się przy starcie serwera, podłączają się same.
+WERSJA=2
 
 sprawdz() {
     local brak
@@ -13,6 +14,7 @@ sprawdz() {
         brak_pakietow python3
         [ -x /usr/local/bin/if-aplikacje ] || printf '%s\n' "$(t 'skrypt if-aplikacje')"
         [ "$(systemctl is-enabled if-aplikacje.path 2>/dev/null)" = "enabled" ] || printf '%s\n' "$(t 'zadanie if-aplikacje.path')"
+        [ "$(systemctl is-enabled if-udzialy.timer 2>/dev/null)" = "enabled" ] || printf '%s\n' "$(t 'zadanie if-udzialy.timer')"
     )"
     [ "$(printf '%s\n' "$brak" | grep -c .)" -lt 3 ] || return 1
     if [ -x /usr/local/bin/if-aplikacje ] \
@@ -29,7 +31,7 @@ zainstaluj() {
 
     run "$(t 'Python (dla Instalatora aplikacji)')" apt-get install -y python3
     install -m 755 "$src/if-aplikacje" /usr/local/bin/if-aplikacje
-    for plik in if-aplikacje.service if-aplikacje.path; do
+    for plik in if-aplikacje.service if-aplikacje.path if-udzialy.service if-udzialy.timer; do
         if [ ! -f "/etc/systemd/system/$plik" ]; then
             sed "s#/home/{user}/#${USER_HOME}/#" "$src/$plik" > "/etc/systemd/system/$plik"
             chmod 644 "/etc/systemd/system/$plik"
@@ -41,5 +43,6 @@ zainstaluj() {
 
     run "$(t 'Przeładowanie systemd')" systemctl daemon-reload
     run "$(t 'Instalator aplikacji: czekanie na zlecenia ze strony (if-aplikacje.path)')" systemctl enable --now if-aplikacje.path
+    run "$(t 'Udziały sieciowe: podłączanie po starcie serwera (if-udzialy.timer)')" systemctl enable --now if-udzialy.timer
     info "$(t 'Instalator: strona startowa → Zaplecze → Aplikacje → Instalator')"
 }
