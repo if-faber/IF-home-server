@@ -5,6 +5,14 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.15 — 2026-12-26
+
+- **Program serwera (`if-server`):** nie instaluje już FileBrowser Quantum. Tam, gdzie Quantum działa, zostaje bez zmian, a zakładka
+  Quantum w Zapleczu dalej go obsługuje. Koniec fałszywego „Przerwano na: FileBrowser Quantum”. Sama strona bez zmian.
+- Numer 0.7.14 pominięty.
+
+---
+
 ## v0.7.13 — 2026-12-26
 
 - **Program serwera (`if-server`):** nowa wtyczka Cockpita **Docker Compose** (cockpit-compose 1.0.1) — podgląd, uruchamianie i edycja

@@ -7,7 +7,7 @@ Dockge and the IF-startpage start page — one whole, installed together and cor
 Part of the **IdeaForge** package.
 
 **Main apps installed in the package:** the IF-startpage start page with all its add-ons,
-Dockge and FileBrowser Quantum (since 0.7.9; the first login details wait in Admin panel → Notifications).
+and Dockge. FileBrowser Quantum is no longer installed (it was in the package from 0.7.9 to 0.7.13); where it runs, it stays unchanged.
 
 - `if-server` — a program that stays on the server (`sudo if-server`): it installs, completes
   and updates all components (similar to KIAUH for Klipper).
@@ -44,7 +44,7 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
 - **Apps** — an installer (the compose file from the app's repository, adjusted to the server:
   data in `app-data`, a fixed version, free ports) and one-click updates: a copy, the new version,
   a check, and if something goes wrong, a return to the previous version together with its data.
-- **Configurations** (since 0.7.4) — Quantum (FileBrowser Quantum): start folder, disks, Quantum links
+- **Configurations** (since 0.7.4) — Quantum (if you have FileBrowser Quantum installed): start folder, disks, Quantum links
   and turning them into a permanent Samba share, network shares from other devices (since 0.7.11 they reconnect by themselves);
   since 0.7.11 Word, Excel and PowerPoint documents open in the browser (File Viewer; needs Quantum 2.2, currently a beta);
   Samba and local network: this server's Samba accounts and shares, network devices and a Circle of home servers.
@@ -68,7 +68,7 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
 | Docker | Docker from the official repository, Docker Compose |
 | Server folders | `~/docker/app`, `~/docker/app-data` and working folders |
 | Dockge | Docker Compose stack manager (port 5001) |
-| Samba | file sharing on the home network; smbclient and cifs-utils (shares from other devices in Quantum) |
+| Samba | file sharing on the home network; smbclient and cifs-utils (shares from other devices) |
 | Cockpit and plugins | server panel (port 9090), disk modules, sosreport, 45Drives (Navigator, File Sharing, Identities), Explorer, Docker Manager, Docker Compose (since 0.7.13), CTOP |
 | Charts in Cockpit | PCP — load history |
 | Unneeded services off | colord, nfs-blkmap |

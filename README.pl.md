@@ -6,8 +6,8 @@ Domowy serwer na Debianie 13 dla osób nietechnicznych: **program serwera `if-se
 Dockge i strona startowa IF-startpage — jedna całość, instalowana razem i poprawnie.**
 Część pakietu **IdeaForge**.
 
-**Główne aplikacje instalowane w paczce:** strona startowa IF-startpage ze wszystkimi dodatkami,
-Dockge i FileBrowser Quantum (od 0.7.9; dane pierwszego logowania czekają w Zapleczu → Powiadomienia).
+**Główne aplikacje instalowane w paczce:** strona startowa IF-startpage ze wszystkimi dodatkami
+i Dockge. FileBrowser Quantum nie jest już instalowany (był w paczce od 0.7.9 do 0.7.13); tam, gdzie działa, zostaje bez zmian.
 
 - `if-server` — program, który zostaje na serwerze (`sudo if-server`): instaluje, uzupełnia
   i aktualizuje wszystkie składniki (podobnie jak KIAUH dla Klippera).
@@ -44,7 +44,7 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
 - **Aplikacje** — Instalator (compose z repozytorium aplikacji dopasowany do serwera: dane
   w `app-data`, stała wersja, wolne porty) i aktualizacje jednym przyciskiem: kopia, nowa wersja,
   sprawdzenie, a przy błędzie powrót do poprzedniej wersji razem z danymi.
-- **Konfiguracje** (od 0.7.4) — Quantum (FileBrowser Quantum): folder startowy, dyski, linki
+- **Konfiguracje** (od 0.7.4) — Quantum (jeśli masz zainstalowany FileBrowser Quantum): folder startowy, dyski, linki
   z Quantum i ich zamiana w stały udział Samby, udziały sieciowe z innych urządzeń (od 0.7.11 same podłączają się ponownie);
   od 0.7.11 podgląd dokumentów Worda, Excela i PowerPointa w przeglądarce (File Viewer; wymaga Quantum 2.2, dziś w wersji beta);
   Samba i sieć lokalna: konta i udziały Samby tego serwera, urządzenia w sieci i Krąg domowych serwerów.
@@ -68,7 +68,7 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
 | Docker | Docker z oficjalnego repozytorium, Docker Compose |
 | Katalogi serwera | `~/docker/app`, `~/docker/app-data` i foldery robocze |
 | Dockge | menedżer stosów Docker Compose (port 5001) |
-| Samba | udostępnianie plików w sieci domowej; smbclient i cifs-utils (udziały z innych urządzeń w Quantum) |
+| Samba | udostępnianie plików w sieci domowej; smbclient i cifs-utils (udziały z innych urządzeń) |
 | Cockpit i wtyczki | panel serwera (port 9090), moduły dysków, sosreport, 45Drives (Navigator, File Sharing, Identities), Explorer, Docker Manager, Docker Compose (od 0.7.13), CTOP |
 | Wykresy w Cockpit | PCP — historia obciążenia |
 | Wyłączenie zbędnych usług | colord, nfs-blkmap |

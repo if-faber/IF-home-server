@@ -326,14 +326,7 @@ T['Instalator aplikacji: czekanie na zlecenia ze strony (if-aplikacje.path)']='A
 T['Udziały sieciowe: podłączanie po starcie serwera (if-udzialy.timer)']='Network shares: connecting after server start (if-udzialy.timer)'
 T['Instalator: strona startowa → Zaplecze → Aplikacje → Instalator']='Installer: start page → Admin panel → Apps → Installer'
 
-# --- skladniki/16-quantum.sh ---
-T['działający kontener quantum']='running quantum container'
-T['Utworzono compose.yaml dla Quantum']='Created compose.yaml for Quantum'
-T['compose.yaml dla Quantum już jest — zostawiam bez zmian']='compose.yaml for Quantum already exists — leaving it unchanged'
-T['Uruchomienie Quantum']='Starting Quantum'
-T['Quantum: http://<adres-serwera>:5002']='Quantum: http://<server-address>:5002'
-T['Dane pierwszego logowania do Quantum: Zaplecze → Powiadomienia → Administracyjne']='Quantum first login details: Admin panel → Notifications → Administrative'
-T['Nie znalazłem hasła pierwszego logowania w logach Quantum']='Could not find the first login password in the Quantum logs'
+# --- skladniki/13-if-startpage-strona.sh (dyski użytkowników) ---
 T['dysk na foldery użytkowników (IF-Browser)']='disk for user folders (IF-Browser)'
 T['Nie dopisałem dysków na foldery użytkowników: compose strony był zmieniony ręcznie']='Disks for user folders not added: the start page compose was changed by hand'
 T['Foldery użytkowników IF-Browser: %s']='IF-Browser user folders: %s'
