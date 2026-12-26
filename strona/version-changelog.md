@@ -5,6 +5,13 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.8.1 — 2026-12-26
+
+- **Nowa wersja instalatora i Startpage** jest widoczna w dzwonku, w Powiadomieniach → Administracyjne i jako pierwszy wiersz w Zaplecze →
+  Aplikacje → Aktualizacje: z numerem i poleceniem `sudo if-server`. Po aktualizacji programu wpisy znikają od razu.
+- Strona sprawdza nowe wydania co godzinę, a nie raz na dobę.
+- Gdy jest nowe wydanie, Startpage nie aktualizuje się osobnym przyciskiem: strona i zadania serwera muszą mieć ten sam numer.
+
 ## v0.8.0 — 2026-12-26
 
 Duża zmiana całości: pliki serwera obsługują IF-Pliki, a Dockge i FileBrowser Quantum odchodzą z paczki.

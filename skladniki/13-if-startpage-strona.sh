@@ -12,7 +12,7 @@ NAZWA="$(t 'IF-startpage (strona startowa)')"
 WERSJA=9
 # 9 (26.12.2026): dyski na foldery użytkowników IF-Plików (PLIKI_UZYTKOWNICY w compose strony).
 
-IFSTARTPAGE_TAG="v0.8.0"
+IFSTARTPAGE_TAG="v0.8.1"
 
 ifstartpage_compose() {
     printf '%s\n' "${USER_HOME}/docker/app/if-startpage/compose.yaml"

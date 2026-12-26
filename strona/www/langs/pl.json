@@ -374,6 +374,8 @@
       "srv_ram_high_message": "Zajętość pamięci RAM wynosi {percent}%",
       "srv_disk_full_title": "Brak miejsca na dysku ({mount})",
       "srv_disk_full_message": "Zajętość partycji wynosi {percent}% ({used} / {size})",
+      "srv_if_server_update_title": "Nowa wersja instalatora i Startpage: {latest}",
+      "srv_if_server_update_message": "Masz {installed}. W terminalu serwera wpisz: sudo if-server",
       "srv_updates_available_title": "Dostępne aktualizacje: {n}",
       "srv_updates_available_message": "{list}",
       "srv_system_updates_title": "Aktualizacje systemu: {n}",
@@ -1084,6 +1086,8 @@
       "srv_ram_high_message": "Zajętość pamięci RAM wynosi {percent}%",
       "srv_disk_full_title": "Brak miejsca na dysku ({mount})",
       "srv_disk_full_message": "Zajętość partycji wynosi {percent}% ({used} / {size})",
+      "srv_if_server_update_title": "Nowa wersja instalatora i Startpage: {latest}",
+      "srv_if_server_update_message": "Masz {installed}. W terminalu serwera wpisz: sudo if-server",
       "srv_updates_available_title": "Dostępne aktualizacje: {n}",
       "srv_updates_available_message": "{list}",
       "srv_system_updates_title": "Aktualizacje systemu: {n}",
@@ -1288,6 +1292,9 @@
       "tag_patch": "poprawka",
       "tag_major": "większa zmiana",
       "major_tip": "Nowa wersja w innej linii (np. 11.8 → 13.0). Przeczytaj „Co nowego”, a przy bazach danych i aplikacjach z danymi zrób najpierw kopię danych.",
+      "tag_new": "nowa",
+      "program_name": "Instalator i Startpage",
+      "program_how": "W terminalu serwera: {command}",
       "tag_current": "aktualna",
       "update_to": "Aktualizuj do {tag}",
       "undo": "Cofnij",
@@ -1799,6 +1806,10 @@
       "dismiss_message": "Usuń komunikat",
       "msg": {
         "_desc": "Komunikaty serwera (if-server): plik config/komunikaty/<nazwa>.json, kod komunikatu = klucz niżej.",
+        "program_new": {
+          "title": "Nowa wersja: {latest}",
+          "text": "Instalator i Startpage. Masz {installed}.\nW terminalu serwera wpisz: sudo if-server"
+        },
         "storage_done": {
           "title": "Dyski i udziały: zrobione"
         },

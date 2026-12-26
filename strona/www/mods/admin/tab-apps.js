@@ -293,6 +293,23 @@ function compareTagsClient(a, b) {
   return 0;
 }
 
+// Pierwszy wiersz: instalator i Startpage, jedno wydanie z jednym numerem. Aktualizuje się w terminalu serwera.
+function programRow(p, newer) {
+  if (!p.latest && !p.installed) return "";
+  const latest = !p.latest ? `<span style="color:var(--muted);">${appsT("unknown")}</span>`
+    : newer ? `<div class="upd-patch">${escapeHtml(p.latest)} <span class="upd-tag">${appsT("tag_new")}</span></div>`
+    : `<div>${escapeHtml(p.latest)}${p.installed ? ` <span class="upd-tag upd-tag-ok">${appsT("tag_current")}</span>` : ""}</div>`;
+  const news = p.latest ? ` <a href="https://github.com/if-faber/IF-home-server/blob/main/strona/version-changelog.md" target="_blank" rel="noreferrer" class="upd-link" title="${appsT("whats_new_tip")}">${uiIcon("external", 12)} ${appsT("whats_new")}</a>` : "";
+  return `
+        <tr data-program-row style="border-bottom:1px solid var(--line);">
+          <td style="padding:8px 10px;font-weight:600;">${appsT("program_name")}</td>
+          <td style="padding:8px 10px;" data-label="${appsT("col_installed")}">${escapeHtml(p.installed || "—")}</td>
+          <td style="padding:8px 10px;" data-label="${appsT("col_latest")}">${latest}${news}</td>
+          <td style="padding:8px 10px;" data-label="${appsT("col_update")}" class="upd-wide">${newer
+            ? appsT("program_how").replace("{command}", "<code>sudo if-server</code>") : `<span style="color:var(--muted);font-size:12px;">—</span>`}</td>
+        </tr>`;
+}
+
 async function loadContainers({ force = false } = {}) {
   const btn = document.querySelector("#btnRefreshContainers");
   const result = document.querySelector("#containersResult");
@@ -302,8 +319,12 @@ async function loadContainers({ force = false } = {}) {
   result.innerHTML = `<div class="empty" style="font-size:13px;">${appsT(force ? "checking_registries" : "loading_versions")}</div>`;
 
   try {
-    const data = await request(`/api/docker/versions${force ? "?refresh=1" : ""}`);
+    const [data, program] = await Promise.all([
+      request(`/api/docker/versions${force ? "?refresh=1" : ""}`),
+      request(`/api/system/if-server${force ? "?refresh=1" : ""}`).catch(() => ({}))
+    ]);
     const versions = data.versions || [];
+    const programNewer = Boolean(program.installed && program.latest && !program.upToDate);
 
     if (!versions.length) {
       result.innerHTML = `<div class="empty" style="font-size:13px;">${appsT("no_containers")}</div>`;
@@ -342,6 +363,8 @@ async function loadContainers({ force = false } = {}) {
         }
         latestCell = parts.join("") + whatsNew;
         const buttons = [];
+        // Startpage i zadania serwera muszą mieć ten sam numer: gdy jest nowe wydanie, aktualizuje je if-server.
+        if (programNewer && /(^|\/)if-startpage(:|$)/.test(v.image)) v.latestPatch = v.latestMajor = null;
         if (v.latestPatch) buttons.push(`<button type="button" class="button primary" style="font-size:12px;" data-update-app data-container="${escapeHtml(v.container)}" data-tag="${escapeHtml(v.latestPatch)}">${uiIcon("refresh", 14)} ${appsT("update_to", { tag: v.latestPatch })}</button>`);
         if (v.latestMajor) buttons.push(`<button type="button" class="button" style="font-size:12px;" data-update-app data-major="1" data-container="${escapeHtml(v.container)}" data-tag="${escapeHtml(v.latestMajor)}">${uiIcon("warning", 14)} ${appsT("update_to", { tag: v.latestMajor })}</button>`);
         if (v.backups) buttons.push(`<button type="button" class="button" style="font-size:12px;" data-compose-restore data-container="${escapeHtml(v.container)}" title="${appsT("undo_tip", { n: v.backups })}">${uiIcon("repeat", 14)} ${appsT("undo")}</button>`);
@@ -370,7 +393,7 @@ async function loadContainers({ force = false } = {}) {
               <th style="padding:8px 10px;">${appsT("col_update")}</th>
             </tr>
           </thead>
-          <tbody>${rows}</tbody>
+          <tbody>${programRow(program, programNewer)}${rows}</tbody>
         </table>
       </div>`;
 

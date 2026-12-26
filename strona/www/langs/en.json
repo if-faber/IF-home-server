@@ -361,6 +361,8 @@
       "srv_ram_high_message": "RAM usage is {percent}%",
       "srv_disk_full_title": "Low disk space ({mount})",
       "srv_disk_full_message": "Partition usage is {percent}% ({used} / {size})",
+      "srv_if_server_update_title": "New version of the installer and Startpage: {latest}",
+      "srv_if_server_update_message": "You have {installed}. In the server terminal type: sudo if-server",
       "srv_updates_available_title": "Updates available: {n}",
       "srv_updates_available_message": "{list}",
       "srv_system_updates_title": "System updates: {n}",
@@ -1055,6 +1057,8 @@
       "srv_ram_high_message": "RAM usage is {percent}%",
       "srv_disk_full_title": "Low disk space ({mount})",
       "srv_disk_full_message": "Partition usage is {percent}% ({used} / {size})",
+      "srv_if_server_update_title": "New version of the installer and Startpage: {latest}",
+      "srv_if_server_update_message": "You have {installed}. In the server terminal type: sudo if-server",
       "srv_updates_available_title": "Updates available: {n}",
       "srv_updates_available_message": "{list}",
       "srv_system_updates_title": "System updates: {n}",
@@ -1251,6 +1255,9 @@
       "tag_patch": "patch",
       "tag_major": "major change",
       "major_tip": "A new version in a different line (e.g. 11.8 → 13.0). Read “What's new”, and for databases and apps with data make a backup of the data first.",
+      "tag_new": "new",
+      "program_name": "Installer and Startpage",
+      "program_how": "In the server terminal: {command}",
       "tag_current": "up to date",
       "update_to": "Update to {tag}",
       "undo": "Undo",
@@ -1762,6 +1769,10 @@
       "dismiss_message": "Remove message",
       "msg": {
         "_desc": "Server messages (if-server): file config/komunikaty/<name>.json, message code = key below.",
+        "program_new": {
+          "title": "New version: {latest}",
+          "text": "Installer and Startpage. You have {installed}.\nIn the server terminal type: sudo if-server"
+        },
         "storage_done": {
           "title": "Disks and shares: done"
         },

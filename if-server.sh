@@ -832,6 +832,17 @@ https://github.com/if-faber/IF-home-server' "$(current_version)" "$APP_DIR" "$ST
     done
 }
 
+# Po aktualizacji programu strona ma od razu znać nowy numer, a nie dopiero po codziennym sprawdzeniu —
+# inaczej dzwonek dalej pokazywałby „Nowa wersja”. Zmienia sam numer, właściciel pliku zostaje.
+zapisz_wersje_dla_strony() {
+    local plik="$USER_HOME/docker/app-data/if-startpage/config/system-updates.json" wersja tresc
+    wersja="$(current_version)"
+    [ -f "$plik" ] && [ ! -L "$plik" ] && [[ "$wersja" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
+    tresc="$(sed -E "s/\"ifServerVersion\":\"[^\"]*\"/\"ifServerVersion\":\"$wersja\"/" "$plik")" || return 0
+    [ -n "$tresc" ] && [ "$tresc" != "$(cat "$plik")" ] && printf '%s\n' "$tresc" > "$plik"
+    return 0
+}
+
 main() {
     if [ "$(id -u)" -ne 0 ]; then
         if command -v sudo >/dev/null 2>&1; then
@@ -883,6 +894,7 @@ main() {
 
     log "=== start, wersja $(current_version), $APP_DIR, użytkownik $TARGET_USER, język $IF_LANG ==="
     check_for_update quiet
+    zapisz_wersje_dla_strony
     recognize_components
     main_menu
     log "=== koniec ==="

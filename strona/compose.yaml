@@ -11,7 +11,7 @@
 # od tego, skąd uruchamiany jest stos.
 services:
   if-startpage:
-    image: ghcr.io/if-faber/if-startpage:v0.8.0
+    image: ghcr.io/if-faber/if-startpage:v0.8.1
     container_name: if-startpage
     restart: unless-stopped
     ports:

@@ -3713,7 +3713,7 @@ function alertKey(a) {
   const v = a.vars || {};
   const event = {
     container_problem: v.state, backup_failed: v.date, backup_no_space: v.date, backup_space_stop: v.date, backup_big: v.date, backup_old: `tydzien-${Math.floor(Number(v.n) / 7)}`,
-    updates_available: v.list, system_updates: v.n, system_updates_security: `${v.n}/${v.security}`
+    updates_available: v.list, if_server_update: v.latest, system_updates: v.n, system_updates_security: `${v.n}/${v.security}`
   }[a.code];
   return [a.id, a.severity, event].filter((part) => part !== undefined && part !== "").join("|");
 }
@@ -3849,12 +3849,28 @@ app.get("/api/alerts/summary", async (req, res) => {
     }
 
     // Dostępne aktualizacje — informacja w dzwonku (nie alarm), z zapamiętanego sprawdzania.
+    // Program serwera i Startpage to jedno wydanie z jednym numerem, więc jedno powiadomienie z numerem (Darek 26.12.2026).
+    const program = ifServerUpdate();
+    if (program) {
+      alerts.push({
+        id: "if-server-update",
+        type: "updates",
+        severity: "info",
+        title: `Nowa wersja instalatora i Startpage: ${program.latest}`,
+        message: `Masz ${program.installed}. W terminalu serwera wpisz: sudo if-server`,
+        code: "if_server_update", vars: program,
+        resource: "if-server",
+        timestamp: new Date().toISOString()
+      });
+    }
+
     try {
       const cache = loadVersionsCache();
       const withUpdates = [];
       for (const c of containers.filter((item) => String(item.state).toLowerCase() === "running")) {
         const image = c.image || "";
         if (!image) continue;
+        if (program && imageWithoutTag(image) === "ghcr.io/if-faber/if-startpage") continue;
         const entry = cache.images[imageWithoutTag(image)];
         if (!entry || !Array.isArray(entry.tags)) continue;
         const lastSegment = image.split("/").pop();
@@ -3989,9 +4005,12 @@ app.get("/api/system/updates", (req, res) => {
 // system-updates.json (pole ifServerVersion), najnowszą sprawdzamy na GitHubie (tagi vX.Y.Z).
 const IF_SERVER_CACHE_KEY = "github:if-faber/IF-home-server";
 
+// Nowe wydanie ma być widać tego samego dnia, a nie po dobie, więc sprawdzamy co godzinę.
+const IF_SERVER_CACHE_MS = 60 * 60 * 1000;
+
 async function getIfServerLatest({ force = false } = {}) {
   const entry = loadVersionsCache().images[IF_SERVER_CACHE_KEY];
-  const maxAge = entry?.error ? VERSIONS_RETRY_MS : VERSIONS_CACHE_MS;
+  const maxAge = entry?.error ? VERSIONS_RETRY_MS : IF_SERVER_CACHE_MS;
   if (!force && entry && Date.now() - entry.checkedAt < maxAge) return entry;
   let tags = null;
   let error = null;
@@ -4015,6 +4034,18 @@ async function getIfServerLatest({ force = false } = {}) {
   saveVersionsCache(cache);
   return fresh;
 }
+
+// Nowsze wydanie niż zainstalowane — z pamięci, bez pytania GitHuba przy każdym odświeżeniu dzwonka.
+function ifServerUpdate() {
+  const installed = readSystemUpdates().ifServerVersion || null;
+  const tags = loadVersionsCache().images[IF_SERVER_CACHE_KEY]?.tags;
+  const latest = Array.isArray(tags) && tags.length ? tags[tags.length - 1] : null;
+  return installed && latest && compareVersionTags(latest, installed) > 0 ? { latest, installed } : null;
+}
+
+// W tle: minutę po starcie i co godzinę, więc dzwonek wie o wydaniu, nawet gdy nikt nie otwiera Statusu serwera.
+setTimeout(() => getIfServerLatest({ force: true }).catch(() => {}), 60 * 1000);
+setInterval(() => getIfServerLatest({ force: true }).catch(() => {}), IF_SERVER_CACHE_MS);
 
 app.get("/api/system/if-server", async (req, res) => {
   const installed = readSystemUpdates().ifServerVersion || null;
@@ -4832,6 +4863,9 @@ async function notifDisksLost() {
 // Lista z serwera; sprawdzanie dysków trwa, więc pamiętane 60 s.
 async function notifCollect() {
   const admin = [...await notifDisksLost().catch(() => []), ...notifMessages()];
+  // Nowe wydanie instalatora i Startpage: jeden wpis na numer, znika sam po aktualizacji (Darek 26.12.2026).
+  const program = ifServerUpdate();
+  if (program) admin.unshift({ id: `stan:wydanie-${program.latest}`, kind: "message", code: "program_new", vars: program, important: false, time: "" });
   for (const u of sambaScan().registry) {
     admin.push({ id: `udzial:${u.name.toLowerCase()}`, kind: "share", name: u.name, path: u.path, accounts: u.accounts });
   }
