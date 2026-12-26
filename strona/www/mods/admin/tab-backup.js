@@ -220,12 +220,18 @@ function renderBackupRun() {
   const when = last?.data ? IF_FORMAT.dateTime(last.data) : "";
   const lastText = !last
     ? bkT("last_none")
+    : last.wynik === "przerwana"
+      ? bkT("last_stopped", { when })
     : last.wynik === "ok"
       ? bkT("last_ok", { part: last.czesciowa ? t("admin.backup.last_part", { app: last.czesciowa }) : "", when: "{when}", size: formatGB(last.rozmiar), minutes: Math.max(1, Math.round((last.czas_s || 0) / 60)), copies: status.copies?.length || 0 }).replace("{when}", `<strong>${escapeHtml(when)}</strong>`)
       : `<span class="backup-disk-warn">${uiIcon("warning", 14)} ${bkT("last_failed", { when, error: backupJobText(last.kod, last.zmienne, last.komunikat, "admin.backup") })}</span>`;
   const running = status.state === "trwa";
+  const unfinished = status.unfinished || [];
   box.innerHTML = `
     <p class="settings-note" style="margin-top:0;">${lastText}</p>
+    ${unfinished.length && !running ? `<div class="backup-important">${uiIcon("warning", 16)}
+      <span>${bkT("unfinished", { when: unfinished.map((c) => backupCopyLabel(c.nazwa.replace(/\.w-toku$/, ""))).join(", "), size: formatGB(unfinished.reduce((sum, c) => sum + (Number(c.rozmiar) || 0), 0)) })}</span>
+      <button type="button" class="button danger" id="btnBackupClean">${uiIcon("trash", 16)} ${bkT("clean")}</button></div>` : ""}
     <div class="backup-what">
       <label class="backup-what-option"><input type="radio" name="backupWhat" value="all" checked> <strong>${bkT("everything")}</strong></label>
       <div class="backup-scope">
@@ -238,6 +244,7 @@ function renderBackupRun() {
       <label class="backup-what-option"><input type="radio" name="backupWhat" value="app"${apps.length ? "" : " disabled"}> <strong>${bkT("one_app")}</strong>
         <select id="backupApp"${apps.length ? "" : " disabled"}>${apps.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("")}</select>
       </label>
+      <div class="backup-important backup-app-note">${uiIcon("warning", 16)} <span><strong>${bkT("important")}</strong> ${bkT("app_copy_note")}</span></div>
     </div>
     <div class="backup-actions">
       <button type="button" class="primary" id="btnBackupRun"${running ? " disabled" : ""}>${uiIcon("save", 16)} ${bkT(running ? "running" : "run_now")}</button>
@@ -248,6 +255,7 @@ function renderBackupRun() {
   }));
   box.querySelector("#backupApp")?.addEventListener("change", () => { box.querySelector('input[name="backupWhat"][value="app"]').checked = true; });
   box.querySelector("#btnBackupRun").addEventListener("click", runBackupNow);
+  box.querySelector("#btnBackupClean")?.addEventListener("click", () => cleanBackup("clean"));
   updateBackupSizeNote();
 }
 
@@ -272,6 +280,37 @@ function updateBackupSizeNote() {
   note.innerHTML = total > Number(disk.wolne)
     ? `<span class="backup-disk-warn">${uiIcon("warning", 14)} ${bkT("first_too_big", { size: formatGB(total), free: formatGB(disk.wolne) })}</span>`
     : `${bkT("first_fits", { size: formatGB(total), free: formatGB(disk.wolne) })}${fitsText(fits)}.`;
+}
+
+// „Przerwij kopię” (stop) i „Wyczyść” (clean) — jedno polecenie dla serwera; gotowe kopie zostają.
+async function cleanBackup(kind) {
+  const ok = await ifConfirm(t(`admin.backup.${kind}_confirm`), { title: t(`admin.backup.${kind}_title`), okLabel: t(`admin.backup.${kind}`), danger: true });
+  if (!ok) return;
+  try {
+    await request("/api/tools/backup/clean", { method: "POST" });
+    showToast(t(`admin.backup.${kind}_sent`));
+    if (kind === "clean") waitForClean();
+    else watchBackupProgress();
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
+// Czyszczenie bywa krótsze niż odstęp odświeżania — czekamy, aż serwer potwierdzi, że pozostałości nie ma.
+async function waitForClean() {
+  const button = document.querySelector("#btnBackupClean");
+  if (button) button.disabled = true;
+  for (let i = 0; i < 150; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    if (!document.querySelector("#backupRun")) return;
+    const s = await request("/api/tools/backup/status").catch(() => null);
+    if (s && s.state !== "trwa" && !s.unfinished?.length) {
+      showToast(t("admin.backup.cleaned", { free: formatGB(s.free) }));
+      return renderBackupPanels();
+    }
+  }
+  showToast(t("admin.backup.clean_no_answer"));
+  renderBackupPanels();
 }
 
 async function runBackupNow() {
@@ -302,6 +341,9 @@ async function renderRestoreTool() {
     box.innerHTML = `<p class="settings-note">${bkT("no_copies")}</p>`;
     return;
   }
+  // Pełne kopie osobno, kopie pojedynczych aplikacji pod nimi (Darek 26.12.2026).
+  const option = (c) => `<option value="${escapeHtml(c.nazwa)}">${escapeHtml(backupCopyLabel(c.nazwa))}${c.czesciowa ? bkT("copy_only", { app: c.czesciowa }) : ""}${c.rozmiar ? ` — ${formatGB(c.rozmiar)}` : ""}</option>`;
+  const group = (label, list) => (list.length ? `<optgroup label="${bkT(label)} (${list.length})">${list.map(option).join("")}</optgroup>` : "");
   const r = status.lastRestore;
   const lastText = !r ? "" : r.wynik === "ok"
     ? `<p class="settings-note">${bkT("last_restore_ok", { app: "{app}", copy: backupCopyLabel(r.kopia), when: IF_FORMAT.dateTime(r.data), moved: "{moved}" })
@@ -312,7 +354,7 @@ async function renderRestoreTool() {
     <p class="settings-note" style="margin-top:0;">${bkT("restore_intro").replace("{folder}", "<code>~/backups/przed-przywroceniem</code>")}</p>
     <div class="restore-form">
       <label>${bkT("copy")}
-        <select id="restoreCopy">${copies.map((c) => `<option value="${escapeHtml(c.nazwa)}">${escapeHtml(backupCopyLabel(c.nazwa))}${c.czesciowa ? bkT("copy_only", { app: c.czesciowa }) : ""}${c.rozmiar ? ` — ${formatGB(c.rozmiar)}` : ""}</option>`).join("")}</select>
+        <select id="restoreCopy">${group("copies_full", copies.filter((c) => !c.czesciowa))}${group("copies_apps", copies.filter((c) => c.czesciowa))}</select>
       </label>
       <label>${bkT("what_restore")}
         <select id="restoreApp"></select>
@@ -438,10 +480,12 @@ async function watchBackupProgress() {
     const restore = s.kind === "przywracanie";
     const bar = running ? `
       <div class="backup-progress-box">
-        <strong>${bkT(restore ? "progress_restore" : "progress_backup", { percent: s.percent })}</strong> <span class="settings-note">${escapeHtml(backupStepText(s, "admin.backup"))}</span>
+        <strong>${bkT(restore ? "progress_restore" : s.kind === "czyszczenie" ? "progress_clean" : "progress_backup", { percent: s.percent })}</strong> <span class="settings-note">${escapeHtml(backupStepText(s, "admin.backup"))}</span>
         <span class="backup-progress"><span style="width:${s.percent}%"></span></span>
+        ${s.canStop && s.kind === "kopia" ? `<button type="button" class="button danger" data-backup-stop${["stopping", "cleaning"].includes(s.stepCode) ? " disabled" : ""}>${uiIcon("close", 16)} ${bkT("stop")}</button>` : ""}
       </div>` : "";
     boxKopia.innerHTML = running && !restore ? bar : "";
+    boxKopia.querySelector("[data-backup-stop]")?.addEventListener("click", () => cleanBackup("stop"));
     boxPrzywracanie.innerHTML = running && restore ? bar : "";
     if (backupProgressWasRunning && !running) {
       renderBackupPanels();

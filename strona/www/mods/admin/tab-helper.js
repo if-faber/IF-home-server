@@ -98,7 +98,6 @@ function renderHelperTab() {
         <form id="settingsSecurityForm" class="admin-form-panel hp-box settings-card">
           <h3 class="hp-card-title">${uiIcon("shield", 22)} ${gT("security_title")}</h3>
           <div class="admin-form-grid">
-            <label>${gT("new_pin")}<input id="settingNewPin" type="password" inputmode="numeric" autocomplete="new-password" placeholder="${gT("new_pin_placeholder")}"></label>
             <label><span class="field-title">${gT("auto_logout")} ${infoTip(t("admin.general.auto_logout_tip"))}</span>
               <select id="settingAutoLogout">
                 ${[10, 15, 30, 45, 60].map((n) => autoLogoutOption(n, gT("after_minutes", { n }))).join("")}
@@ -276,9 +275,8 @@ async function loadLanguageChoices() {
 
 // Zapis jednego kafla: serwer trzyma ustawienia w jednym pliku, więc wysyłamy całość z podmienionymi polami kafla.
 async function putSettings(changes) {
-  const { newPin, logoData, backgroundData, ...fields } = changes;
+  const { logoData, backgroundData, ...fields } = changes;
   const body = { ...state.settings, ...fields };
-  if (newPin) body.newPin = newPin;
   if (logoData) body.logoData = logoData;
   if (backgroundData) body.backgroundData = backgroundData;
   const data = await request("/api/dashboard/settings", { method: "PUT", body: JSON.stringify(body) });
@@ -349,19 +347,11 @@ async function saveSiteCard(e) {
 async function saveSecurityCard(e) {
   e.preventDefault();
   const changes = {
-    newPin: document.querySelector("#settingNewPin").value.trim(),
     autoLogoutMinutes: Number(document.querySelector("#settingAutoLogout").value)
   };
   try {
     await putSettings(changes);
     try { localStorage.setItem("ifs.autoLogoutMinutes", String(changes.autoLogoutMinutes)); } catch {}
-    // Po zmianie PIN-u wylogowanie — logujesz się od nowa nowym PIN-em. Inaczej
-    // przeglądarka wysyłałaby stary PIN i serwer odrzucałby kolejne zapisy.
-    if (changes.newPin) {
-      logoutAdmin();
-      showToast(t("admin.messages.pin_changed"));
-      return;
-    }
     showToast(t("admin.messages.settings_saved"));
   } catch (error) {
     showToast(error.message);

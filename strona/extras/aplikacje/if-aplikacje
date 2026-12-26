@@ -27,10 +27,12 @@
 #   {user} — twoja nazwa użytkownika
 #
 import colorsys
+import concurrent.futures
 import fcntl
 import hashlib
 import json
 import os
+import grp
 import pwd
 import re
 import shutil
@@ -1225,13 +1227,45 @@ def samba_rejestr():
     return wynik
 
 
+def folder_stan(sciezka):
+    """Czy udział ma co pokazać: „ok”, „brak_dysku” (miejsce dysku z /etc/fstab, który nie jest podłączony), „brak_folderu”."""
+    punkty = []
+    try:
+        with open("/etc/fstab", encoding="utf-8") as f:
+            for linia in f:
+                pola = linia.split()
+                if len(pola) >= 2 and not pola[0].startswith("#") and pola[1].startswith("/") and pola[1] != "/":
+                    punkty.append(pola[1].replace("\\040", " ").rstrip("/"))
+    except OSError:
+        pass
+    pelna = os.path.normpath(sciezka)
+    for punkt in punkty + [os.path.join(SIEC_MNT, n) for n in (os.listdir(SIEC_MNT) if os.path.isdir(SIEC_MNT) else [])]:
+        if (pelna == punkt or pelna.startswith(punkt + "/")) and not os.path.ismount(punkt):
+            return "brak_dysku"
+    return "ok" if os.path.isdir(pelna) else "brak_folderu"
+
+
+def samba_domowe(konta, udzialy):
+    """Foldery domowe z sekcji [homes]: każdy widzi tylko swój."""
+    if "homes" not in [u.lower() for u in udzialy]:
+        return []
+    domowe = []
+    for login in konta:
+        try:
+            domowe.append({"nazwa": login, "sciezka": pwd.getpwnam(login).pw_dir})
+        except KeyError:
+            pass
+    return domowe
+
+
 def quantum_samba_skanuj(config):
-    dane = {"sprawdzono": teraz(), "dziala": False, "konta": [], "udzialy": [], "rejestr": [], "blad": "", "blad_kod": ""}
+    dane = {"sprawdzono": teraz(), "dziala": False, "konta": [], "udzialy": [], "rejestr": [], "domowe": [], "blad": "", "blad_kod": ""}
     try:
         dane["dziala"] = samba_dziala()
         dane["konta"] = samba_konta()
         dane["udzialy"] = samba_udzialy()
-        dane["rejestr"] = samba_rejestr()
+        dane["rejestr"] = [{**u, "stan": folder_stan(u["sciezka"]) if u["sciezka"] else "brak_folderu"} for u in samba_rejestr()]
+        dane["domowe"] = samba_domowe(dane["konta"], dane["udzialy"])
     except Blad as e:
         dane["blad"], dane["blad_kod"] = str(e), e.kod or ""
     except Exception as e:
@@ -1300,6 +1334,29 @@ def samba_ustaw_haslo(login, haslo, nowe):
                    opis=(wynik.stderr or wynik.stdout).strip()[:200])
 
 
+def konto_domownika(login):
+    """Zwykłe konto w systemie, któremu strona może ustawić hasło. Root, właściciel strony i każdy z prawem administratora
+    (sudo, docker…) — nie: inaczej PIN Zaplecza wystarczyłby do przejęcia serwera."""
+    try:
+        konto = pwd.getpwnam(login)
+    except KeyError:
+        return False
+    if not 1000 <= konto.pw_uid < 60000:
+        return False
+    wazne = {"root", "sudo", "wheel", "admin", "adm", "docker", "disk", "shadow", "lxd", "libvirt"}
+    return not any(g.gr_name in wazne and (g.gr_gid == konto.pw_gid or login in g.gr_mem) for g in grp.getgrall())
+
+
+def system_ustaw_haslo(login, haslo):
+    """To samo hasło w systemie co w Sambie (Darek 25.12.2026) — tylko dla kont domowników. Po Sambie: gdy system odmówi,
+    Samba ma już nowe hasło i komunikat mówi, że w systemie zostało stare."""
+    if not konto_domownika(login):
+        return
+    wynik = subprocess.run(["chpasswd"], input=f"{login}:{haslo}\n", capture_output=True, text=True, timeout=20)
+    if wynik.returncode != 0:
+        raise Blad("Samba ma nowe hasło, ale konto w systemie zostało przy starym.", "samba_system_password_failed", login=login)
+
+
 def samba_konto_dodaj(config, zlecenie):
     login = str(zlecenie.get("login") or "")
     haslo = samba_haslo(zlecenie)
@@ -1318,6 +1375,7 @@ def samba_konto_dodaj(config, zlecenie):
             raise Blad(f"Nie udało się założyć konta w systemie: {(wynik.stderr or wynik.stdout).strip()[:200]}",
                        "samba_useradd_failed", opis=(wynik.stderr or wynik.stdout).strip()[:200])
     samba_ustaw_haslo(login, haslo, True)
+    system_ustaw_haslo(login, haslo)
     quantum_samba_skanuj(config)
     return {"login": login}
 
@@ -1328,6 +1386,7 @@ def samba_konto_haslo(config, zlecenie):
     if login not in samba_konta():
         raise Blad(f"Nie ma konta Samby „{login}” — odśwież stronę.", "quantum_share_account", konto=login)
     samba_ustaw_haslo(login, haslo, False)
+    system_ustaw_haslo(login, haslo)
     return {"login": login}
 
 
@@ -1437,6 +1496,50 @@ def siec_lista(ip, plik):
     raise Blad(f"Nie udało się odczytać udziałów: {opis}", "net_list_failed", opis=opis)
 
 
+def siec_udzial_stan(ip, udzial, plik):
+    """Czy udział otwiera się zapamiętanym loginem: „ok”, „odmowa” albo „blad”."""
+    try:
+        wynik = subprocess.run(["smbclient", f"//{ip}/{udzial}", "-A", plik, "-t", "10", "-c", "ls"],
+                               capture_output=True, text=True, errors="replace", timeout=20, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError):
+        return "blad"
+    bledy = [l for l in (wynik.stdout + "\n" + wynik.stderr).splitlines() if l.startswith(("NT_STATUS_", "tree connect failed", "session setup failed"))]
+    if any("ACCESS_DENIED" in l for l in bledy):
+        return "odmowa"
+    return "ok" if wynik.returncode == 0 and not bledy else "blad"
+
+
+def siec_odczytaj(ip, plik):
+    udzialy = siec_lista(ip, plik)
+    with concurrent.futures.ThreadPoolExecutor(4) as praca:
+        return {"udzialy": udzialy, "stany": dict(zip(udzialy, praca.map(lambda u: siec_udzial_stan(ip, u, plik), udzialy)))}
+
+
+def siec_sprawdz(config):
+    """Wszystkie urządzenia z kręgu z zapamiętanym loginem, naraz (Darek 25.12.2026). Odrzuconego loginu nie powtarzamy —
+    mogłoby to zablokować konto na urządzeniu; czeka na nowe hasło („Zmień login”)."""
+    sciezka = os.path.join(config, SIEC_UDZIALY)
+    krag = (czytaj_json(os.path.join(config, SIEC_KRAG)) or {}).get("krag") or []
+    dane = czytaj_json(sciezka) or {}
+    urzadzenia = dane.get("urzadzenia") if isinstance(dane.get("urzadzenia"), dict) else {}
+    adresy = [u["ip"] for u in krag if isinstance(u, dict) and SIEC_IP.match(str(u.get("ip") or "")) and os.path.isfile(siec_plik_hasla(u["ip"]))
+              and (urzadzenia.get(u["ip"]) or {}).get("blad_kod") != "net_logon_failed"]
+
+    def jedno(ip):
+        stary = urzadzenia.get(ip) or {}
+        try:
+            if not siec_odpowiada(ip):
+                raise Blad(f"Urządzenie {ip} nie odpowiada.", "net_unreachable", ip=ip)
+            return ip, {"login": stary.get("login", ""), **siec_odczytaj(ip, siec_plik_hasla(ip)), "sprawdzono": teraz(), "blad_kod": ""}
+        except Blad as e:
+            return ip, {**stary, "blad_kod": e.kod or "net_list_failed"}
+
+    if adresy:
+        with concurrent.futures.ThreadPoolExecutor(8) as praca:
+            urzadzenia.update(praca.map(jedno, adresy))
+        zapisz_json(sciezka, {"urzadzenia": urzadzenia})
+
+
 def siec_polacz(config, zlecenie):
     ip = str(zlecenie.get("ip") or "")
     urz = siec_urzadzenie(config, ip)
@@ -1456,20 +1559,20 @@ def siec_polacz(config, zlecenie):
         with os.fdopen(uchwyt, "w", encoding="utf-8") as f:
             f.write(f"username={login}\npassword={haslo}\n")
         try:
-            udzialy = siec_lista(ip, plik)
+            odczyt = siec_odczytaj(ip, plik)
         except BaseException:
             os.remove(plik)
             raise
         os.replace(plik, zapamietany)
     else:
-        udzialy = siec_lista(ip, zapamietany)
+        odczyt = siec_odczytaj(ip, zapamietany)
         login = next((l[9:].strip() for l in open(zapamietany, encoding="utf-8") if l.startswith("username=")), "")
     sciezka = os.path.join(config, SIEC_UDZIALY)
     dane = czytaj_json(sciezka) or {}
     urzadzenia = dane.get("urzadzenia") if isinstance(dane.get("urzadzenia"), dict) else {}
-    urzadzenia[ip] = {"login": login, "udzialy": udzialy, "sprawdzono": teraz()}
+    urzadzenia[ip] = {"login": login, **odczyt, "sprawdzono": teraz(), "blad_kod": ""}
     zapisz_json(sciezka, {"urzadzenia": urzadzenia})
-    return {"ip": ip, "nazwa": str(urz.get("nazwa") or ip), "login": login, "n": len(udzialy)}
+    return {"ip": ip, "nazwa": str(urz.get("nazwa") or ip), "login": login, "n": len(odczyt["udzialy"])}
 
 
 def siec_jednostka(punkt):
@@ -1786,7 +1889,11 @@ def quantum_komunikat(config, akcja, kod, zmienne, wazne):
 def obsluz_quantum(config, akcja, zlecenie):
     stan_plik = os.path.join(config, "aplikacje-stan.json")
     if akcja == "quantum_samba_skanuj":
-        quantum_samba_skanuj(config)
+        try:
+            siec_sprawdz(config)
+        except Exception as e:   # inne urządzenia nie mogą zepsuć odczytu tego serwera
+            print(f"if-aplikacje: udziały w sieci: {e!r}", file=sys.stderr)
+        quantum_samba_skanuj(config)   # na końcu: strona czeka na nową datę w tym pliku
         return
     if akcja == "quantum_skanuj":
         try:

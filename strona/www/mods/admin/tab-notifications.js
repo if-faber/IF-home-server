@@ -11,7 +11,8 @@
 // Dane: GET /api/notifications. Napisy: admin.notifications.
 
 const nT = (key, vars) => escapeHtml(t(`admin.notifications.${key}`, vars));
-const NOTIF_TABS = [{ id: "mail", label: "tab_mail", icon: "mail" }, { id: "admin", label: "tab_admin", icon: "settings" }];
+const NOTIF_TABS = [{ id: "mail", label: "tab_mail", icon: "mail" }, { id: "admin", label: "tab_admin", icon: "settings" },
+  { id: "files", label: "tab_files", icon: "folder-open" }];   // zmiany i błędy z IF-Browser (Darek 25.12.2026)
 const adminNotif = { tab: "admin", data: null, error: "", loading: false };
 
 function renderNotificationsTab() {
@@ -142,12 +143,11 @@ function notifMarkSeen(kind, leaving = false) {
 }
 
 function notifGoTo(where) {
-  if (where === "quantum_disks" && typeof adminQuantum !== "undefined") adminQuantum.tab = "disks";
-  if (where === "quantum_net" && typeof adminQuantum !== "undefined") adminQuantum.tab = "net";
-  if (where === "quantum_viewer" && typeof adminQuantum !== "undefined") adminQuantum.tab = "viewer";
-  if (where === "sharing" && typeof adminQuantum !== "undefined") adminQuantum.tab = "sharing";
-  if (where === "samba" && typeof adminSiec !== "undefined") adminSiec.tab = "samba";
-  switchTab(where === "samba" ? "siec" : "quantum");
+  // Panel Quantum zastąpił IF-Browser (Darek 25.12.2026); „samba” prowadzi do kont i udziałów Samby.
+  if (where === "log") { apTab = "log"; return switchTab("if-browser"); }
+  if (where === "samba") { adminSiec.tab = "samba"; return switchTab("siec"); }
+  apTab = where === "sharing" ? "sharing" : "folders";
+  switchTab("if-browser");
 }
 
 function notifSince(iso) {
@@ -217,7 +217,28 @@ function renderNotifLink(n) {
   </div>`;
 }
 
+// Zmiana albo błąd w IF-Browser. Nazwa w tytule, pełna ścieżka pod spodem; szczegóły w dzienniku.
+function renderNotifFile(n) {
+  const what = n.action === "log_broken" ? nT("files_log_broken") : `${apT(`log_${n.action}`)}: „${escapeHtml(n.path.split("/").pop() || n.path)}”`;
+  const reason = n.code && IF_I18N.has(`mods.pliki.err_${n.code}`) ? apT(`err_${n.code}`) : n.failed && n.action !== "log_broken" ? apT("log_interrupted") : "";
+  return `<div class="notif-item${n.important ? " is-important" : ""}${n.isNew ? " is-new" : ""}">
+    <div class="notif-item-text">
+      <span class="notif-item-icon">${uiIcon(n.failed ? "warning" : "file", 22)}</span>
+      <div>
+        <strong>${what}</strong>${n.important ? ` <span class="notif-important-tag">${nT("important_tag")}</span>` : ""}${n.isNew ? ` <span class="notif-new-tag">${nT("new_tag")}</span>` : ""}
+        ${reason ? `<p>${apT("log_failed")}: ${reason}</p>` : ""}
+        <small>${escapeHtml(IF_FORMAT.dateTime(n.time))} · <code>${escapeHtml(n.path)}</code>${n.target ? ` → <code>${escapeHtml(n.target)}</code>` : ""}</small>
+      </div>
+    </div>
+    <div class="notif-item-actions">
+      <button type="button" class="button primary" data-notif-go="log">${nT("go_log")}</button>
+      <button type="button" class="button notif-dismiss" data-notif-dismiss="${escapeHtml(n.id)}" title="${nT("dismiss_file")}" aria-label="${nT("dismiss_file")}">${uiIcon("close", 16)}</button>
+    </div>
+  </div>`;
+}
+
 function renderNotifItem(n) {
+  if (n.kind === "files") return renderNotifFile(n);
   if (n.kind === "message") return renderNotifMessage(n);
   if (n.link) return renderNotifLink(n);
   const isShare = n.kind === "share";
@@ -282,7 +303,7 @@ function renderNotificationsBody() {
       ${items.length ? `<div class="notif-list">${items.map(renderNotifItem).join("")}</div>` : empty}`;
     return;
   }
-  const errors = (d.errors || []).map((e) =>
+  const errors = (adminNotif.tab === "admin" ? d.errors || [] : []).map((e) =>
     `<p class="settings-note" style="color: var(--warning);">${nT("quantum_error", { message: e.message || "" })}</p>`).join("");
   body.innerHTML = `${errors}${items.length ? `<div class="notif-list">${items.map(renderNotifItem).join("")}</div>` : empty}`;
 }

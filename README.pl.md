@@ -37,6 +37,10 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
 - **Kopia zapasowa i przywracanie** — według ustawień ze strony startowej (dysk, jak często,
   ile kopii); kolejne kopie zajmują tylko zmiany; przywracanie wszystkich aplikacji albo jednej.
   Od 0.7.11 także pliki osobiste z Quantum oraz nazwy dysków i udziałów.
+  Od 0.7.12 sprawdza wolne miejsce przed kopią i w trakcie, ma przyciski „Przerwij kopię” i „Wyczyść”, a plików z udziałów
+  sieciowych nie kopiuje. **Ważne:** nowa pełna kopia usuwa wcześniejsze kopie pojedynczych aplikacji; potrzebną pobierz w inne miejsce.
+- **IF-Browser i użytkownicy** (od 0.7.12, moduł do włączenia) — pliki serwera na stronie startowej: podgląd, edytor tekstu, kopiowanie
+  i przenoszenie. Domownik loguje się kontem Samby; administrator zatwierdza konto i wybiera, które foldery ono widzi.
 - **Aplikacje** — Instalator (compose z repozytorium aplikacji dopasowany do serwera: dane
   w `app-data`, stała wersja, wolne porty) i aktualizacje jednym przyciskiem: kopia, nowa wersja,
   sprawdzenie, a przy błędzie powrót do poprzedniej wersji razem z danymi.

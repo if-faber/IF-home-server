@@ -9,9 +9,10 @@
 #     właściwe miejsce (stare dane i stary stos zostają w kopii, nic nie kasujemy).
 # Wersja porównawcza = najnowsza wersja strony w chwili wydania serwera (USTALENIA home-server).
 NAZWA="$(t 'IF-startpage (strona startowa)')"
-WERSJA=8
+WERSJA=9
+# 9 (26.12.2026): dyski na foldery użytkowników IF-Browser (PLIKI_UZYTKOWNICY w compose strony).
 
-IFSTARTPAGE_TAG="v0.7.11"
+IFSTARTPAGE_TAG="v0.7.12"
 
 ifstartpage_compose() {
     printf '%s\n' "${USER_HOME}/docker/app/if-startpage/compose.yaml"
@@ -55,6 +56,9 @@ sprawdz() {
     if ifstartpage_starsza; then
         printf '%s\n' "$(t 'nowa wersja strony: %s (jest %s)' "${IFSTARTPAGE_TAG}" "$(ifstartpage_wersja)")"
     fi
+    if ifstartpage_bez_dyskow; then
+        printf '%s\n' "$(t 'dysk na foldery użytkowników (IF-Browser)')"
+    fi
     [ "$(docker inspect -f '{{.State.Running}}' if-startpage 2>/dev/null)" = "true" ] \
         || printf '%s\n' "$(t 'działający kontener if-startpage')"
 }
@@ -80,7 +84,7 @@ Strona zniknie na chwilę. Stare dane i stary stos zostaną jako kopia — nic n
             --passwordbox "$(t 'Ustaw PIN do Zaplecza strony startowej (4–8 cyfr).
 
 Strona startowa to panel serwera w przeglądarce: http://<adres-serwera>
-PIN chroni ustawienia i zmiany. Później zmienisz go w Zapleczu → Ustawienia ogólne.')" \
+PIN chroni ustawienia i zmiany. Później zmienisz go w Zapleczu → Użytkownicy.')" \
             14 70 3>&1 1>&2 2>&3) || return 1
         pin2=$(whiptail --title "$(t 'Strona startowa (IF-startpage)')" \
             --passwordbox "$(t 'Wpisz PIN jeszcze raz, żeby go potwierdzić.')" \
@@ -129,6 +133,54 @@ ifstartpage_dopisz_mnt() {
     sed -i 's#^\( *- \)[^ ]*:/host-apps *$#&\n\1/mnt:/host/mnt:ro,rslave#' "$1"
 }
 
+# Prawda, gdy compose działającej strony nie ma jeszcze dysków na foldery użytkowników.
+ifstartpage_bez_dyskow() {
+    local plik
+    plik="$(ifstartpage_etykieta com.docker.compose.project.config_files)"
+    [ -f "$plik" ] && grep -qE '^ *- HOST_APPS_DIR=' "$plik" && ! grep -q 'PLIKI_UZYTKOWNICY=' "$plik"
+}
+
+# Dyski na foldery użytkowników: wewnętrzne, podłączone wprost w /mnt. USB nie wybieramy sami — bywa odłączany
+# (można go dopisać w compose). Gdy innego dysku nie ma: /mnt/system na dysku systemowym.
+ifstartpage_dyski() {
+    local cel zrodlo typ jest=""
+    while read -r cel zrodlo typ; do
+        [[ "$cel" =~ ^/mnt/[A-Za-z0-9._-]+$ ]] || continue
+        case "$typ" in ext4 | xfs | btrfs) ;; *) continue ;; esac
+        # btrfs podaje też podwolumen: /dev/sda1[/nazwa]
+        if lsblk -nso TRAN "${zrodlo%%\[*}" 2>/dev/null | grep -q usb; then continue; fi
+        printf '%s\n' "$cel"
+        jest=1
+    done < <(findmnt -rn -o TARGET,SOURCE,FSTYPE)
+    [ -n "$jest" ] || printf '/mnt/system\n'
+}
+
+# Dopisuje do compose dyski na foldery użytkowników i zakłada na nich folder „pliki”. Reszta compose bez zmian.
+ifstartpage_dopisz_dyski() {
+    local plik="$1" dysk lista="" wolumeny="" wciecie
+    grep -q 'PLIKI_UZYTKOWNICY=' "$plik" && return 0
+    # Obie linie, przy których dopisujemy, muszą być; compose zmieniony ręcznie zostaje bez zmian.
+    if ! grep -qE '^ *- HOST_APPS_DIR=' "$plik" || ! grep -qE '^ *- /mnt:/host/mnt(:|$)' "$plik"; then
+        warn "$(t 'Nie dopisałem dysków na foldery użytkowników: compose strony był zmieniony ręcznie')"
+        return 0
+    fi
+    wciecie="$(sed -n 's#^\( *\)- /mnt:/host/mnt.*#\1#p' "$plik" | head -n 1)"
+    while IFS= read -r dysk; do
+        if [ ! -d "${dysk}/pliki" ]; then
+            mkdir -p "${dysk}/pliki"
+            chown "${TARGET_USER}:${TARGET_USER}" "${dysk}/pliki"
+            chmod 770 "${dysk}/pliki"
+        fi
+        lista="${lista:+${lista},}${dysk}/pliki"
+        # Folder na dysku systemowym nie jest osobnym dyskiem — strona musi go zobaczyć jako podłączone miejsce.
+        [ "$dysk" != "/mnt/system" ] || wolumeny+="\\n${wciecie}- /mnt/system:/host/mnt/system:ro"
+        wolumeny+="\\n${wciecie}- ${dysk}/pliki:/host/mnt${dysk#/mnt}/pliki"
+    done < <(ifstartpage_dyski)
+    sed -i -e "s#^\( *\)- HOST_APPS_DIR=.*#&\n\1\# Dyski na foldery użytkowników IF-Browser (każdy także niżej, w volumes).\n\1- PLIKI_UZYTKOWNICY=${lista}#" \
+        -e "s#^ *- /mnt:/host/mnt.*#&${wolumeny}#" "$plik"
+    info "$(t 'Foldery użytkowników IF-Browser: %s' "$lista")"
+}
+
 zainstaluj() {
     local compose dir data stary
     compose="$(ifstartpage_compose)"
@@ -146,8 +198,14 @@ zainstaluj() {
             info "$(t 'Strona startowa: %s → %s' "$(ifstartpage_wersja)" "${IFSTARTPAGE_TAG}")"
             sed -i "s#\(image: *ghcr.io/if-faber/if-startpage:\)v[0-9.]*#\1${IFSTARTPAGE_TAG}#" "$stary"
             ifstartpage_dopisz_mnt "$stary"
+            ifstartpage_dopisz_dyski "$stary"
             pobierz_obrazy "$stary"
             run "$(t 'Aktualizacja strony startowej')" docker compose -f "$stary" up -d
+        elif ifstartpage_bez_dyskow; then
+            stary="$(ifstartpage_etykieta com.docker.compose.project.config_files)"
+            ifstartpage_dopisz_mnt "$stary"
+            ifstartpage_dopisz_dyski "$stary"
+            run "$(t 'Uruchomienie strony startowej')" docker compose -f "$stary" up -d
         else
             info "$(t 'Strona startowa %s — aktualna, zostawiam bez zmian' "$(ifstartpage_wersja)")"
         fi
@@ -163,6 +221,7 @@ zainstaluj() {
                 -e "s#DASHBOARD_PIN=[0-9]*#DASHBOARD_PIN=${IFSTARTPAGE_PIN:-1234}#" \
                 -e "s#\(image: *ghcr.io/if-faber/if-startpage:\)v[0-9.]*#\1${IFSTARTPAGE_TAG}#" \
                 "$APP_DIR/strona/compose.yaml" > "$compose"
+            ifstartpage_dopisz_dyski "$compose"
             chmod 600 "$compose"
             info "$(t 'Utworzono compose.yaml dla strony startowej %s' "${IFSTARTPAGE_TAG}")"
         fi

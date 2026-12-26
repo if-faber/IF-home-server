@@ -25,6 +25,10 @@ i linków (`www/lucide-sprite.svg`, z paczki `lucide-static` 1.56.0) pochodzą z
 
 - [Express](https://expressjs.com/) — licencja MIT.
 - [yaml](https://eemeli.org/yaml/) (Eemeli Aro) — licencja ISC. Instalator aplikacji: czytanie i zmiana compose z zachowaniem komentarzy.
+- [CodeMirror 6](https://codemirror.net) (Marijn Haverbeke i współautorzy) — licencja MIT (treść: `www/mods/pliki/edytor/LICENSE-codemirror.txt`).
+  Edytor tekstu w IF-Browser.
+- [File Viewer](https://github.com/flyfish-dev/file-viewer) (flyfishdev) — licencja Apache 2.0. Podgląd dokumentów; osobny kontener
+  pobierany z obrazu autora, bez zmian, nie jest częścią tego obrazu.
 - Obraz bazowy [node](https://hub.docker.com/_/node) oraz CLI z obrazu
   [docker](https://hub.docker.com/_/docker).
 

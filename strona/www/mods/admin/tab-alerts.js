@@ -4,12 +4,17 @@ const alertsTn = (key, n) => tn(`admin.alerts.${key}`, n);
 
 // tab-alerts.js — Moduł Zakładki „Centrum Alertów i Diagnostyka” (mods/admin)
 
+const ALERTS_SUBTABS = [{ id: "reports", label: "sub_reports", icon: "alerts" }, { id: "limits", label: "sub_limits", icon: "settings" }];
+
 let currentAlertFilter = "all";
 let cachedContainers = [];
 
 function renderAlertsTab() {
   return `
     <div class="admin-tab-container">
+      <nav class="apps-subnav">${ALERTS_SUBTABS.map((tab) => `
+        <button type="button" class="apps-subnav-btn" data-alerts-sub="${tab.id}">${uiIcon(tab.icon, 16)} ${alertsT(tab.label)}</button>`).join("")}</nav>
+      <div class="alerts-pane" data-alerts-pane="reports">
       <!-- 1. Karta KPI i statusu na żywo -->
       <section class="admin-section-card">
         <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px;">
@@ -52,36 +57,6 @@ function renderAlertsTab() {
               <span id="subAlertsRam" style="font-size: var(--alerts-wyniki); color: var(--muted); line-height: 1.4; word-break: break-word;">${alertsT("ram_value", { value: "--%" })}</span>
             </div>
           </div>
-        </div>
-      </section>
-
-      <!-- 1b. Progi temperatur (każdy serwer ma swoje normy) -->
-      <section class="admin-section-card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-          <h2 style="margin: 0;">${uiIcon("thermometer", 22)} ${alertsT("temp_title")}</h2>
-        </div>
-        <p class="settings-note">${alertsT("temp_intro")}</p>
-        <div id="tempThresholdsBox" style="margin-top: 12px;">
-          <div class="empty">${alertsT("temp_loading")}</div>
-        </div>
-        <div class="temp-thresholds-actions">
-          <button type="button" class="button" id="btnTempThresholdsReset">${alertsT("reset_defaults")}</button>
-          <button type="button" class="button primary" id="btnTempThresholdsSave">${alertsT("save")}</button>
-        </div>
-      </section>
-
-      <!-- 1c. Progi obciążenia CPU i RAM (tylko kolor kafelków w nagłówku) -->
-      <section class="admin-section-card">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-          <h2 style="margin: 0;">${uiIcon("trending", 22)} ${alertsT("load_title")}</h2>
-        </div>
-        <p class="settings-note">${alertsT("load_intro")}</p>
-        <div id="loadThresholdsBox" style="margin-top: 12px;">
-          <div class="empty">${alertsT("load_loading")}</div>
-        </div>
-        <div class="temp-thresholds-actions">
-          <button type="button" class="button" id="btnLoadThresholdsReset">${alertsT("reset_defaults")}</button>
-          <button type="button" class="button primary" id="btnLoadThresholdsSave">${alertsT("save")}</button>
         </div>
       </section>
 
@@ -134,11 +109,126 @@ function renderAlertsTab() {
           </a>
         </div>
       </section>
+      </div>
+
+      <div class="alerts-pane" data-alerts-pane="limits" hidden>
+      <!-- 1b. Progi temperatur (każdy serwer ma swoje normy) -->
+      <section class="admin-section-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <h2 style="margin: 0;">${uiIcon("thermometer", 22)} ${alertsT("temp_title")}</h2>
+        </div>
+        <p class="settings-note">${alertsT("temp_intro")}</p>
+        <div id="tempThresholdsBox" style="margin-top: 12px;">
+          <div class="empty">${alertsT("temp_loading")}</div>
+        </div>
+        <div class="temp-thresholds-actions">
+          <button type="button" class="button" id="btnTempThresholdsReset">${alertsT("reset_defaults")}</button>
+          <button type="button" class="button primary" id="btnTempThresholdsSave">${alertsT("save")}</button>
+        </div>
+      </section>
+
+      <!-- 1c. Progi obciążenia CPU i RAM (tylko kolor kafelków w nagłówku) -->
+      <section class="admin-section-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <h2 style="margin: 0;">${uiIcon("trending", 22)} ${alertsT("load_title")}</h2>
+        </div>
+        <p class="settings-note">${alertsT("load_intro")}</p>
+        <div id="loadThresholdsBox" style="margin-top: 12px;">
+          <div class="empty">${alertsT("load_loading")}</div>
+        </div>
+        <div class="temp-thresholds-actions">
+          <button type="button" class="button" id="btnLoadThresholdsReset">${alertsT("reset_defaults")}</button>
+          <button type="button" class="button primary" id="btnLoadThresholdsSave">${alertsT("save")}</button>
+        </div>
+      </section>
+
+      <!-- 1d. Dyski i kopia zapasowa (Darek 26.12.2026) -->
+      <section class="admin-section-card">
+        <h2 style="margin: 0 0 6px;">${uiIcon("save", 22)} ${alertsT("storage_title")}</h2>
+        <p class="settings-note">${alertsT("storage_intro")}</p>
+        <div id="storageLimitsBox" style="margin-top: 12px;"><div class="empty">${alertsT("storage_loading")}</div></div>
+        <div class="temp-thresholds-actions">
+          <button type="button" class="button" id="btnStorageReset">${alertsT("reset_defaults")}</button>
+          <button type="button" class="button primary" id="btnStorageSave">${alertsT("save")}</button>
+        </div>
+      </section>
+      </div>
     </div>
   `;
 }
 
+// Zakładki Centrum Alertów: na co dzień zgłoszenia, ustawienia obok (Darek 26.12.2026).
+function showAlertsPane(id) {
+  state.alertsSubTab = ALERTS_SUBTABS.some((tab) => tab.id === id) ? id : "reports";
+  document.querySelectorAll("[data-alerts-pane]").forEach((pane) => { pane.hidden = pane.dataset.alertsPane !== state.alertsSubTab; });
+  document.querySelectorAll("[data-alerts-sub]").forEach((button) => button.classList.toggle("active", button.dataset.alertsSub === state.alertsSubTab));
+}
+
+// ─── Progi dysków i zabezpieczenia kopii ───
+
+let storageDefaults = null;
+
+function renderStorageLimits(limits, disks) {
+  const box = document.querySelector("#storageLimitsBox");
+  if (!box) return;
+  const now = (disks || []).map((d) => `<span class="temp-now ${loadLevelClass(d.percent, limits.dyski.warn, limits.dyski.alarm)}">${escapeHtml(serverMountName(d, "admin.alerts"))} ${Math.round(d.percent)}%</span>`).join(" ");
+  const number = (id, value, unit) => `<span class="storage-number"><input type="number" id="${id}" min="0" step="1" value="${value}"> ${unit}</span>`;
+  box.innerHTML = `
+    <div class="storage-limits">
+      <div><strong>${alertsT("storage_disks")}</strong><span class="settings-note">${alertsT("storage_disks_note")}</span><div class="storage-now">${now}</div></div>
+      <div class="storage-pair"><label>${alertsT("col_warn_pct")} ${number("storageWarn", limits.dyski.warn, "")}</label><label>${alertsT("col_alarm_pct")} ${number("storageAlarm", limits.dyski.alarm, "")}</label></div>
+      <label for="storageCheck"><strong>${alertsT("storage_check")}</strong><span class="settings-note">${alertsT("storage_check_note")}</span></label>
+      <input type="checkbox" id="storageCheck"${limits.kopia.sprawdz ? " checked" : ""}>
+      <label for="storageKeep"><strong>${alertsT("storage_keep")}</strong><span class="settings-note">${alertsT("storage_keep_note")}</span></label>
+      ${number("storageKeep", limits.kopia.zostaw_gb, "GB")}
+      <label for="storageBig"><strong>${alertsT("storage_big")}</strong><span class="settings-note">${alertsT("storage_big_note")}</span></label>
+      ${number("storageBig", limits.kopia.ostrzez_gb, "GB")}
+    </div>`;
+}
+
+async function loadStorageLimits() {
+  try {
+    const data = await request("/api/alerts/storage-limits");
+    storageDefaults = data.defaults;
+    renderStorageLimits(data.limits, data.disks);
+  } catch (error) {
+    const box = document.querySelector("#storageLimitsBox");
+    if (box) box.innerHTML = `<div class="empty" style="color:var(--danger);">${escapeHtml(error.message)}</div>`;
+  }
+}
+
+function resetStorageLimits() {
+  if (!storageDefaults || !document.querySelector("#storageWarn")) return;
+  const set = (id, value) => { document.querySelector(id).value = value; };
+  set("#storageWarn", storageDefaults.dyski.warn);
+  set("#storageAlarm", storageDefaults.dyski.alarm);
+  set("#storageKeep", storageDefaults.kopia.zostaw_gb);
+  set("#storageBig", storageDefaults.kopia.ostrzez_gb);
+  document.querySelector("#storageCheck").checked = storageDefaults.kopia.sprawdz;
+  showToast(t("admin.messages.thresholds_defaults"));
+}
+
+async function saveStorageLimits() {
+  if (!document.querySelector("#storageWarn")) return;
+  // Puste pole to nie zero — serwer odrzuci je z wyjaśnieniem.
+  const value = (id) => { const text = document.querySelector(id).value; return text === "" ? null : Number(text); };
+  try {
+    await request("/api/alerts/storage-limits", { method: "PUT", body: JSON.stringify({
+      dyski: { warn: value("#storageWarn"), alarm: value("#storageAlarm") },
+      kopia: { sprawdz: document.querySelector("#storageCheck").checked, zostaw_gb: value("#storageKeep"), ostrzez_gb: value("#storageBig") } }) });
+    await Promise.all([loadStorageLimits(), loadIncidents()]);
+    showToast(t("admin.alerts.storage_saved"));
+  } catch (error) {
+    showToast(error.message);
+  }
+}
+
 function bindAlertsEvents() {
+  document.querySelectorAll("[data-alerts-sub]").forEach((button) => button.addEventListener("click", () => showAlertsPane(button.dataset.alertsSub)));
+  showAlertsPane(state.alertsSubTab);
+  document.querySelector("#btnStorageReset")?.addEventListener("click", resetStorageLimits);
+  document.querySelector("#btnStorageSave")?.addEventListener("click", saveStorageLimits);
+  loadStorageLimits();
   document.querySelector("#btnRefreshAlertsTab")?.addEventListener("click", loadAlertsData);
   
   document.querySelectorAll("[data-alert-filter]").forEach((btn) => {
@@ -150,9 +240,24 @@ function bindAlertsEvents() {
     });
   });
 
+  document.querySelector("#alertsIncidentsList")?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-alert-refresh], [data-alert-close], [data-alert-restore]");
+    if (!button) return;
+    if (button.dataset.alertRefresh !== undefined) refreshIncident(button);
+    else if (button.dataset.alertClose !== undefined) changeIncidents(button, "/api/alerts/close", { key: button.dataset.alertClose }, "closed_toast");
+    else changeIncidents(button, "/api/alerts/restore", {}, "restored_toast");
+  });
+
   setupToolsLinks();
   loadAlertsData();
   bindTempThresholds();
+  // Otwarta karta nie może pokazywać starego stanu (Darek 26.12.2026: alarm zniknął dopiero po restarcie serwera).
+  const timer = setInterval(() => { if (!document.hidden) loadIncidents().catch(() => {}); }, 60000);
+  const previousCleanup = window.__activeTabCleanup;
+  window.__activeTabCleanup = () => {
+    clearInterval(timer);
+    if (typeof previousCleanup === "function") previousCleanup();
+  };
 }
 
 // ─── Progi temperatur ───
@@ -379,11 +484,43 @@ function setupToolsLinks() {
   if (dockge) dockge.href = `http://${host}:5001`;
 }
 
+async function loadIncidents() {
+  const data = await request("/api/alerts/summary");
+  updateKPI(data);
+  renderIncidents(data.alerts || [], data.summary?.closed || 0);
+  return data.alerts || [];
+}
+
+// „Odśwież” przy zgłoszeniu: serwer sprawdza jeszcze raz. Minęło — znika; trwa — zostaje, z godziną sprawdzenia.
+async function refreshIncident(button) {
+  const key = button.dataset.alertRefresh;
+  button.disabled = true;
+  try {
+    if (button.dataset.alertId === "updates-available") await request("/api/docker/versions?refresh=1");
+    const alerts = await loadIncidents();
+    const still = alerts.some((a) => a.key === key);
+    showToast(t(`admin.alerts.${still ? "still_active" : "no_longer_active"}`, { time: IF_FORMAT.time(new Date()) }));
+  } catch (error) {
+    showToast(error.message);
+    button.disabled = false;
+  }
+}
+
+async function changeIncidents(button, url, body, message) {
+  button.disabled = true;
+  try {
+    await request(url, { method: "POST", body: JSON.stringify(body) });
+    await loadIncidents();
+    showToast(t(`admin.alerts.${message}`));
+  } catch (error) {
+    showToast(error.message);
+    button.disabled = false;
+  }
+}
+
 async function loadAlertsData() {
   try {
-    const data = await request("/api/alerts/summary");
-    updateKPI(data);
-    renderIncidents(data.alerts || []);
+    await loadIncidents();
   } catch (error) {
     const list = document.querySelector("#alertsIncidentsList");
     if (list) list.innerHTML = `<div class="empty" style="color:var(--danger);">${alertsT("incidents_error", { message: error.message })}</div>`;
@@ -454,7 +591,7 @@ function updateKPI(data) {
   }
 }
 
-function renderIncidents(alerts) {
+function renderIncidents(alerts, closed = 0) {
   const container = document.querySelector("#alertsIncidentsList");
   const badge = document.querySelector("#activeIncidentsBadge");
   if (!container) return;
@@ -465,8 +602,12 @@ function renderIncidents(alerts) {
     badge.style.color = alerts.length > 0 ? "#f87171" : "var(--muted)";
   }
 
+  const closedRow = closed ? `
+    <div class="incidents-closed"><span>${escapeHtml(alertsTn("closed_count", closed))}</span>
+      <button type="button" class="button" data-alert-restore>${alertsT("show_again")}</button></div>` : "";
+
   if (alerts.length === 0) {
-    container.innerHTML = `
+    container.innerHTML = closed ? `<div class="empty">${alertsT("none_open")}</div>${closedRow}` : `
       <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; border-radius: 12px; background: rgba(16, 185, 129, 0.05); border: 1px dashed rgba(16, 185, 129, 0.25);">
         <span style="margin-bottom: 6px; color: #34d399;">${uiIcon("ok", 34)}</span>
         <strong style="color: #34d399; font-size: var(--alerts-wyniki);">${alertsT("all_ok")}</strong>
@@ -480,10 +621,12 @@ function renderIncidents(alerts) {
     const isCritical = a.severity === "critical";
     const isInfo = a.severity === "info";
     const level = isCritical ? "critical" : isInfo ? "info" : "warning";
-    // Informacja o aktualizacjach prowadzi do zakładki Aktualizacje, nie do logów.
+    // Każde zgłoszenie prowadzi tam, gdzie da się je załatwić; logi mają tylko kontenery.
     const action = a.type === "updates"
       ? `<button type="button" class="incident-bar-btn" onclick="switchTab('apps')">${uiIcon("package", 14)} ${alertsT("action_apps")}</button>`
-      : a.resource ? `<button type="button" class="incident-bar-btn" onclick="showContainerLogs('${escapeHtml(a.resource)}')">${uiIcon("logs", 14)} ${alertsT("action_logs")}</button>` : "";
+      : a.type === "backup" ? `<button type="button" class="incident-bar-btn" onclick="switchTab('backup')">${uiIcon("save", 14)} ${alertsT("action_backup")}</button>`
+      : a.code === "disk_full" ? `<button type="button" class="incident-bar-btn" onclick="switchTab('live')">${uiIcon("status", 14)} ${alertsT("action_live")}</button>`
+      : a.type === "docker" ? `<button type="button" class="incident-bar-btn" onclick="showContainerLogs('${escapeHtml(a.resource)}')">${uiIcon("logs", 14)} ${alertsT("action_logs")}</button>` : "";
     const text = serverAlertText(a, "admin.alerts");
     return `
       <div class="incident-bar ${level}">
@@ -492,10 +635,14 @@ function renderIncidents(alerts) {
           <strong>${escapeHtml(text.title)}</strong>
           <span>${escapeHtml(text.message)}</span>
         </div>
-        ${action}
+        <div class="incident-bar-actions">
+          ${action}
+          <button type="button" class="incident-bar-btn" data-alert-refresh="${escapeHtml(a.key || "")}" data-alert-id="${escapeHtml(a.id || "")}">${uiIcon("refresh", 14)} ${alertsT("refresh")}</button>
+          <button type="button" class="incident-bar-btn" data-alert-close="${escapeHtml(a.key || "")}">${uiIcon("close", 14)} ${alertsT("close")}</button>
+        </div>
       </div>
     `;
-  }).join("");
+  }).join("") + closedRow;
 }
 
 function renderContainersGrid(containers) {

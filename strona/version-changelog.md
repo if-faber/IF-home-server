@@ -5,6 +5,23 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.12 — 2026-12-26
+
+- **IF-Browser** (nowy, włącza się w Zapleczu → Moduły): pliki serwera na stronie startowej — dyski i foldery, podgląd dokumentów,
+  zdjęć i filmów (File Viewer), edytor tekstu z 20 poprzednimi wersjami, kopiowanie, przenoszenie i zmiana nazwy. Usuwania nie ma.
+  Miniaturki filmów i dużych zdjęć wymagają własnego programu ffmpeg (nie ma go w obrazie).
+- **Logowanie domownika** kontem Samby i **Zaplecze → Użytkownicy**: superadmin zatwierdza konta, wybiera dysk na folder użytkownika
+  i foldery, które ma widzieć. Każdy ma swój profil i PIN. PIN administratora działa jak dawniej.
+- **Centrum Alertów:** dwie zakładki — Zgłoszenia i Ustawienia progów; przy zgłoszeniach „Odśwież” i „Zamknij”; progi zajętości dysków.
+- **Kopia zapasowa nie zapełni dysku:** serwer przed startem sprawdza, czy nowe dane się zmieszczą, w trakcie pilnuje wolnego miejsca
+  i ostrzega o nietypowo dużej kopii. Nowe przyciski „Przerwij kopię” i „Wyczyść”.
+- **Kopia zapasowa bez plików z udziałów sieciowych** (z nich zostają nazwy i puste foldery). W v0.7.11 kopiowała także pliki z innych urządzeń.
+- **WAŻNE!** Nowa pełna kopia usuwa wcześniejsze kopie pojedynczych aplikacji, bo ma ich najnowszą wersję. Kopię jednej aplikacji
+  zrobioną w konkretnym celu pobierz z folderu `IF-kopie` w inne miejsce.
+- **Program serwera (`if-server`):** przygotowuje foldery użytkowników na wewnętrznych dyskach z `/mnt`, a gdy ich nie ma — w `/mnt/system/pliki`.
+
+---
+
 ## v0.7.11 — 2026-12-25
 
 - **Konfiguracje → Quantum → Podgląd** (nowa zakładka): dokumenty Worda, Excela i PowerPointa otwierają się w przeglądarce

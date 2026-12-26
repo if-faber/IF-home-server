@@ -283,10 +283,10 @@ The page will be gone for a moment. The old data and the old stack stay as a cop
 T['Ustaw PIN do Zaplecza strony startowej (4–8 cyfr).
 
 Strona startowa to panel serwera w przeglądarce: http://<adres-serwera>
-PIN chroni ustawienia i zmiany. Później zmienisz go w Zapleczu → Ustawienia ogólne.']='Set a PIN for the start page Admin panel, 4–8 digits.
+PIN chroni ustawienia i zmiany. Później zmienisz go w Zapleczu → Użytkownicy.']='Set a PIN for the start page Admin panel, 4–8 digits.
 
 The start page is the server panel in your browser: http://<server-address>
-The PIN protects settings and changes. You can change it later in Admin panel → General settings.'
+The PIN protects settings and changes. You can change it later in Admin panel → Users.'
 T['Wpisz PIN jeszcze raz, żeby go potwierdzić.']='Enter the PIN again to confirm it.'
 T['PIN musi mieć 4–8 cyfr i oba wpisy muszą być takie same — spróbuj ponownie.']='The PIN must have 4–8 digits and both entries must match — try again.'
 T['Przenoszę stronę z %s']='Moving the page from %s'
@@ -331,3 +331,6 @@ T['Uruchomienie Quantum']='Starting Quantum'
 T['Quantum: http://<adres-serwera>:5002']='Quantum: http://<server-address>:5002'
 T['Dane pierwszego logowania do Quantum: Zaplecze → Powiadomienia → Administracyjne']='Quantum first login details: Admin panel → Notifications → Administrative'
 T['Nie znalazłem hasła pierwszego logowania w logach Quantum']='Could not find the first login password in the Quantum logs'
+T['dysk na foldery użytkowników (IF-Browser)']='disk for user folders (IF-Browser)'
+T['Nie dopisałem dysków na foldery użytkowników: compose strony był zmieniony ręcznie']='Disks for user folders not added: the start page compose was changed by hand'
+T['Foldery użytkowników IF-Browser: %s']='IF-Browser user folders: %s'

@@ -192,6 +192,7 @@ function appShell() {
           </div>
           ${dashboardConfig.notesEnabled && typeof notesMenuHtml === "function" ? notesMenuHtml() : ""}
           <div class="sidebar-tools">
+            ${accountButtonHtml()}
             <button type="button" class="sidebar-icon-btn" id="sidebarIconMode" title="${escapeHtml(t("page.sidebar.mode_title"))}" aria-label="${escapeHtml(t("page.sidebar.mode_label"))}">${modeToggleIcon()}</button>
             ${dashboardConfig.translatorEnabled ? `<a class="sidebar-icon-btn" id="sidebarTranslatorButton" href="./mods/admin/?tab=language" title="${escapeHtml(t("page.sidebar.translator_title"))}" aria-label="${escapeHtml(t("page.sidebar.translator_title"))}">${uiIcon("languages", 20)}</a>` : ""}
             ${dashboardConfig.notesEnabled && typeof notesButtonHtml === "function" ? notesButtonHtml() : ""}
@@ -391,6 +392,7 @@ function appShell() {
 }
 
 function bindShell() {
+  bindAccount();
   if (dashboardConfig.notesEnabled && typeof bindNotesModule === "function") bindNotesModule();
   document.querySelector("#menuToggle")?.addEventListener("click", toggleSidebar);
   document.querySelectorAll("[data-close]").forEach((button) => button.addEventListener("click", () => button.closest("dialog")?.close()));
@@ -568,6 +570,13 @@ function renderNavigation() {
     });
     nav.appendChild(button);
   });
+
+  // Moduł „Pliki” (Darek 25.12.2026: „Jedna zakładka otwierałaby widok pliki”) — własny przycisk w menu, osobna strona mods/pliki.
+  if (dashboardConfig.filesEnabled) {
+    const button = lollipopButton({ icon: "folder-open", label: t("mods.pliki.title"), active: false });
+    button.addEventListener("click", () => { window.location.href = "./mods/pliki/"; });
+    nav.appendChild(button);
+  }
 
   renderModulesMenu(nav);
 }
@@ -945,7 +954,7 @@ async function unlockAdminPanel(event) {
   try {
     await request(`${dashboardConfig.apiUrl}/api/admin/unlock`, {
       method: "POST",
-      body: JSON.stringify({ pin })
+      body: JSON.stringify({ pin, admin: true })   // edycja strony: tylko PIN administratora
     });
     setStoredAdminPin(pin);
     document.querySelector("#pinDialog").close();
@@ -982,6 +991,7 @@ function applyDashboardSettings(settings) {
   dashboardConfig.translatorEnabled = settings.translatorEnabled === true;
   // Moduł „Szybkie notatki” (mods/notes/notes.js) włączony → ikonka z menu Dodaj / Notatki / Ustawienia.
   dashboardConfig.notesEnabled = settings.notesEnabled === true;
+  dashboardConfig.filesEnabled = settings.filesEnabled === true;
   // Moduł „Tablica widżetów” (mods/widgets, Darek 9.12.2026): brak wpisu = włączony; wyłączony chowa chwytak.
   window.widgetBoardEnabled = settings.widgetsEnabled !== false;
   window.setWidgetBoardEnabled?.(window.widgetBoardEnabled);
@@ -1620,7 +1630,7 @@ async function loadNotifSummary() {
   } catch {
     state.notifCounts = null;
   }
-  const total = state.notifCounts ? (Number(state.notifCounts.mail) || 0) + (Number(state.notifCounts.admin) || 0) : 0;
+  const total = state.notifCounts ? ["mail", "admin", "files"].reduce((sum, kind) => sum + (Number(state.notifCounts[kind]) || 0), 0) : 0;
   if (badge) {
     badge.textContent = String(total);
     badge.style.display = total > 0 ? "flex" : "none";
@@ -1641,7 +1651,8 @@ function renderQuickNotifContent() {
       <span class="notif-kind-name">${uiIcon(icon, 22)} <strong>${escapeHtml(label)}</strong></span>
       <strong class="notif-kind-count">${n}</strong>
     </div>`;
-  box.innerHTML = row("mail", t("page.notif_preview.kind_mail"), Number(c.mail) || 0) + row("settings", t("page.notif_preview.kind_admin"), Number(c.admin) || 0);
+  box.innerHTML = row("mail", t("page.notif_preview.kind_mail"), Number(c.mail) || 0) + row("settings", t("page.notif_preview.kind_admin"), Number(c.admin) || 0)
+    + row("folder-open", t("page.notif_preview.kind_files"), Number(c.files) || 0);
 }
 
 function openQuickNotifModal() {
@@ -1873,6 +1884,7 @@ function openInformator() {
           <li><a href="#" data-informator-status><strong>${T("status_name")}</strong></a> ${T("status_text")}</li>
           <li><strong>${T("bell_name")}</strong> ${T("bell_text")}</li>
           <li><strong>${T("mode_name")}</strong> ${T("mode_text")}</li>
+          <li><strong>${T("login_name")}</strong> ${T("login_text")}</li>
         </ul>
         <h3>${T("h_admin")}</h3>
         <ul>

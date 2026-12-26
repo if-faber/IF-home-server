@@ -548,6 +548,17 @@ dialog menu {
 .temp-now.is-ok { background: #047857; color: #ffffff; }
 .temp-now.is-warn { background: #c2410c; color: #ffffff; }
 .temp-now.is-alarm { background: #b91c1c; color: #ffffff; }
+.alerts-pane { display: grid; gap: var(--card-gap); min-width: 0; }
+.alerts-pane[hidden] { display: none; }
+.storage-limits { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px 24px; align-items: center; font-size: var(--alerts-wyniki); }
+.storage-limits strong, .storage-limits .settings-note { display: block; margin: 0; }
+.storage-now { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.storage-now .temp-now { padding: 2px 10px; }
+.storage-pair { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.storage-number { display: inline-flex; align-items: center; gap: 6px; }
+.storage-number input { width: 90px; min-height: 36px; padding: 4px 8px; }
+.storage-limits input[type="checkbox"] { width: 22px; height: 22px; min-height: 0; }
+@media (max-width: 700px) { .storage-limits { grid-template-columns: minmax(0, 1fr); gap: 8px; } .storage-limits > input, .storage-limits > .storage-number, .storage-limits > .storage-pair { margin-bottom: 14px; } }
 .temp-thresholds-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px; }
 
 /* Ikony Lucide w menu i tytule zakładki Zaplecza (te same co na Stronie Głównej). */
@@ -658,6 +669,8 @@ dialog.if-confirm { width: min(440px, calc(100vw - 28px)); }
 .backup-copies { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 14px; }
 .backup-copies li { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; }
 .backup-progress-box { padding: 10px 12px; margin-bottom: 12px; border-radius: 12px; background: color-mix(in srgb, #0f766e 16%, transparent); }
+.backup-progress-box .button { margin-top: 10px; }
+.backup-important .button { margin-left: auto; flex-shrink: 0; }
 .backup-progress-box .backup-progress { background: color-mix(in srgb, var(--text) 22%, transparent); }
 /* Pasek w kolorze akcentu — ciemny morski (#0f766e) był niewidoczny na ciemnym tle (Darek 6.12.2026). */
 .backup-progress-box .backup-progress > span { background: var(--accent, #2fe39f); }
@@ -955,3 +968,7 @@ input[role="switch"]:checked + .module-switch-track { background: var(--module-o
 .modules-hub-grid.is-sorting .module-tile-wrap:focus-visible { outline-style: solid; outline-color: var(--accent); }
 .modules-hub-grid.is-sorting .module-tile-wrap.is-dragged { opacity: .3; }
 .module-tile-ghost { position: fixed; z-index: 1000; margin: 0; pointer-events: none; opacity: .92; transform: scale(1.03); }
+
+/* Zaplecze użytkownika: własny PIN otwiera tylko Profil (secure.js). */
+.is-user-mode .admin-nav > :not(#tab-users) { display: none; }
+#pinHelp p { margin: 0 0 8px; }

@@ -12,11 +12,11 @@ const state = {
 
 window.state = state;
 
-const TAB_IDS = ["helper", "alerts", "notifications", "live", "homepage", "modules", "widgets", "language", "notes", "apps", "backup", "configs", "quantum", "siec", "admin-theme"];
+const TAB_IDS = ["helper", "alerts", "notifications", "live", "homepage", "modules", "widgets", "language", "notes", "pliki", "apps", "backup", "configs", "if-browser", "siec", "users", "admin-theme"];
 
 // Zakładki-moduły dostępne wyłącznie przez hub "Moduły" (tab-modules.js) —
 // nie mają własnego przycisku w sidebarze, więc podświetlają przycisk "tab-modules".
-const MODULE_SUBTAB_IDS = ["widgets", "language", "notes"];
+const MODULE_SUBTAB_IDS = ["widgets", "language", "notes", "pliki"];
 
 // Moduł „Tłumacz” (mods/language) — skrypt wczytywany dopiero przy otwarciu karty i tylko gdy moduł jest włączony.
 const TRANSLATOR_SCRIPT = "../language/language.js?v=0.7-m1";
@@ -52,6 +52,7 @@ function renderLanguageDisabled() {
 function switchTab(tabId) {
   // Dawna zakładka „Aktualizacje” → Aplikacje (Darek 9.11.2026).
   if (tabId === "updates") tabId = "apps";
+  if (tabId === "profile" || state.userMode) tabId = "users";   // dawny Profil; własny PIN otwiera tylko tę zakładkę (secure.js)
   // Zakładki mogą uruchamiać własne odpytywanie na żywo (np. Statystyki Live);
   // sprzątamy po poprzedniej zakładce, zanim podmienimy #tabContent.
   if (typeof window.__activeTabCleanup === "function") {
@@ -68,8 +69,8 @@ function switchTab(tabId) {
   state.activeTab = tabId;
   sessionStorage.setItem("homedash.admin.activeTab", tabId);
 
-  // Strony konfiguracji aplikacji (Quantum…) podświetlają w menu „Konfiguracje”.
-  const CONFIG_SUBTAB_IDS = ["quantum", "siec"];
+  // Strony konfiguracji aplikacji (IF-Browser…) podświetlają w menu „Konfiguracje”.
+  const CONFIG_SUBTAB_IDS = ["if-browser", "siec"];
   const activeNavId = MODULE_SUBTAB_IDS.includes(tabId) ? "modules" : CONFIG_SUBTAB_IDS.includes(tabId) ? "configs" : tabId;
   TAB_IDS.forEach((id) => {
     const btn = document.querySelector(`#tab-${id}`);
@@ -124,6 +125,11 @@ function switchTab(tabId) {
       bindNotesTabEvents();
     }
     bindModuleSwitches();
+  } else if (tabId === "pliki") {
+    // Pliki (Darek 25.12.2026): włącznik i wybór folderów (mods/pliki/tab-pliki.js).
+    setTabTitle("folder-open", t("mods.pliki.title"));
+    content.innerHTML = renderPlikiTab();
+    bindPlikiTabEvents();
   } else if (tabId === "language") {
     setTabTitle("languages", t("admin.sidebar.title_language"));
     if (!state.settings?.translatorEnabled) {
@@ -153,16 +159,20 @@ function switchTab(tabId) {
     setTabTitle("sliders-horizontal", t("admin.sidebar.title_configs"));
     content.innerHTML = renderConfigsTab();
     bindConfigsTabEvents();
-  } else if (tabId === "quantum") {
-    // Konfiguracje → kafelek Quantum: panel z zakładkami (mods/quantum).
-    setTabTitle("folder-open", t("mods.quantum.title"));
-    content.innerHTML = renderQuantumTab();
-    bindQuantumTabEvents();
+  } else if (tabId === "if-browser") {
+    // Konfiguracje → kafelek IF-Browser: foldery i udostępnianie (mods/pliki), w miejscu dawnego panelu Quantum.
+    setTabTitle("folder-open", t("mods.pliki.title"));
+    content.innerHTML = renderPlikiTab(true);
+    bindPlikiTabEvents(true);
   } else if (tabId === "siec") {
     // Konfiguracje → kafelek Sieć domowa: krąg domowych serwerów (mods/siec).
     setTabTitle("monitor", t("mods.siec.title"));
     content.innerHTML = renderSiecTab();
     bindSiecTabEvents();
+  } else if (tabId === "users") {
+    setTabTitle("users", t("page.account.users"));
+    content.innerHTML = renderUsersTab();
+    bindUsersTabEvents();
   } else if (tabId === "admin-theme") {
     setTabTitle("appearance", t("admin.sidebar.title_admin_theme"));
     content.innerHTML = renderAdminThemeTab();
@@ -226,7 +236,7 @@ function init() {
   document.querySelector("#adminApp").insertAdjacentHTML("beforeend", pinDialogHtml());
   const pinDialog = document.querySelector("#pinDialog");
   pinDialog.addEventListener("close", () => {
-    if (!getStoredAdminPin()) window.location.href = "../../";
+    if (!getStoredAdminPin() && !state.userMode) window.location.href = "../../";
   });
   document.querySelector("#pinForm")?.addEventListener("submit", unlockAdmin);
 
@@ -254,7 +264,8 @@ function init() {
 
   // Obsługa bezpośredniego przejścia z URL np. ?tab=alerts lub #alerts
   const urlParams = new URLSearchParams(window.location.search);
-  const requestedTab = urlParams.get("tab") || window.location.hash.replace("#", "");
+  let requestedTab = urlParams.get("tab") || window.location.hash.replace("#", "");
+  if (requestedTab === "profile") requestedTab = "users";   // dawny adres Profilu
   if (requestedTab && (TAB_IDS.includes(requestedTab) || requestedTab === "updates")) {
     state.activeTab = requestedTab;
     sessionStorage.setItem("homedash.admin.activeTab", requestedTab);

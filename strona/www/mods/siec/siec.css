@@ -29,3 +29,10 @@
 .smb-table td.smb-where { color: var(--muted); }
 .smb-table tr.smb-off td:nth-child(-n+3) { opacity: .5; }
 .smb-switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+/* Udziały z innych serwerów (Darek 25.12.2026) */
+.smb-bad { display: inline-flex; align-items: center; gap: 4px; color: var(--danger); font-size: 13px; }
+.smb-net-device { border-top: 1px solid var(--line); padding: 4px 0 12px; }
+.smb-net-device .smb-add { border-top: 0; }
+.smb-net-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 16px; }
+#smbNet[hidden] { display: none; }
+#smbNet { margin-top: 16px; }

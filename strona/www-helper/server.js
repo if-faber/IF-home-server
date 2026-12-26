@@ -315,6 +315,8 @@ function sanitizeDashboardSettings(input) {
   if (typeof input?.translatorEnabled === "boolean") output.translatorEnabled = input.translatorEnabled;
   // Moduł „Szybkie notatki” (Darek 7.12.2026): włącznik w kaflu „Moduły”; brak wpisu = wyłączony.
   if (typeof input?.notesEnabled === "boolean") output.notesEnabled = input.notesEnabled;
+  // Moduł „Pliki” (Darek 25.12.2026): włącznik na kaflu; brak wpisu = wyłączony.
+  if (typeof input?.filesEnabled === "boolean") output.filesEnabled = input.filesEnabled;
   // Moduł „Tablica widżetów” (Darek 9.12.2026): włącznik na kaflu i w Ustawieniach modułu; brak wpisu = włączony.
   if (typeof input?.widgetsEnabled === "boolean") output.widgetsEnabled = input.widgetsEnabled;
   // Włącznik „+menu” na kaflu modułu (Darek 9.12.2026): lista modułów pokazanych w menu strony pod przyciskiem „Moduły”.
@@ -1525,6 +1527,9 @@ app.post("/api/admin/unlock", (req, res) => {
     return apiError(res, 429, "pin_locked", `Za dużo błędnych prób PIN-u. Spróbuj za ${seconds} s.`, { seconds });
   }
   const provided = String(req.body?.pin || "").trim();
+  // Własny PIN zalogowanej osoby otwiera tylko jej Profil, bez sesji administratora. Nie zeruje licznika pomyłek —
+  // inaczej między zgadywaniem PIN-u administratora wystarczyłoby podawać swój. „admin” = pytanie tylko o PIN administratora.
+  if (!req.body?.admin && kontoModule.openWithPin(req, provided)) return res.set("Cache-Control", "no-store").json({ success: true, user: true });
   const ok = Boolean(provided) && pinsEqual(provided, getDashboardPin());
   registerPinResult(req, ok);
   if (!ok) return apiError(res, 403, "pin_invalid", "Niepoprawny PIN");
@@ -1547,6 +1552,18 @@ app.post("/api/admin/renew", (req, res) => {
   res.set("Cache-Control", "no-store").json({ success: true, expiresAt: startSession(res) });
 });
 
+// Zmiana PIN-u administratora z Zaplecze → Profil (Darek 25.12.2026): bez podawania starego, wystarczy sesja administratora.
+// Zapomniany PIN: config/dashboard.env, plik tylko dla konta administratora serwera.
+app.post("/api/admin/pin", requirePin, (req, res) => {
+  const next = String(req.body?.next || "").trim();
+  if (next.length < 4) return apiError(res, 400, "pin_too_short", "Nowy PIN musi mieć co najmniej 4 znaki.");
+  if (next.length > 64 || /[\u0000-\u001f\u007f]/.test(next)) return apiError(res, 400, "pin_bad_format", "PIN: od 4 do 64 znaków.");
+  saveDashboardPin(next);
+  adminSessions.clear();                      // ustalenie 12.10.2026: po zmianie PIN-u logujesz się od nowa
+  sessionCookie(res, "", 0);
+  res.set("Cache-Control", "no-store").json({ success: true });
+});
+
 // „Wyloguj” i koniec zamka czasowego.
 app.post("/api/admin/logout", (req, res) => {
   endSession(req, res);
@@ -1565,7 +1582,6 @@ app.put("/api/dashboard/settings", (req, res) => {
   const previous = loadDashboardSettings();
   const appearanceBefore = currentAppearance();
   const settings = sanitizeDashboardSettings(req.body || {});
-  const newPin = normalizeText(req.body?.newPin);
   const logoData = normalizeText(req.body?.logoData);
 
   // Obraz tła wgrany w kaflu „Wygląd strony” — osobny plik dla dnia i nocy.
@@ -1598,17 +1614,7 @@ app.put("/api/dashboard/settings", (req, res) => {
     }
   }
 
-  if (newPin && newPin.length < 4) {
-    return apiError(res, 400, "pin_too_short", "Nowy PIN musi mieć co najmniej 4 znaki.");
-  }
-
   saveDashboardSettings(settings);
-  if (newPin) {
-    saveDashboardPin(newPin);
-    // Nowy PIN — wszystkie sesje wygasają (ustalenie 12.10.2026: po zmianie PIN-u logujesz się od nowa).
-    adminSessions.clear();
-    sessionCookie(res, "", 0);
-  }
 
   res.json({ success: true, settings });
 });
@@ -3597,6 +3603,33 @@ app.post("/api/icons", requirePin, (req, res) => {
   }
 });
 
+// Progi dysków i zabezpieczenia kopii (Centrum Alertów → Ustawienia progów, Darek 26.12.2026).
+// Część „kopia” czyta z tego pliku także zadanie serwera if-backup — te same wartości na start są w jego OCHRONA.
+const STORAGE_LIMITS_FILE = path.join(CONFIG_DIR, "progi-dyskow.json");
+const STORAGE_DEFAULTS = { dyski: { warn: 90, alarm: 95 }, kopia: { sprawdz: true, zostaw_gb: 10, ostrzez_gb: 20 } };
+
+function storageLimits() {
+  const saved = readJsonFile(STORAGE_LIMITS_FILE) || {};
+  return { dyski: { ...STORAGE_DEFAULTS.dyski, ...saved.dyski }, kopia: { ...STORAGE_DEFAULTS.kopia, ...saved.kopia } };
+}
+
+app.get("/api/alerts/storage-limits", requirePin, async (req, res) => {
+  res.set("cache-control", "no-store");
+  res.json({ ok: true, limits: storageLimits(), defaults: STORAGE_DEFAULTS, disks: await readDisks().catch(() => []) });
+});
+
+app.put("/api/alerts/storage-limits", requirePin, (req, res) => {
+  const warn = Number(req.body?.dyski?.warn), alarm = Number(req.body?.dyski?.alarm);
+  const k = req.body?.kopia || {};
+  if (![warn, alarm].every(Number.isInteger) || warn < 1 || alarm > 100) return apiError(res, 400, "disk_threshold_range", "Dyski: progi muszą być liczbami od 1 do 100 %.");
+  if (alarm <= warn) return apiError(res, 400, "disk_threshold_order", "Dyski: próg alarmu musi być wyższy niż próg uwagi.");
+  if (typeof k.sprawdz !== "boolean" || ![k.zostaw_gb, k.ostrzez_gb].every((n) => Number.isInteger(n) && n >= 0 && n <= 100000)) {
+    return apiError(res, 400, "backup_limit_range", "Kopia: podaj liczbę całkowitą GB, od 0 do 100000.");
+  }
+  writeJsonFile(STORAGE_LIMITS_FILE, { dyski: { warn, alarm }, kopia: { sprawdz: k.sprawdz, zostaw_gb: k.zostaw_gb, ostrzez_gb: k.ostrzez_gb } });
+  res.json({ ok: true, limits: storageLimits() });
+});
+
 app.get("/api/alerts/temperature-thresholds", (req, res) => {
   res.set("cache-control", "no-store");
   res.json({ sensors: readTemperaturesWithThresholds() });
@@ -3655,9 +3688,41 @@ app.put("/api/alerts/load-thresholds", requirePin, (req, res) => {
   res.json({ success: true, thresholds: loadLoadThresholds() });
 });
 
+// Zgłoszenia zamknięte przyciskiem „Zamknij” (Darek 26.12.2026) — wspólne dla wszystkich urządzeń.
+// Zamknięte jest konkretne zdarzenie: nowa nieudana kopia, inny stan kontenera, wyższy poziom albo nowa
+// aktualizacja mają inny klucz, więc pokażą się znowu. Gdy problem minie, klucz znika z pliku i ten sam problem wróci.
+const ALERTS_CLOSED_FILE = path.join(CONFIG_DIR, "alerty-zamkniete.json");
+
+function alertKey(a) {
+  const v = a.vars || {};
+  const event = {
+    container_problem: v.state, backup_failed: v.date, backup_no_space: v.date, backup_space_stop: v.date, backup_big: v.date, backup_old: `tydzien-${Math.floor(Number(v.n) / 7)}`,
+    updates_available: v.list, system_updates: v.n, system_updates_security: `${v.n}/${v.security}`
+  }[a.code];
+  return [a.id, a.severity, event].filter((part) => part !== undefined && part !== "").join("|");
+}
+
+function closedAlertKeys() {
+  const keys = readJsonFile(ALERTS_CLOSED_FILE)?.zamkniete;
+  return Array.isArray(keys) ? keys.map(String) : [];
+}
+
+app.post("/api/alerts/close", requirePin, (req, res) => {
+  const key = String(req.body?.key || "");
+  if (!key || key.length > 2000) return apiError(res, 400, "alert_bad_key", "Nieznane zgłoszenie.");
+  writeJsonFile(ALERTS_CLOSED_FILE, { zamkniete: [...new Set([...closedAlertKeys(), key])] });
+  res.json({ ok: true });
+});
+
+// „Pokaż ponownie” — wracają wszystkie zamknięte.
+app.post("/api/alerts/restore", requirePin, (req, res) => {
+  writeJsonFile(ALERTS_CLOSED_FILE, { zamkniete: [] });
+  res.json({ ok: true });
+});
+
 app.get("/api/alerts/summary", async (req, res) => {
   try {
-    const alerts = [];
+    let alerts = [];
     let containers = [];
     let dockerOk = true;
 
@@ -3747,16 +3812,17 @@ app.get("/api/alerts/summary", async (req, res) => {
       }
 
       const disks = Array.isArray(stats.disks) ? stats.disks : [];
+      const diskLimits = storageLimits().dyski;
       for (const d of disks) {
         const diskPct = Number(d.percent || d.use || 0);
-        if (diskPct >= 90) {
+        if (diskPct >= diskLimits.warn) {
           alerts.push({
             id: `hw-disk-${d.mount || d.filesystem}`,
             type: "hardware",
-            severity: diskPct >= 95 ? "critical" : "warning",
+            severity: diskPct >= diskLimits.alarm ? "critical" : "warning",
             title: `Brak miejsca na dysku (${d.mount || d.filesystem})`,
-            message: `Zajętość partycji wynosi ${diskPct}% (${d.used || ""} / ${d.size || ""})`,
-            code: "disk_full", vars: { mount: d.mount || d.filesystem, percent: diskPct, used: d.used || "", size: d.size || "" }, mountRoot: Boolean(d.mountRoot),
+            message: `Zajętość partycji wynosi ${diskPct}%`,
+            code: "disk_full", vars: { mount: d.mount || d.filesystem, percent: diskPct, used: d.used ?? null, size: d.total ?? null }, mountRoot: Boolean(d.mountRoot),
             resource: d.mount || "disk",
             timestamp: new Date().toISOString()
           });
@@ -3815,6 +3881,14 @@ app.get("/api/alerts/summary", async (req, res) => {
     // Kopia zapasowa — brak ustawień, brak kopii, kopia za stara, ostatnia kopia nieudana (Darek 9.11.2026).
     alerts.push(...backupAlerts());
 
+    // Zamknięte: poza listą i licznikami. Klucze problemów, które minęły, wypadają z pliku.
+    for (const a of alerts) a.key = alertKey(a);
+    const closedKeys = closedAlertKeys();
+    const current = closedKeys.filter((key) => alerts.some((a) => a.key === key) || (!dockerOk && key.startsWith("docker-")));
+    if (current.length !== closedKeys.length) writeJsonFile(ALERTS_CLOSED_FILE, { zamkniete: current });
+    const closed = alerts.filter((a) => current.includes(a.key)).length;
+    alerts = alerts.filter((a) => !current.includes(a.key));
+
     const criticalCount = alerts.filter((a) => a.severity === "critical").length;
     const warningCount = alerts.filter((a) => a.severity === "warning").length;
     const infoCount = alerts.filter((a) => a.severity === "info").length;
@@ -3827,6 +3901,7 @@ app.get("/api/alerts/summary", async (req, res) => {
         critical: criticalCount,
         warning: warningCount,
         info: infoCount,
+        closed,
         // Same informacje (np. dostępne aktualizacje) nie są awarią.
         healthy: criticalCount === 0 && warningCount === 0,
         containersTotal: containers.length,
@@ -4355,14 +4430,15 @@ app.post("/api/apps/update", requirePin, async (req, res) => {
   }
 });
 
-app.get("/api/apps/installer/status", requirePin, (req, res) => {
+function appsJobStatus() {
   releaseUnpickedAppsRequest();
   const state = readJsonFile(APPS_STATE_FILE) || { stan: "brak" };
   // Karteczka leży długo — zadanie if-aplikacje na serwerze nie działa.
   const waiting = fs.existsSync(APPS_REQUEST_FILE) ? Date.now() - fs.statSync(APPS_REQUEST_FILE).mtimeMs : 0;
-  res.set("cache-control", "no-store");
-  res.json({ ok: true, ...state, serwerNieOdpowiada: waiting > 30000, czekaNaSerwer: waiting > 0 });
-});
+  return { ok: true, ...state, serwerNieOdpowiada: waiting > 30000, czekaNaSerwer: waiting > 0 };
+}
+
+app.get("/api/apps/installer/status", requirePin, (req, res) => res.set("cache-control", "no-store").json(appsJobStatus()));
 
 // [Przerwij] (Darek 10.12.2026): zdejmuje zlecenie, którego serwer jeszcze nie odebrał — nic się nie zmienia.
 // Zadania, które już ruszyło, nie przerywamy (mogłoby zostawić Sambę albo aplikację w połowie zmiany).
@@ -4512,6 +4588,24 @@ function quantumNetDevices() {
     const k = known[u.ip] && typeof known[u.ip] === "object" ? known[u.ip] : null;
     return { ip: u.ip, name: String(u.nazwa || u.ip), login: String(k?.login || ""),
       shares: Array.isArray(k?.udzialy) ? k.udzialy.map(String) : null, checkedAt: Date.parse(k?.sprawdzono) || null };
+  });
+}
+
+// Wszystkie urządzenia z Sambą: z kręgu i z ostatniego przeszukania sieci, z ich udziałami (Darek 25.12.2026:
+// „ma sprawdzać wszystko, co działa z Sambą, bez względu na serwer”). Udziały zna tylko urządzenie z podanym loginem.
+function sambaDevices() {
+  const { krag, skan } = siecRead();
+  const known = readJsonFile(SIEC_SHARES_FILE)?.urzadzenia || {};
+  const own = (skan?.urzadzenia || []).filter((u) => u.ten).map((u) => u.ip);
+  const all = new Map();
+  for (const u of [...krag, ...(skan?.urzadzenia || [])]) {
+    if (Array.isArray(u?.co) && u.co.includes("smb") && siecValidIp(String(u.ip || "")) && !own.includes(u.ip) && !all.has(u.ip)) all.set(u.ip, u);
+  }
+  return [...all.values()].map((u) => {
+    const k = known[u.ip] && typeof known[u.ip] === "object" ? known[u.ip] : {};
+    return { ip: u.ip, name: String(u.nazwa || u.ip), login: String(k.login || ""), circle: krag.some((m) => m.ip === u.ip),
+      errorCode: String(k.blad_kod || ""), checkedAt: Date.parse(k.sprawdzono) || null,
+      shares: (Array.isArray(k.udzialy) ? k.udzialy : []).map((name) => ({ name: String(name), state: String(k.stany?.[name] || "") })) };
   });
 }
 
@@ -5045,8 +5139,9 @@ function sambaScan() {
     shares: Array.isArray(s.udzialy) ? s.udzialy.map(String) : [],
     registry: (Array.isArray(s.rejestr) ? s.rejestr : []).filter((u) => u && typeof u.nazwa === "string").map((u) => ({
       name: u.nazwa, path: String(u.sciezka || ""), accounts: Array.isArray(u.konta) ? u.konta.map(String) : [],
-      enabled: u.wlaczony !== false
+      enabled: u.wlaczony !== false, state: String(u.stan || "")
     })),
+    homes: (Array.isArray(s.domowe) ? s.domowe : []).map((u) => ({ name: String(u?.nazwa || ""), path: String(u?.sciezka || "") })),
     error: s.blad || "", errorCode: s.blad_kod || ""
   };
 }
@@ -5118,7 +5213,7 @@ app.get("/api/samba", requirePin, (req, res) => {
   let found = null;
   try { found = findQuantumService(); } catch { /* bez Quantum: „Gdzie” z dwóch ostatnich części ścieżki */ }
   samba.registry = samba.registry.map((u) => ({ ...u, where: sambaWhere(found, u.path) }));
-  res.json({ ok: true, samba });
+  res.json({ ok: true, samba, devices: sambaDevices() });
 });
 
 app.post("/api/quantum/samba/scan", requirePin, (req, res) => {
@@ -5178,21 +5273,27 @@ function sambaPassword(req, res) {
 }
 
 function sambaJob(res, job, data) {
-  if (!quantumRequest(res, job, { akcja: job, ...data })) return;
+  if (!quantumRequest(res, job, { akcja: job, ...data })) return false;
   if (data.haslo !== undefined) {
     try { fs.chmodSync(APPS_REQUEST_FILE, 0o600); } catch { /* zadanie mogło już odebrać */ }
   }
   res.json({ ok: true });
+  return true;
 }
 
 app.post("/api/quantum/samba/user/add", requirePin, (req, res) => {
   const login = String(req.body?.login || "").trim();
-  if (!SAMBA_NEW_LOGIN.test(login) || login === "root") {
+  if (!SAMBA_NEW_LOGIN.test(login) || ["root", "default"].includes(login)) {   // default = wzór profilu
     return apiError(res, 400, "samba_bad_login", "Nazwa konta: małe litery, cyfry, „-” i „_”, do 32 znaków, na początku litera.");
   }
   if (sambaScan().accounts.includes(login)) return apiError(res, 409, "samba_account_exists", `Konto Samby „${login}” już jest.`, { login });
   const password = sambaPassword(req, res);
   if (password === null) return;
+  // Profil z wzoru i bez dawnych praw, zanim konto powstanie. Gdy się nie uda, konta nie zakładamy.
+  try { plikiModule.newAccount(login); kontoModule.newAccount(login); } catch (error) {
+    console.error("Konto: nie udało się przygotować profilu:", error.message);
+    return apiError(res, 500, "user_error", "Nie udało się. Spróbuj jeszcze raz.");
+  }
   sambaJob(res, "quantum_samba_konto_dodaj", { login, haslo: password });
 });
 
@@ -5235,10 +5336,10 @@ app.post("/api/quantum/samba/share/remove", requirePin, (req, res) => {
 // Stan: powiadomienia.json — { tryb: { admin: "reczny"|"auto" }, widziane: { admin: [id] }, usuniete: { admin: [id] },
 //   pierwszy: { id: data pierwszego zauważenia } }.
 const NOTIF_FILE = path.join(CONFIG_DIR, "powiadomienia.json");
-const NOTIF_KINDS = ["mail", "admin"];
+const NOTIF_KINDS = ["mail", "admin", "files"];   // files — zmiany i błędy w IF-Browser (pliki-dziennik.js), Darek 25.12.2026
 const NOTIF_MODES = ["reczny", "auto"];
 const NOTIF_CACHE_MS = 60 * 1000;
-const NOTIF_ID = /^(link|udzial|komunikat|stan):[^\u0000-\u001f]{1,200}$/;
+const NOTIF_ID = /^(link|udzial|komunikat|stan|plik):[^\u0000-\u001f]{1,200}$/;
 // Komunikaty serwera (v0.7.6, Darek 10.12.2026): koniec instalacji, koniec aktualizacji, później skanowanie zdjęć, OCR…
 // Każdy komunikat to plik config/komunikaty/<nazwa>.json, który dopisuje if-server (albo inna praca serwera):
 //   { "kod": "quantum_installed", "zmienne": { "login": "admin", … }, "wazne": true, "czas": "2026-12-10T…" }
@@ -5356,14 +5457,15 @@ async function notifData(fresh = false) {
     }
     data = await notifCache.pending;
   }
+  // Pliki są zawsze świeże (lista jest w pamięci strony).
+  data = { ...data, files: plikiModule.notifications() };
   // Pierwsze uruchomienie: to, co już jest, liczy się jako widziane — licznik nie zaczyna od starych linków.
   // Przy każdym odczycie: data pierwszego zauważenia nowych, sprzątanie po tych, których już nie ma.
   const now = new Date().toISOString();
-  const ids = { mail: data.mail.map((n) => n.id), admin: data.admin.map((n) => n.id) };
+  const ids = Object.fromEntries(NOTIF_KINDS.map((k) => [k, data[k].map((n) => n.id)]));
   const old = notifState();
-  const state = old || { tryb: { mail: "reczny", admin: "reczny" }, widziane: { mail: [...ids.mail], admin: [...ids.admin] },
-    usuniete: { mail: [], admin: [] }, pierwszy: {} };
-  const all = [...ids.mail, ...ids.admin];
+  const state = old || { ...notifEmpty(), widziane: Object.fromEntries(NOTIF_KINDS.map((k) => [k, [...ids[k]]])) };
+  const all = NOTIF_KINDS.flatMap((k) => ids[k]);
   const pierwszy = Object.fromEntries(all.map((id) => [id, typeof state.pierwszy[id] === "string" ? state.pierwszy[id] : now]));
   const keep = (lists) => Object.fromEntries(NOTIF_KINDS.map((k) => [k, lists[k].filter((id) => ids[k].includes(id))]));
   const next = { tryb: state.tryb, widziane: keep(state.widziane), usuniete: keep(state.usuniete), pierwszy };
@@ -5383,8 +5485,13 @@ function notifCounts(data) {
     : data[k].filter((n) => !n.confirmed).length]));
 }
 
+function notifEmpty() {
+  const each = (value) => Object.fromEntries(NOTIF_KINDS.map((k) => [k, value()]));
+  return { tryb: each(() => "reczny"), widziane: each(() => []), usuniete: each(() => []), pierwszy: {} };
+}
+
 function notifStateOrNew() {
-  return notifState() || { tryb: { mail: "reczny", admin: "reczny" }, widziane: { mail: [], admin: [] }, usuniete: { mail: [], admin: [] }, pierwszy: {} };
+  return notifState() || notifEmpty();
 }
 
 function notifIds(req) {
@@ -5426,7 +5533,7 @@ app.get("/api/notifications", requirePin, async (req, res) => {
     res.set("cache-control", "no-store");
     const data = await notifData(req.query.fresh === "1");
     const mark = (k) => data[k].map((n) => ({ ...n, isNew: !n.confirmed && !data.state.widziane[k].includes(n.id), since: data.state.pierwszy[n.id] || "" }));
-    res.json({ ok: true, counts: notifCounts(data), modes: data.state.tryb, mail: mark("mail"), admin: mark("admin"),
+    res.json({ ok: true, counts: notifCounts(data), modes: data.state.tryb, mail: mark("mail"), admin: mark("admin"), files: mark("files"),
       errors: data.errors, cyphtPort: cyphtPort() });
   } catch (error) {
     res.status(500).json({ ok: false, message: error.message });
@@ -5502,10 +5609,22 @@ function backupAlerts() {
       "Serwer nie robi kopii zapasowych. Ustaw je w Zaplecze → Kopia zapasowa.")];
   }
   const result = [];
-  if (s.ostatnia?.wynik === "blad") {
+  const date = serverLocalTime(s.ostatnia?.data);
+  if (s.ostatnia?.wynik === "blad" && s.ostatnia.kod === "backup_no_space") {
+    result.push(alert("backup-no-space", "Kopia zapasowa nie ruszyła: za mało miejsca", `${s.ostatnia.komunikat} (${date})`, { ...s.ostatnia.zmienne, date }));
+  } else if (s.ostatnia?.wynik === "blad" && s.ostatnia.kod === "backup_space_stop") {
+    result.push(alert("backup-space-stop", "Kopia zapasowa przerwana: kończyło się miejsce", `${s.ostatnia.komunikat} (${date})`, { ...s.ostatnia.zmienne, date }));
+  } else if (s.ostatnia?.wynik === "blad") {
     result.push(alert("backup-failed", "Ostatnia kopia zapasowa nie powiodła się",
       `${s.ostatnia.komunikat || "Nieznany błąd."} (${serverLocalTime(s.ostatnia.data)})`,
       { error: s.ostatnia.komunikat || "", date: serverLocalTime(s.ostatnia.data), errorCode: s.ostatnia.kod || "", errorVars: s.ostatnia.zmienne || {} }));
+  }
+  // Nietypowo dużo nowych danych (np. do kopii trafiło coś, co nie powinno). Pierwsza kopia zawsze jest duża — nie liczy się.
+  const bigGb = storageLimits().kopia.ostrzez_gb;
+  if (s.ostatnia?.wynik === "ok" && !s.ostatnia.pierwsza && bigGb && Number(s.ostatnia.nowe) > bigGb * 1e9) {
+    result.push(alert("backup-big", "Ostatnia kopia zapasowa była nietypowo duża",
+      `Nowych danych: ${Math.round(s.ostatnia.nowe / 1e9)} GB, próg: ${bigGb} GB (${date}). Sprawdź, co jest zaznaczone do kopiowania.`,
+      { nowe: s.ostatnia.nowe, prog: bigGb * 1e9, date }));
   }
   // Ostatnia pełna kopia („Wszystko”) — z listy kopii albo z ostatniej udanej.
   const full = (s.kopie_opis || []).filter((c) => !c.czesciowa && c.data).map((c) => c.data);
@@ -5543,6 +5662,7 @@ app.get("/api/tools/backup/disks", requirePin, (req, res) => {
 });
 
 const BACKUP_STATE_FILE = path.join(CONFIG_DIR, "backup-stan.json");
+const BACKUP_STOP_FILE = path.join(CONFIG_DIR, "backup-przerwij.json");
 
 // Stan kopii — bez PIN-u, bo pokazuje go pasek na górze strony (bez szczegółów ustawień).
 app.get("/api/tools/backup/status", (req, res) => {
@@ -5552,6 +5672,7 @@ app.get("/api/tools/backup/status", (req, res) => {
   // Zlecenie czeka na serwer — rodzaj pracy bierzemy z karteczki, nie z poprzedniej operacji.
   const requested = readJsonFile(BACKUP_REQUEST_FILE)?.akcja;
   const waiting = ["kopia", "przywroc", "przywroc_nazwy"].includes(requested);
+  const stopping = s.stan === "trwa" && s.rodzaj === "kopia" && s.etap_kod !== "cleaning" && fs.existsSync(BACKUP_STOP_FILE);
   res.set("cache-control", "no-store");
   res.json({
     ok: true,
@@ -5561,7 +5682,10 @@ app.get("/api/tools/backup/status", (req, res) => {
     step: waiting && s.stan !== "trwa" ? "Czekam na serwer…" : (s.etap || ""),
     message: s.komunikat || "",
     // Kody dla tłumaczeń (plan „Język”): etap i komunikat zadania if-backup, polskie teksty zostają.
-    stepCode: waiting && s.stan !== "trwa" ? "waiting" : (s.etap_kod || ""),
+    stepCode: stopping ? "stopping" : waiting && s.stan !== "trwa" ? "waiting" : (s.etap_kod || ""),
+    // „Przerwij” i „Wyczyść” (Darek 26.12.2026) — starsze zadanie if-backup nie zapisuje tych pól, wtedy przycisków nie ma.
+    canStop: s.przerywanie === true && s.stan === "trwa",
+    unfinished: Array.isArray(s.nieukonczone) ? s.nieukonczone : [],
     stepVars: waiting && s.stan !== "trwa" ? {} : (s.etap_zmienne || {}),
     messageCode: s.komunikat_kod || "",
     messageVars: s.zmienne || {},
@@ -5651,6 +5775,19 @@ app.post("/api/tools/backup/run", requirePin, (req, res) => {
     return apiError(res, 400, "backup_no_app", "Nie ma takiej aplikacji — sprawdź dyski jeszcze raz.");
   }
   writeJsonFile(BACKUP_REQUEST_FILE, { akcja: "kopia", ...(aplikacja ? { aplikacja } : {}), zlecono: new Date().toISOString() });
+  res.json({ ok: true });
+});
+
+// Przerwanie trwającej kopii i usunięcie nieukończonych (Darek 26.12.2026). Robi to serwer: znak „przerwij” widzi trwająca kopia,
+// a karteczka „wyczysc” sprząta także to, co zostało po awarii. Przywracania nie przerywamy — aplikacja zostałaby w połowie.
+app.post("/api/tools/backup/clean", requirePin, (req, res) => {
+  const s = readJsonFile(BACKUP_STATE_FILE) || {};
+  const requested = readJsonFile(BACKUP_REQUEST_FILE)?.akcja || "";
+  if ((s.stan === "trwa" && s.rodzaj !== "kopia") || requested.startsWith("przywroc")) {
+    return apiError(res, 409, "backup_busy", "Trwa kopia albo przywracanie — poczekaj na koniec.");
+  }
+  if (s.stan === "trwa") writeJsonFile(BACKUP_STOP_FILE, { zlecono: new Date().toISOString() });
+  writeJsonFile(BACKUP_REQUEST_FILE, { akcja: "wyczysc", zlecono: new Date().toISOString() });
   res.json({ ok: true });
 });
 
@@ -5867,6 +6004,13 @@ app.post("/api/siec/krag/remove", requirePin, (req, res) => {
   writeJsonFile(SIEC_FILE, data);
   res.json({ ok: true, ...siecRead() });
 });
+
+// ─── IF-Browser: pliki według praw zalogowanej osoby (pliki.js, pliki-prawa.js) ───
+// ─── Logowanie domownika kontem Samby i profil (konto.js); jego login trafia do dziennika IF-Browser ───
+const kontoModule = require("./konto.js")(app, { status: (login) => plikiModule.status(login), configDir: CONFIG_DIR, apiError,
+  isAdmin: (req) => Boolean(currentSession(req)), lockMinutes: sessionMinutes, jobStatus: appsJobStatus,
+  changePassword: (res, login, haslo) => sambaJob(res, "quantum_samba_konto_haslo", { login, haslo }) });
+const plikiModule = require("./pliki.js")(app, { who: kontoModule.login, accounts: () => sambaScan().accounts, profile: kontoModule.profile, configDir: CONFIG_DIR, hostAppsDir: HOST_APPS_DIR, requirePin, apiError, settings: loadDashboardSettings });
 
 // Na końcu tras: nieznany adres strony → strona 404 (API zostaje przy odpowiedzi JSON).
 app.use((req, res) => {

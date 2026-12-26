@@ -241,13 +241,35 @@ Nazwa, która już jest, jest odrzucana — nic nie jest nadpisywane.
 
 Kopie robi serwer (zadanie `if-backup`, ustawia je `if-server`) według Twoich ustawień:
 
-- **Konfiguracja** — dysk dla kopii (zalecany zewnętrzny USB), jak często i ile kopii trzymać (osobno dla kopii
-  „Wszystko” i dla kopii każdej aplikacji). Nic nie jest formatowane.
+- **Konfiguracja** — dysk dla kopii (zalecany zewnętrzny USB), jak często i ile kopii trzymać
+  (liczba dotyczy kopii „Wszystko”). Nic nie jest formatowane.
 - **Wykonaj kopię** — „Wszystko” (aplikacje i ich dane, Twoje pliki `/mnt`, ustawienia serwera) albo wybrana aplikacja.
   Na wybranym dysku folder `IF-kopie`, kopie w folderach z datą; kolejne zajmują tylko zmiany.
+
+  > **WAŻNE!** Kopia całego serwera („Wszystko”, także automatyczna) usuwa wcześniejsze kopie pojedynczych aplikacji,
+  > bo ma ich najnowszą wersję. Jeśli w jakimś celu robisz kopię jednej aplikacji, pobierz ją z folderu `IF-kopie`
+  > do innej lokalizacji.
+
 - **Przywracanie** — wszystkie aplikacje albo wybrana; obecne dane trafiają do `~/backups/przed-przywroceniem`.
 
 Brak kopii, kopia za stara albo nieudana — alert w Centrum Alertów.
+
+## IF-Browser i użytkownicy (od v0.7.12)
+
+Pliki serwera na stronie startowej. Moduł jest na początku wyłączony.
+
+1. Zaplecze → Moduły → włącz **IF-Browser**.
+2. Zaplecze → **Użytkownicy** — zatwierdź swoje konto (konto Samby) jako superadmina i wybierz dysk na folder użytkownika.
+   Pierwszego superadmina wybiera się samym PIN-em, więc zrób to od razu.
+3. Zaplecze → Konfiguracje → IF-Browser → **Foldery** — wskaż foldery, które można komuś pokazać.
+4. Domownik loguje się na stronie kontem Samby, a superadmin zatwierdza jego konto i zaznacza foldery.
+
+Użytkownik zmienia pliki tylko w swoim folderze (`<dysk>/pliki/<login>`), z pozostałych ogląda i pobiera. Usuwania plików nie ma.
+Podgląd dokumentów wymaga File Viewera: Zaplecze → Konfiguracje → Quantum → Podgląd → Połącz.
+
+Dyski na foldery użytkowników przygotowuje `if-server`: wewnętrzne dyski z `/mnt`, a gdy ich nie ma — `/mnt/system/pliki`.
+Dysk USB można dopisać samemu w compose strony: folder `pliki` na dysku, ścieżka w `PLIKI_UZYTKOWNICY` (po przecinku) i linia w `volumes`.
+Miniaturki filmów i dużych zdjęć są opcjonalne: własny program ffmpeg 6.1 albo nowszy (`PLIKI_FFMPEG`) i folder na gotowe (`PLIKI_MINIATURY`).
 
 ## Moduły (Zaplecze → Moduły)
 
@@ -308,6 +330,11 @@ W Zaplecze → Centrum alertów:
 - **Progi obciążenia** — CPU i RAM zmieniają tylko kolor kafelków w nagłówku. Wysokie
   obciążenie to zwykle praca (np. OCR, galeria zdjęć), a nie awaria, więc bez paska.
   RAM powyżej 95 % trafia dodatkowo do dzwonka (`config/load-thresholds.json`).
+
+- **Dyski i kopia zapasowa** (od v0.7.12) — zajętość dysku: uwaga i alarm (na start 90 i 95 %); sprawdzanie miejsca przed kopią (włączone),
+  ile zostawić wolnego na dysku kopii (10 GB) i kiedy ostrzec o nietypowo dużej kopii (20 GB nowych danych) (`config/progi-dyskow.json`).
+
+Od v0.7.12 progi są w drugiej zakładce Centrum Alertów, „Ustawienia progów”. Zgłoszenia są w pierwszej, z przyciskami „Odśwież” i „Zamknij”.
 
 ## Znane ograniczenia
 

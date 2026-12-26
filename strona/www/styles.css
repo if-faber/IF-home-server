@@ -386,6 +386,15 @@ button, a { color: inherit; }
   font-weight: 700;
 }
 .incident-bar .incident-bar-btn:hover { background: rgb(0 0 0 / 0.4) !important; }
+.incident-bar .incident-bar-btn:disabled { opacity: 0.55; cursor: wait; }
+.incident-bar-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.incident-bar-actions .incident-bar-btn { gap: 6px; }
+.incidents-closed { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; color: var(--muted); }
+@media (max-width: 900px) {
+  .incident-bar:has(.incident-bar-actions) { flex-wrap: wrap; }
+  .incident-bar:has(.incident-bar-actions) .incident-bar-text { flex: 1 1 60%; }
+  .incident-bar-actions { flex: 1 1 100%; }
+}
 .incident-bar-tag {
   flex-shrink: 0;
   padding: 3px 10px;
@@ -770,7 +779,7 @@ dialog menu { display: flex; justify-content: flex-end; gap: 8px; margin: 4px 0 
    Pasek boczny: przełącznik trybu + menu ⚙️ + stopka (układ „jeden przycisk”)
    ========================================================================== */
 .sidebar-actions { position: relative; display: grid; gap: 10px; }
-.sidebar-tools { display: flex; justify-content: center; gap: 10px; }
+.sidebar-tools { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .sidebar-tools .sidebar-icon-btn { width: 44px; max-width: 44px; font-size: 18px; }
 /* Ikony w stopce menu (☀️/🌙, ⚙️) — kolor ikon menu i kolor po najechaniu jak w menu stron. */
 .sidebar-tools .sidebar-icon-btn { background: rgb(var(--sidebar-panel-rgb) / max(var(--sidebar-panel-alpha), 0.10)); color: var(--sidebar-toggle-color, var(--accent)); }
@@ -1036,3 +1045,26 @@ dialog.if-confirm.informator { width: min(720px, calc(100vw - 28px)); }
 .notif-kind-name { display: inline-flex; align-items: center; gap: 10px; }
 .notif-kind-name .ui-icon { color: var(--accent-alt, #3390ff); }
 .notif-kind-count { font-size: 18px; }
+
+/* Konto domownika: ikonka w stopce menu, okienko logowania i Zaplecze → Profil (konto.js). */
+.account-avatar { flex: none; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--account-color); color: #fff; font-size: 14px; font-weight: 800; line-height: 1; text-shadow: 0 0 3px rgb(0 0 0 / 0.65); }
+#accountButton { padding: 0; }
+.account-avatar img { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.account-file { position: relative; cursor: pointer; }
+.account-file input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.account-file:focus-within { outline: 3px solid var(--text); outline-offset: 2px; }
+.account-avatar.is-big { width: 56px; height: 56px; font-size: 26px; }
+.account-row { display: flex; align-items: center; gap: 14px; margin: 4px 0 14px; }
+.account-row h2, .account-row p { margin: 0; }
+.account-note { margin: 0; color: var(--muted); font-size: 14px; }
+#accountDialog .form-error[hidden], .account-form .form-error[hidden] { display: none; }
+#accountDialog menu .button { display: inline-flex; align-items: center; text-decoration: none; }
+.account-form { display: grid; gap: 14px; max-width: 420px; margin-top: 14px; }
+.account-form > label { display: grid; gap: 6px; }
+.account-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.account-colors { display: flex; flex-wrap: wrap; gap: 10px; margin: 0; padding: 0; border: 0; }
+.account-colors legend { margin-bottom: 6px; padding: 0; }
+.account-colors label { position: relative; width: 34px; height: 34px; cursor: pointer; }
+.account-colors input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.account-colors span { display: block; width: 34px; height: 34px; border-radius: 50%; background: var(--account-color); }
+.account-colors input:checked + span, .account-colors input:focus-visible + span { outline: 3px solid var(--text); outline-offset: 2px; }

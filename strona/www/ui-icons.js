@@ -60,6 +60,8 @@ const UI_ICON_PATHS = {
   settings: `<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915" /> <circle cx="12" cy="12" r="3" />`,
   appearance: `<path d="M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z" /> <circle cx="13.5" cy="6.5" r=".5" fill="currentColor" /> <circle cx="17.5" cy="10.5" r=".5" fill="currentColor" /> <circle cx="6.5" cy="12.5" r=".5" fill="currentColor" /> <circle cx="8.5" cy="7.5" r=".5" fill="currentColor" />`,
   edit: `<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" />`,
+  users: `<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <circle cx="9" cy="7" r="4" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <path d="M16 3.13a4 4 0 0 1 0 7.75" />`,
+  user: `<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" />`,
   lock: `<rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 10 0v4" />`,
   unlock: `<rect width="18" height="11" x="3" y="11" rx="2" ry="2" /> <path d="M7 11V7a5 5 0 0 1 9.9-1" />`,
   admin: `<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />`,
@@ -214,6 +216,8 @@ function backupResultDialog(s) {
     }
     return ifAlert(uiT("restore_done", { app: r.wszystkie ? uiT("restore_all_apps") : r.aplikacja, copy, when: dt(r.data), moved: r.odlozone || "" }), { title: uiT("done_title") });
   }
+  if (s.kind === "czyszczenie") return null;   // o czyszczeniu mówi karta Kopia zapasowa
+  if (s.messageCode === "stopped") return ifAlert(uiT("backup_stopped"), { title: uiT("backup_stopped_title") });
   const message = backupMessageText(s, window.IF_MESSAGES_SECTION || "page.messages");
   return ifAlert(`${uiT(restore ? "restore_failed" : "backup_failed")}.\n\n${message || uiT("unknown_error")}\n\n${uiT("failed_hint")}`, { title: uiT("error_title") });
 }
@@ -374,9 +378,18 @@ function serverErrorText(data, section, fallback) {
 
 // Kopia zapasowa (zadanie if-backup): etap i komunikat w wybranym języku — bkp_step_* / bkp_msg_*
 // w sekcji miejsca; brak kodu albo napisu → polski tekst z serwera.
+// Wielkości w komunikatach o miejscu przychodzą w bajtach — liczby według Ustawień ogólnych.
+function backupSizes(vars) {
+  const out = { ...(vars || {}) };
+  for (const key of ["potrzeba", "wolne", "zapas", "nowe", "prog"]) {
+    if (typeof out[key] === "number") out[key] = `${IF_FORMAT.number(out[key] / 1e9, out[key] < 1e10 ? 1 : 0)} GB`;
+  }
+  return out;
+}
+
 function backupJobText(code, vars, fallback, section) {
   if (!code || !srvHas(`${section}.bkp_msg_${code}`)) return fallback || "";
-  return t(`${section}.bkp_msg_${code}`, vars || {});
+  return t(`${section}.bkp_msg_${code}`, backupSizes(vars));
 }
 
 function backupStepText(s, section) {
@@ -392,12 +405,15 @@ function serverAlertText(alert, section) {
   const base = `${section}.srv_${alert.code}`;
   const plural = srvHas(`${base}_title_other`);
   if (!alert.code || !(srvHas(`${base}_title`) || plural)) return { title: alert.title || "", message: alert.message || "" };
-  const vars = { ...(alert.vars || {}) };
+  const vars = alert.type === "backup" ? backupSizes(alert.vars) : { ...(alert.vars || {}) };
   if (alert.sensor) vars.sensor = serverSensorName(alert.sensor, alert.resource, section);
   if (alert.mountRoot) vars.mount = serverMountName({ mountRoot: true, mount: vars.mount }, section);
   // Temperatury przychodzą w °C — w tekście z jednostką z Ustawień ogólnych (°C / °F).
   if (vars.temp != null && !Number.isNaN(Number(vars.temp))) vars.temp = IF_FORMAT.temp(vars.temp);
   if (/^temp_/.test(alert.code || "") && vars.limit != null && !Number.isNaN(Number(vars.limit))) vars.limit = IF_FORMAT.temp(vars.limit);
+  if (alert.code === "disk_full") {
+    for (const key of ["used", "size"]) vars[key] = Number(vars[key]) ? `${IF_FORMAT.number(vars[key] / 1024 ** 3, 1)} GB` : "?";
+  }
   if (alert.code === "backup_failed" && vars.errorCode) vars.error = backupJobText(vars.errorCode, vars.errorVars, vars.error, section);
   if (alert.code === "backup_failed" && !vars.error) vars.error = t(`${section}.srv_unknown_error`);
   const title = plural ? tn(`${base}_title`, vars.n, vars) : t(`${base}_title`, vars);

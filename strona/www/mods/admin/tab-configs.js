@@ -1,10 +1,10 @@
 // mods/admin/tab-configs.js — Zaplecze → Konfiguracje (Darek 10.12.2026).
 // Strona z kafelkami aplikacji serwera; kafelek otwiera stronę konfiguracji tej aplikacji
-// (Quantum → panel Quantum z zakładkami; potem np. Dokumenty domowe itd.).
+// (IF-Browser → foldery i udostępnianie; potem np. Dokumenty domowe itd.).
 // Nowa aplikacja: wpis w CONFIG_APPS + jej zakładka w admin.js (TAB_IDS, CONFIG_SUBTAB_IDS, switchTab).
 
 const CONFIG_APPS = [
-  { id: "quantum", icon: "folder-open", name: "mods.quantum.title", desc: "mods.quantum.config_desc" },
+  { id: "if-browser", icon: "folder-open", name: "mods.pliki.title", desc: "mods.pliki.config_desc" },
   { id: "siec", icon: "monitor", name: "mods.siec.title", desc: "mods.siec.config_desc" }
 ];
 

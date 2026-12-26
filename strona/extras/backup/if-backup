@@ -9,6 +9,8 @@
 #   backup-zlecenie.json   ← strona: {"akcja": "skanuj", "zlecono": "..."}
 #   backup-ustawienia.json ← strona: wybrany dysk, zakres, częstotliwość, liczba kopii
 #   backup-dyski.json      → serwer: dyski do wyboru i szacowana wielkość części kopii
+#   progi-dyskow.json      ← strona: Centrum Alertów → Ustawienia progów (miejsce na dysku kopii)
+#   backup-przerwij.json   ← strona: przerwij trwającą kopię (razem z karteczką „wyczysc”)
 #   backup-stan.json       → serwer: postęp i wynik kopii (pasek na stronie, ostatnia kopia, lista kopii)
 #
 # Przywracanie: jedna aplikacja z wybranej kopii (akcja „przywroc”); obecne dane odkładane
@@ -37,6 +39,7 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from datetime import datetime
 
@@ -65,6 +68,8 @@ SIECIOWE_FS = {"nfs", "nfs4", "cifs", "smb3", "fuse.sshfs"}
 # Strony startowej nie zatrzymujemy — pokazuje postęp kopii.
 NIE_ZATRZYMUJ = {"if-startpage", "if-start-test"}
 WZOR_KOPII = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}(-\d+)?$")
+WZOR_NIEUKONCZONEJ = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}(-\d+)?\.w-toku$")
+PLIK_PRZERWANIA = "backup-przerwij.json"
 
 
 class Blad(Exception):
@@ -77,6 +82,87 @@ class Blad(Exception):
         super().__init__(tekst)
         self.kod = kod
         self.zmienne = zmienne
+
+
+# Zabezpieczenia miejsca na dysku kopii (Darek 26.12.2026) — wartości na start, zmienia je strona.
+OCHRONA = {"sprawdz": True, "zostaw_gb": 10, "ostrzez_gb": 20}
+
+
+def ochrona_dysku(config):
+    zapisane = (czytaj_json(os.path.join(config, "progi-dyskow.json")) or {}).get("kopia") or {}
+    wynik = dict(OCHRONA)
+    if isinstance(zapisane.get("sprawdz"), bool):
+        wynik["sprawdz"] = zapisane["sprawdz"]
+    for klucz in ("zostaw_gb", "ostrzez_gb"):
+        if isinstance(zapisane.get(klucz), (int, float)) and zapisane[klucz] >= 0:
+            wynik[klucz] = zapisane[klucz]
+    return wynik
+
+
+def gb(bajty):
+    return f"{bajty / 1e9:.0f} GB" if bajty >= 1e10 else f"{bajty / 1e9:.1f} GB".replace(".", ",")
+
+
+class Przerwana(Exception):
+    """Kopia przerwana: przyciskiem na stronie albo dlatego, że kończy się miejsce (Darek 26.12.2026)."""
+
+    def __init__(self, brak_miejsca=False):
+        super().__init__()
+        self.brak_miejsca = brak_miejsca
+
+
+class Przerywanie:
+    """Pilnuje w tle, czy strona nie kazała przerwać kopii; wtedy zatrzymuje trwające kopiowanie (rsync).
+    Sama kopia kończy się w bezpiecznym miejscu: zatrzymana aplikacja jest najpierw uruchamiana z powrotem."""
+
+    def __init__(self):
+        self.sygnal = threading.Event()
+        self.koniec = threading.Event()
+        self.zamek = threading.Lock()
+        self.proces = None
+        self.brak_miejsca = False
+        self.dysk = None              # (folder, ile bajtów ma zostać wolne)
+
+    def pilnuj(self, config):
+        plik = os.path.join(config, PLIK_PRZERWANIA)
+        self.sygnal.clear()
+        self.koniec.clear()
+        self.brak_miejsca = False
+        self.dysk = None
+        usun_plik(plik)               # stary znak nie może zatrzymać nowej kopii
+
+        def praca():
+            while not self.koniec.wait(0.5):
+                dysk = self.dysk
+                malo = bool(dysk) and shutil.disk_usage(dysk[0]).free < dysk[1]
+                if malo or os.path.exists(plik):
+                    self.brak_miejsca = malo
+                    with self.zamek:
+                        self.sygnal.set()
+                        if self.proces and self.proces.poll() is None:
+                            self.proces.terminate()
+                    return
+        threading.Thread(target=praca, daemon=True).start()
+
+    def proces_trwa(self, proces):
+        with self.zamek:
+            self.proces = proces
+            if proces and self.sygnal.is_set():
+                proces.terminate()
+
+    def sprawdz(self):
+        if self.sygnal.is_set():
+            raise Przerwana(self.brak_miejsca)
+
+
+PRZERYWANIE = Przerywanie()
+
+
+def usun_plik(sciezka):
+    try:
+        os.remove(sciezka)
+    except OSError:
+        pass
 
 
 def teraz():
@@ -209,11 +295,12 @@ def skanuj(config):
     # Zalecane (zewnętrzne, nadające się) na górze listy.
     dyski.sort(key=lambda x: (not (x["zewnetrzny"] and x["nadaje"]), not x["nadaje"]))
 
-    # Szacowana wielkość części kopii. Z „Twoich plików” pomijamy dysk wybrany na kopie.
+    # Szacowana wielkość części kopii. Z „Twoich plików” pomijamy dysk wybrany na kopie i udziały sieciowe.
     dom = katalog_domowy(config)
     ustawienia = czytaj_json(os.path.join(config, "backup-ustawienia.json")) or {}
     wybrany = next((x for x in dyski if x["id"] == ustawienia.get("dysk")), None)
     pomin = [wybrany["zamontowany"]] if wybrany and wybrany.get("zamontowany") else []
+    pomin += udzialy_w_mnt()
     szacunek = {
         "aplikacje": du([os.path.join(dom, "docker"), WOLUMENY_DOCKERA]),
         "pliki": du([MNT, *pliki_osobiste(dom)], pomin=pomin),
@@ -284,11 +371,50 @@ def przygotuj_folder(cel):
             json.dump({"serwer": socket.gethostname(), "zalozono": teraz()}, f)
     elif not os.path.isfile(znacznik):
         raise Blad(f"Na dysku jest folder {FOLDER_KOPII}, ale bez znacznika kopii IF — nie zapisuję do niego.", "folder_no_marker", folder=FOLDER_KOPII)
-    # Pozostałości po przerwanej kopii (nasze foldery „.w-toku”).
-    for nazwa in os.listdir(folder):
-        if nazwa.endswith(".w-toku"):
-            shutil.rmtree(os.path.join(folder, nazwa), ignore_errors=True)
+    usun_nieukonczone(folder)
     return folder
+
+
+def nieukonczone(folder):
+    """Pozostałości po przerwanych kopiach — tylko nasze foldery „<data>.w-toku”."""
+    return sorted(n for n in os.listdir(folder)
+                  if WZOR_NIEUKONCZONEJ.match(n) and os.path.isdir(os.path.join(folder, n)) and not os.path.islink(os.path.join(folder, n)))
+
+
+def usun_nieukonczone(folder):
+    for nazwa in nieukonczone(folder):
+        shutil.rmtree(os.path.join(folder, nazwa), ignore_errors=True)
+
+
+def do_zwolnienia(sciezka):
+    """Ile miejsca zwolni usunięcie folderu: pliki wspólne z wcześniejszymi kopiami (dowiązania) się nie liczą."""
+    suma = 0
+    for katalog, _, pliki in os.walk(sciezka):
+        for plik in pliki:
+            try:
+                st = os.lstat(os.path.join(katalog, plik))
+            except OSError:
+                continue
+            if st.st_nlink == 1:
+                suma += st.st_blocks * 512
+    return suma
+
+
+def folder_kopii(config):
+    """Folder IF-kopie na wybranym dysku, gdy dysk jest podpięty i folder ma nasz znacznik; inaczej None."""
+    uuid = (czytaj_json(os.path.join(config, "backup-ustawienia.json")) or {}).get("dysk")
+    cel = punkt_dysku(uuid) if uuid else None
+    folder = os.path.join(cel, FOLDER_KOPII) if cel else None
+    return folder if folder and os.path.isfile(os.path.join(folder, ZNACZNIK)) else None
+
+
+def stan_dysku_kopii(config):
+    """Wolne miejsce i nieukończone kopie — do zapisania w stanie."""
+    folder = folder_kopii(config)
+    if not folder:
+        return {}
+    return {"wolne": shutil.disk_usage(folder).free,
+            "nieukonczone": [{"nazwa": n, "rozmiar": do_zwolnienia(os.path.join(folder, n))} for n in nieukonczone(folder)]}
 
 
 def kopie(folder):
@@ -298,6 +424,7 @@ def kopie(folder):
 def rsync(zrodlo, cel, poprzednia, wyklucz=(), postep=None, przerwij=True):
     """Kopia folderu (zrodlo z „/” na końcu); niezmienione pliki jako dowiązania do poprzedniej kopii.
     przerwij=False: błąd nie przerywa całej kopii, tylko wraca jako tekst (pusty = bez błędu)."""
+    PRZERYWANIE.sprawdz()
     os.makedirs(cel, exist_ok=True)
     polecenie = ["rsync", "-aH", "--numeric-ids", "--info=progress2", "--no-inc-recursive"]
     if poprzednia and os.path.isdir(poprzednia):
@@ -306,6 +433,7 @@ def rsync(zrodlo, cel, poprzednia, wyklucz=(), postep=None, przerwij=True):
     polecenie += [zrodlo, cel]
     proces = subprocess.Popen(polecenie, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               env={**os.environ, "LC_ALL": "C"})
+    PRZERYWANIE.proces_trwa(proces)
     bufor = b""
     while True:
         kawalek = proces.stdout.read1(4096) if hasattr(proces.stdout, "read1") else proces.stdout.read(4096)
@@ -317,12 +445,60 @@ def rsync(zrodlo, cel, poprzednia, wyklucz=(), postep=None, przerwij=True):
             postep(int(procenty[-1]))
     bledy = proces.stderr.read().decode("utf-8", "replace")
     kod = proces.wait()
+    PRZERYWANIE.proces_trwa(None)
+    PRZERYWANIE.sprawdz()
     # 24 = część plików zniknęła w trakcie kopii (zwykłe przy działających programach) — nie błąd.
     if kod not in (0, 24) and not przerwij:
         return f"rsync {kod}: {bledy.strip().splitlines()[0] if bledy.strip() else ''}"
     if kod not in (0, 24):
         raise Blad(f"Kopiowanie {zrodlo} nie powiodło się (rsync {kod}): {bledy.strip().splitlines()[-1] if bledy.strip() else ''}",
                    "rsync_failed", zrodlo=zrodlo, kod=kod, blad=bledy.strip().splitlines()[-1] if bledy.strip() else "")
+
+
+def ile_nowych(zrodlo, poprzednia, wyklucz=()):
+    """Ile bajtów trzeba by skopiować (rsync na sucho); plików takich jak w poprzedniej kopii nie liczy."""
+    PRZERYWANIE.sprawdz()
+    polecenie = ["rsync", "-aHn", "--numeric-ids", "--stats"]
+    if poprzednia and os.path.isdir(poprzednia):
+        polecenie.append(f"--link-dest={poprzednia}")
+    polecenie += [f"--exclude={w}" for w in wyklucz]
+    with tempfile.TemporaryDirectory(prefix="if-backup-") as pusty:
+        proces = subprocess.Popen([*polecenie, zrodlo, pusty + "/"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                  text=True, env={**os.environ, "LC_ALL": "C"})
+        PRZERYWANIE.proces_trwa(proces)
+        tekst = proces.communicate()[0]
+        PRZERYWANIE.proces_trwa(None)
+    PRZERYWANIE.sprawdz()
+    wynik = re.search(r"Total transferred file size: ([\d,.]+)", tekst)
+    return int(re.sub(r"\D", "", wynik[1])) if wynik else 0
+
+
+def nowe_dane(dom, cel, czesci, tylko, z_poprzedniej):
+    """Wielkość nowych danych całej kopii — te same foldery, które potem kopiuje kopia()."""
+    suma = 0
+    if "aplikacje" in czesci:
+        foldery = [("app", tylko), ("app-data", tylko)] if tylko else [()]
+        for f in foldery:
+            zrodlo = os.path.join(dom, "docker", *f)
+            if os.path.isdir(zrodlo):
+                suma += ile_nowych(zrodlo + "/", z_poprzedniej("aplikacje", "docker", *f))
+        if not tylko and os.path.isdir(WOLUMENY_DOCKERA):
+            suma += ile_nowych(WOLUMENY_DOCKERA + "/", z_poprzedniej("aplikacje", "wolumeny"))
+    if "pliki" in czesci:
+        for folder in pliki_osobiste(dom):
+            suma += ile_nowych(folder + "/", z_poprzedniej("pliki", "osobiste"))
+        suma += ile_nowych(MNT + "/", z_poprzedniej("pliki", "mnt"), wyklucz_z_mnt(cel))
+    return suma
+
+
+def poprzednia_kopia(folder, tylko):
+    """Kopia, do której porównujemy: ostatnia pełna, a przy kopii jednej aplikacji także ostatnia tej aplikacji.
+    (Po kopii samej poczty następna pełna nie może kopiować wszystkiego od nowa)."""
+    for n in reversed(kopie(folder)):
+        rodzaj = (czytaj_json(os.path.join(folder, n, "manifest.json")) or {}).get("czesciowa") or ""
+        if rodzaj in ("", tylko or ""):
+            return os.path.join(folder, n)
+    return None
 
 
 def udzialy_w_mnt():
@@ -335,24 +511,19 @@ def udzialy_w_mnt():
     return sorted(p["target"] for p in punkty if p["target"].startswith(MNT + "/") and p.get("fstype") in SIECIOWE_FS)
 
 
-def kopiuj_mnt(cel_kopii, roboczy, poprzednia, postep):
-    """Cały /mnt razem z udziałami sieciowymi (Darek 25.12.2026: „cały mnt”), bez dysku, na którym leżą kopie.
-    Udziały kopiowane osobno: gdy urządzenie w sieci nie odpowiada albo nie daje czytać części plików, reszta kopii
-    i tak powstaje. Zwraca listę uwag (trafia do manifest.json)."""
-    udzialy = udzialy_w_mnt()
-    wyklucz = ["/" + os.path.relpath(u, MNT) + "/" for u in udzialy]
+def wyklucz_z_mnt(cel_kopii):
+    """Udziały sieciowe i dysk z kopiami: w kopii zostają same puste foldery z nazwą."""
+    wyklucz = ["/" + os.path.relpath(u, MNT) + "/*" for u in udzialy_w_mnt()]
     if cel_kopii.startswith(MNT + "/"):
-        wyklucz.append("/" + os.path.relpath(cel_kopii, MNT) + "/")
-    rsync(MNT + "/", os.path.join(roboczy, "pliki", "mnt"), poprzednia("pliki", "mnt"), wyklucz=wyklucz, postep=postep)
-    uwagi = []
-    for udzial in udzialy:
-        sciezka = os.path.relpath(udzial, MNT)
-        blad = rsync(udzial + "/", os.path.join(roboczy, "pliki", "mnt", sciezka), poprzednia("pliki", "mnt", sciezka),
-                     postep=postep, przerwij=False)
-        if blad:
-            uwagi.append(f"{udzial}: {blad}")
-            print(f"if-backup: {udzial} skopiowany nie w całości — {blad}", file=sys.stderr)
-    return uwagi
+        wyklucz.append("/" + os.path.relpath(cel_kopii, MNT) + "/*")
+    return wyklucz
+
+
+def kopiuj_mnt(cel_kopii, roboczy, poprzednia, postep):
+    """Dyski serwera z /mnt, bez dysku, na którym leżą kopie, i bez plików z udziałów sieciowych (Darek 26.12.2026:
+    kopia jest dla tego serwera, nie dla innych). Z udziałów i dysku kopii zostaje sam pusty folder z nazwą,
+    a wpisy podłączeń i loginy są w „Ustawieniach serwera”."""
+    rsync(MNT + "/", os.path.join(roboczy, "pliki", "mnt"), poprzednia("pliki", "mnt"), wyklucz=wyklucz_z_mnt(cel_kopii), postep=postep)
 
 
 def kopiuj_osobiste(dom, roboczy, poprzednia, postep):
@@ -396,12 +567,12 @@ def kopia(config, tylko=None):
     dom = katalog_domowy(config)
 
     start = time.time()
-    zapisz_stan(config, stan="trwa", rodzaj="kopia", procent=0, etap="Przygotowanie dysku", etap_kod="disk", etap_zmienne={},
+    PRZERYWANIE.pilnuj(config)
+    zapisz_stan(config, przerywanie=True, stan="trwa", rodzaj="kopia", procent=0, etap="Przygotowanie dysku", etap_kod="disk", etap_zmienne={},
                 start=teraz(), koniec=None, komunikat="", komunikat_kod="", zmienne={})
     cel = podepnij_dysk(uuid)
     folder = przygotuj_folder(cel)
-    poprzednie = kopie(folder)
-    poprzednia = os.path.join(folder, poprzednie[-1]) if poprzednie else None
+    poprzednia = poprzednia_kopia(folder, tylko)
     nazwa = datetime.now().strftime("%Y-%m-%d_%H%M")
     i = 1
     while os.path.exists(os.path.join(folder, nazwa)):
@@ -422,6 +593,17 @@ def kopia(config, tylko=None):
     def z_poprzedniej(*sciezka):
         return os.path.join(poprzednia, *sciezka) if poprzednia else None
 
+    # Zabezpieczenia miejsca (Centrum Alertów → Ustawienia progów): za mało miejsca — kopia nie rusza.
+    ochrona = ochrona_dysku(config)
+    zapas = int(ochrona["zostaw_gb"] * 1e9)
+    zapisz_stan(config, etap="Sprawdzanie, ile jest do skopiowania", etap_kod="counting", etap_zmienne={})
+    nowe = nowe_dane(dom, cel, czesci, tylko, z_poprzedniej)
+    wolne = shutil.disk_usage(folder).free
+    if ochrona["sprawdz"] and nowe + zapas > wolne:
+        raise Blad(f"Kopia nie ruszyła: za mało miejsca. Do skopiowania {gb(nowe)}, wolne {gb(wolne)}, zapas {gb(zapas)}.",
+                   "backup_no_space", potrzeba=nowe, wolne=wolne, zapas=zapas)
+    PRZERYWANIE.dysk = (folder, zapas) if zapas else None
+
     if "aplikacje" in czesci:
         app = os.path.join(dom, "docker", "app")
         stosy = sorted(n for n in os.listdir(app) if os.path.isdir(os.path.join(app, n))) if os.path.isdir(app) else []
@@ -432,6 +614,7 @@ def kopia(config, tylko=None):
         skopiowane_wolumeny = set()
         wolumeny_stosow = {}
         for n, stos in enumerate(stosy):
+            PRZERYWANIE.sprawdz()
             postep("aplikacje", n / max(1, len(stosy)), f"Aplikacje: {stos}", "app", aplikacja=stos)
             ids = [] if stos in NIE_ZATRZYMUJ else docker_ids(f"label=com.docker.compose.project.working_dir={os.path.join(app, stos)}")
             projekt = ""
@@ -470,8 +653,8 @@ def kopia(config, tylko=None):
     if "pliki" in czesci:
         # Najpierw pliki osobiste: są najważniejsze, a /mnt bywa duży.
         kopiuj_osobiste(dom, roboczy, z_poprzedniej, lambda p: postep("pliki", 0, "Twoje pliki: 0%", "files", procent=0))
-        uwagi = kopiuj_mnt(cel, roboczy, z_poprzedniej,
-                           lambda p: postep("pliki", p / 100, f"Twoje pliki: {p}%", "files", procent=p))
+        kopiuj_mnt(cel, roboczy, z_poprzedniej,
+                   lambda p: postep("pliki", p / 100, f"Twoje pliki: {p}%", "files", procent=p))
         zrobione += wagi["pliki"]
 
     if "ustawienia" in czesci:
@@ -486,12 +669,14 @@ def kopia(config, tylko=None):
     with open(os.path.join(roboczy, "manifest.json"), "w", encoding="utf-8") as f:
         json.dump({"data": teraz(), "serwer": socket.gethostname(), "zakres": czesci, "rozmiar": rozmiar, "czas_s": czas,
                    "wolumeny": wolumeny_stosow, "czesciowa": tylko or "", "uwagi": uwagi, "dyski_mnt": opisy_dyskow()}, f, ensure_ascii=False, indent=2)
+    PRZERYWANIE.sprawdz()              # ostatnia chwila — dalej kopia jest już gotowa
+    PRZERYWANIE.koniec.set()
     os.rename(roboczy, os.path.join(folder, nazwa))
 
     # Liczba kopii według ustawień — osobno dla każdego rodzaju: kopie „Wszystko” i kopie każdej
     # aplikacji (np. 7 pełnych i 7 samej poczty). Najstarsza danego rodzaju usuwana (napisane na stronie);
-    # kopia jednej aplikacji nigdy nie usuwa kopii innej aplikacji ani pełnej.
-    usuniete = []
+    # kopia jednej aplikacji nigdy nie usuwa kopii innej aplikacji ani pełnej. Nowa pełna usuwa kopie aplikacji.
+    usuniete = [] if tylko else usun_kopie_aplikacji(config, folder, nazwa)
     rodzaje = {}
     for n in kopie(folder):
         rodzaj = (czytaj_json(os.path.join(folder, n, "manifest.json")) or {}).get("czesciowa") or ""
@@ -505,9 +690,31 @@ def kopia(config, tylko=None):
 
     wolne = shutil.disk_usage(folder).free
     zapisz_stan(config, stan="gotowa", procent=100, etap="Gotowe", etap_kod="done", etap_zmienne={}, koniec=teraz(), komunikat="",
-                ostatnia={"data": teraz(), "folder": nazwa, "rozmiar": rozmiar, "czas_s": czas, "wynik": "ok", "czesciowa": tylko or ""},
+                ostatnia={"data": teraz(), "folder": nazwa, "rozmiar": rozmiar, "czas_s": czas, "wynik": "ok", "czesciowa": tylko or "",
+                          "nowe": nowe, "pierwsza": poprzednia is None},
                 **({} if tylko else {"ostatnia_pelna": teraz()}),
-                kopie=lista, usuniete=usuniete, wolne=wolne, kopie_opis=opis_kopii(folder))
+                kopie=lista, usuniete=usuniete, nieukonczone=[], wolne=wolne, kopie_opis=opis_kopii(folder))
+
+
+def usun_kopie_aplikacji(config, folder, pelna):
+    """Nowa pełna kopia ma najnowszą wersję aplikacji, więc ich wcześniejsze osobne kopie są usuwane (Darek 26.12.2026).
+    Aplikacji, której w pełnej kopii nie ma (np. odinstalowanej), zostaje ostatnia kopia."""
+    # Trwa aktualizacja aplikacji: jej kopia może być potrzebna do powrotu — posprząta następna pełna.
+    plik = os.path.join(config, "aplikacje-stan.json")
+    if (czytaj_json(plik) or {}).get("stan") == "trwa" and time.time() - os.path.getmtime(plik) < 3 * 3600:
+        return []
+    rodzaje = {}
+    for n in kopie(folder):
+        stos = (czytaj_json(os.path.join(folder, n, "manifest.json")) or {}).get("czesciowa")
+        if stos and n != pelna:
+            rodzaje.setdefault(stos, []).append(n)
+    usuniete = []
+    for stos, lista in rodzaje.items():
+        jest_w_pelnej = os.path.isdir(os.path.join(folder, pelna, "aplikacje", "docker", "app", stos))
+        for stara in lista if jest_w_pelnej else lista[:-1]:
+            shutil.rmtree(os.path.join(folder, stara), ignore_errors=True)
+            usuniete.append(stara)
+    return usuniete
 
 
 def opis_kopii(folder):
@@ -526,11 +733,17 @@ def opis_kopii(folder):
 
 def odswiez_liste_kopii(config):
     """Przy skanowaniu: lista kopii, gdy dysk na kopie jest podpięty (nie podpinamy go tylko po to)."""
-    uuid = (czytaj_json(os.path.join(config, "backup-ustawienia.json")) or {}).get("dysk")
-    cel = punkt_dysku(uuid) if uuid else None
-    folder = os.path.join(cel, FOLDER_KOPII) if cel else None
-    if folder and os.path.isfile(os.path.join(folder, ZNACZNIK)):
-        zapisz_stan(config, kopie=kopie(folder), kopie_opis=opis_kopii(folder), wolne=shutil.disk_usage(folder).free)
+    folder = folder_kopii(config)
+    if not folder:
+        return
+    dane = {"kopie": kopie(folder), "kopie_opis": opis_kopii(folder), "wolne": shutil.disk_usage(folder).free}
+    with open(BLOKADA, "w") as blokada:
+        try:
+            fcntl.flock(blokada, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            dane.update(stan_dysku_kopii(config))
+        except OSError:
+            pass                       # trwa kopia — jej folder „.w-toku” nie jest pozostałością
+    zapisz_stan(config, **dane)
 
 
 # ─── Przywracanie jednej aplikacji ────────────────────────────────────────────
@@ -849,6 +1062,12 @@ def z_blokada(config, rodzaj, praca):
         pole = "ostatnia" if rodzaj == "kopia" else "przywrocenie"
         try:
             praca()
+        except Przerwana as przerwana:
+            zapisz_stan(config, etap="Usuwanie nieukończonej kopii", etap_kod="cleaning", etap_zmienne={})
+            folder = folder_kopii(config)
+            if folder:
+                usun_nieukonczone(folder)
+            zapisz_stan(config, **(stan_braku_miejsca(config) if przerwana.brak_miejsca else stan_przerwanej()), **stan_dysku_kopii(config))
         except Blad as blad:
             zapisz_stan(config, stan="blad", etap="Błąd", etap_kod="error", etap_zmienne={}, koniec=teraz(), komunikat=str(blad),
                         komunikat_kod=blad.kod or "", zmienne=blad.zmienne,
@@ -860,6 +1079,59 @@ def z_blokada(config, rodzaj, praca):
             zapisz_stan(config, stan="blad", etap="Błąd", etap_kod="error", etap_zmienne={}, koniec=teraz(), komunikat=tekst,
                         komunikat_kod=kod, zmienne={},
                         **{pole: {"data": teraz(), "wynik": "blad", "komunikat": tekst, "kod": kod, "zmienne": {}}})
+
+
+        finally:
+            PRZERYWANIE.koniec.set()
+            PRZERYWANIE.sygnal.clear()      # znak dotyczył tylko tej kopii
+            if rodzaj == "kopia":
+                usun_plik(os.path.join(config, PLIK_PRZERWANIA))
+        # Po nieudanej kopii: ile miejsca zajmuje to, co po niej zostało (przycisk „Wyczyść” na stronie).
+        if rodzaj == "kopia" and (czytaj_json(os.path.join(config, "backup-stan.json")) or {}).get("stan") == "blad":
+            zapisz_stan(config, **stan_dysku_kopii(config))
+
+
+def stan_braku_miejsca(config):
+    zapas = int(ochrona_dysku(config)["zostaw_gb"] * 1e9)
+    tekst = f"Kopia przerwana: na dysku zostało mniej niż {gb(zapas)}. Nieukończona kopia została usunięta."
+    wynik = {"kod": "backup_space_stop", "zmienne": {"zapas": zapas}}
+    return {"stan": "blad", "etap": "Błąd", "etap_kod": "error", "etap_zmienne": {}, "koniec": teraz(), "komunikat": tekst,
+            "komunikat_kod": wynik["kod"], "zmienne": wynik["zmienne"], "ostatnia": {"data": teraz(), "wynik": "blad", "komunikat": tekst, **wynik}}
+
+
+def stan_przerwanej():
+    # „blad”, bo na wynik kopii czeka aktualizacja aplikacji (if-aplikacje) — bez kopii nie może ruszyć dalej.
+    # Strona rozpoznaje przerwanie po kodzie „stopped”, a Centrum Alertów po wyniku „przerwana” (nie zgłasza awarii).
+    return {"stan": "blad", "etap": "Przerwana", "etap_kod": "stopped", "etap_zmienne": {}, "koniec": teraz(), "komunikat": "Kopia przerwana na stronie.",
+            "komunikat_kod": "stopped", "zmienne": {}, "ostatnia": {"data": teraz(), "wynik": "przerwana"}}
+
+
+def wyczysc(config):
+    """„Przerwij kopię” i „Wyczyść nieukończone”: usuwa pozostałości po niedokończonych kopiach. Gotowych kopii nie rusza.
+    Trwającą kopię zatrzymuje jej własny proces (backup-przerwij.json) — tu czekamy, aż skończy i zwolni blokadę."""
+    with open(BLOKADA, "w") as blokada:
+        for _ in range(900):
+            try:
+                fcntl.flock(blokada, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError:
+                time.sleep(1)
+        else:
+            return
+        usun_plik(os.path.join(config, PLIK_PRZERWANIA))
+        stan = czytaj_json(os.path.join(config, "backup-stan.json")) or {}
+        # Blokada wolna, a w stanie „trwa” kopia: serwer wyłączył się w jej trakcie.
+        urwana = stan.get("stan") == "trwa" and stan.get("rodzaj") == "kopia"
+        folder = folder_kopii(config)
+        zostalo = nieukonczone(folder) if folder else []
+        if zostalo:
+            zapisz_stan(config, stan="trwa", rodzaj="czyszczenie", procent=50, etap="Usuwanie nieukończonej kopii", etap_kod="cleaning",
+                        etap_zmienne={}, start=teraz(), koniec=None, komunikat="", komunikat_kod="", zmienne={})
+            usun_nieukonczone(folder)
+        # Czyszczenie nie zmienia wyniku ostatniej kopii.
+        poprzedni = {k: stan.get(k) for k in ("stan", "procent", "etap", "etap_kod", "etap_zmienne", "koniec", "komunikat", "komunikat_kod", "zmienne")}
+        koniec = stan_przerwanej() if urwana else (poprzedni if zostalo else {})
+        zapisz_stan(config, **koniec, **stan_dysku_kopii(config))
 
 
 def kopia_bezpieczna(config):
@@ -881,6 +1153,8 @@ def obsluz(config):
     elif akcja == "kopia":
         tylko = zlecenie.get("aplikacja") or None
         z_blokada(config, "kopia", lambda: kopia(config, tylko))
+    elif akcja == "wyczysc":
+        wyczysc(config)
     elif akcja == "przywroc":
         z_blokada(config, "przywracanie", lambda: przywroc(config, zlecenie.get("kopia"), zlecenie.get("aplikacja")))
     elif akcja == "przywroc_nazwy":

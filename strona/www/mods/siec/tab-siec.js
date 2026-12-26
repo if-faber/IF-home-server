@@ -25,6 +25,7 @@ function renderSiecTab() {
           `<button type="button" class="siec-tab" role="tab" data-siec-tab="${tab.id}">${sT(tab.label)}</button>`).join("")}</nav>
         <div id="siecJob"></div>
         <div id="siecBody"><div class="empty">${sT("loading")}</div></div>
+        <div id="smbNet"></div>
       </section>
     </div>
   </div>`;
@@ -41,7 +42,7 @@ function bindSiecTabEvents() {
   root.addEventListener("click", (event) => {
     const shareRemove = event.target.closest("[data-smb-share-remove]");
     if (shareRemove) removeSambaShare(shareRemove.dataset.smbShareRemove);
-    if (event.target.closest("[data-smb-refresh]")) scanSamba();
+    if (event.target.closest("[data-smb-refresh]")) scanSamba(true);
     const tabButton = event.target.closest("[data-siec-tab]");
     if (tabButton) { adminSiec.tab = tabButton.dataset.siecTab; renderSiecBody(); }
     const pwOpen = event.target.closest("[data-smb-pw]");
@@ -60,6 +61,7 @@ function bindSiecTabEvents() {
     if (remove) changeSiecKrag("remove", remove.dataset.siecRemove);
   });
   window.__activeTabCleanup = () => { clearTimeout(adminSiec.timer); clearTimeout(adminSiec.jobTimer); };
+  smbNetMount();
   loadSiec();
   loadSamba(true);
   watchSambaJob(true);
@@ -119,6 +121,7 @@ function renderSiecBody() {
   });
   const body = document.querySelector("#siecBody");
   if (!body) return;
+  document.querySelector("#smbNet").hidden = adminSiec.tab !== "samba";
   if (adminSiec.tab === "samba") {
     body.innerHTML = renderSambaUsers() + renderSambaShares();
     return;
@@ -183,14 +186,15 @@ async function loadSamba(scanIfOld) {
 }
 
 // Odświeżenie listy kont robi zadanie serwera (pdbedit) — czekamy na nowy odczyt do 30 s.
-async function scanSamba() {
+async function scanSamba(discover = false) {
   if (adminSiec.sambaScanning || adminSiec.jobBusy) return;
   const before = adminSiec.samba?.checkedAt || 0;
   adminSiec.sambaScanning = true;
   renderSiecBody();
   try {
+    if (discover) await smbNetDiscover();
     await request("/api/quantum/samba/scan", { method: "POST", body: "{}" });
-    for (let i = 0; i < 20; i += 1) {
+    for (let i = 0; i < 40; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       const data = await request("/api/samba");
       if ((data.samba?.checkedAt || 0) > before) { adminSiec.samba = data.samba; break; }
@@ -201,6 +205,7 @@ async function scanSamba() {
   }
   adminSiec.sambaScanning = false;
   renderSiecBody();
+  smbNetLoad();
 }
 
 function renderSambaUsers() {
@@ -248,7 +253,7 @@ function renderSambaShares() {
     <tr class="${u.enabled ? "" : "smb-off"}">
       <td><b>${escapeHtml(u.name)}</b></td>
       <td>${u.accounts.length ? escapeHtml(u.accounts.join(", ")) : "—*"}</td>
-      <td class="smb-where" title="${escapeHtml(u.path)}">${escapeHtml(u.where || u.path)}</td>
+      <td class="smb-where" title="${escapeHtml(u.path)}">${escapeHtml(u.where || u.path)}${u.state && u.state !== "ok" ? `<br>${smbStateHtml(u.state)}` : ""}</td>
       <td><label class="smb-switch"><input type="checkbox" data-smb-toggle="${escapeHtml(u.name)}" ${u.enabled ? "checked" : ""} ${busy}>
         ${sT(u.enabled ? "smb_on" : "smb_off")}</label></td>
       <td><button type="button" class="button" data-smb-share-remove="${escapeHtml(u.name)}" ${busy}>${sT("smb_remove")}</button></td>
@@ -263,6 +268,7 @@ function renderSambaShares() {
   return `<div class="siec-card">
     <h3 class="hp-card-subtitle">${uiIcon("folder", 18)} ${sT("smb_shares_title")} ${state}</h3>
     ${table}
+    ${smbHomesHtml(samba?.homes)}
     ${list.some((u) => !u.accounts.length) ? `<p class="settings-note">${sT("smb_owner_all")}</p>` : ""}
     <p class="settings-note">${sT("smb_shares_note")}</p>
     <div class="siec-line"><button type="button" class="button" data-smb-refresh ${adminSiec.sambaScanning || adminSiec.jobBusy ? "disabled" : ""}>${uiIcon("refresh", 16)} ${sT("refresh")}</button></div>

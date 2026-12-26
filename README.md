@@ -37,6 +37,10 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
 - **Backup and restore** — following the settings on the start page (disk, how often,
   how many copies); later copies take only the changes; restore all apps or just one.
   Since 0.7.11 also personal files from Quantum and the names of disks and shares.
+  Since 0.7.12 it checks free space before and during a backup, has “Stop backup” and “Clean up” buttons, and does not copy files from
+  network shares. **Important:** a new full backup deletes earlier backups of single apps; download one you need to another place.
+- **IF-Browser and users** (since 0.7.12, a module you switch on) — the server's files on the start page: preview, text editor, copying
+  and moving. A household member logs in with a Samba account; the administrator approves it and picks the folders it can see.
 - **Apps** — an installer (the compose file from the app's repository, adjusted to the server:
   data in `app-data`, a fixed version, free ports) and one-click updates: a copy, the new version,
   a check, and if something goes wrong, a return to the previous version together with its data.
