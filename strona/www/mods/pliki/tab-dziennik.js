@@ -1,4 +1,4 @@
-// mods/pliki/tab-dziennik.js — Zaplecze → Konfiguracje → IF-Browser → Dziennik (Darek 25.12.2026).
+// mods/pliki/tab-dziennik.js — Zaplecze → Konfiguracje → IF-Pliki → Dziennik (Darek 25.12.2026).
 // 200 ostatnich operacji na plikach z GET /api/pliki/dziennik; całość jest w config/pliki-dziennik/.
 
 let alFilter = "all";

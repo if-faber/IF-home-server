@@ -75,6 +75,13 @@
 .pl-viewer > header { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
 .pl-viewer > header strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #plViewerBody { flex: 1; min-height: 0; }
+#plViewerBody .pl-player { --plyr-color-main: var(--accent, #f59e0b); display: grid; height: 100%; }
+.pl-player.is-video { background: #000; }
+.pl-player.is-video .plyr { width: 100%; height: 100%; min-height: 0; }
+.pl-player.is-video .plyr__video-wrapper { height: 100%; }
+.pl-player.is-video video { width: 100%; height: 100%; object-fit: contain; }
+.pl-player.is-audio { align-items: center; padding: 20px; }
+.pl-player.is-audio .plyr { width: 100%; max-width: 720px; margin: 0 auto; border-radius: 14px; overflow: visible; }
 #plViewerBody iframe { display: block; width: 100%; height: 100%; border: 0; }
 /* Zaznaczone pozycje */
 .pl-open { user-select: none; -webkit-user-select: none; }
@@ -158,7 +165,7 @@ button.pl-adm-row:hover { border-color: var(--accent); }
 .pl-adm-list { max-height: 420px; overflow: auto; }
 #apChosen, #apPicker { margin-top: 12px; }
 
-/* Zaplecze → IF-Browser: zakładki i Udostępnianie. Na telefonie każdy udział jest osobnym blokiem. */
+/* Zaplecze → IF-Pliki: zakładki i Udostępnianie. Na telefonie każdy udział jest osobnym blokiem. */
 .ap-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--line); overflow: visible; }
 .ap-tab { background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 8px 14px; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer; }
 .ap-tab:hover, .ap-tab.active { color: var(--text); }
@@ -179,7 +186,7 @@ button.pl-adm-row:hover { border-color: var(--accent); }
 }
 .al-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
 
-/* Zaplecze → IF-Browser → Użytkownicy */
+/* Zaplecze → IF-Pliki → Użytkownicy */
 .aw-user + .aw-user { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
 .aw-user h3 { margin: 0 0 4px; overflow-wrap: anywhere; }
 .aw-user { display: grid; grid-template-columns: minmax(170px, 1.2fr) minmax(130px, .8fr) minmax(170px, 1.2fr) auto; gap: 12px 16px; align-items: end; }
@@ -198,3 +205,31 @@ button.pl-adm-row:hover { border-color: var(--accent); }
 .aw-folders label { display: flex; align-items: center; gap: 10px; padding: 6px 0; overflow-wrap: anywhere; }
 .aw-folders input { width: auto; flex: none; }
 .pl-side-head .sidebar-icon-btn { margin-left: auto; }
+
+/* „Udostępnij” (Darek 26.12.2026) */
+.pl-shared { display: inline-flex; margin-right: 5px; color: var(--accent); vertical-align: -2px; }
+.pl-share, .pl-share-form, .pl-share-card, .pl-share [data-share-body] { display: grid; gap: 12px; min-width: 0; }
+.pl-share p { margin: 0; }
+.pl-share form.pl-share-form { padding: 0; }
+.pl-share-form label.pl-share-kind, .pl-share-form label.pl-share-write { display: flex; align-items: center; gap: 12px; color: var(--text); font-size: 15px; letter-spacing: 0; text-transform: none; cursor: pointer; }
+.pl-share-form label.pl-share-kind { padding: 12px; border: 1px solid var(--line); border-radius: 12px; }
+.pl-share-form label.pl-share-kind:has(:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.pl-share-form input:is([type="radio"], [type="checkbox"]) { flex: none; width: 20px; height: 20px; min-height: 0; margin: 0; accent-color: var(--accent); }
+.pl-share-form [hidden], .pl-share-form label.pl-share-write[hidden] { display: none; }
+.pl-share-kind > span { display: grid; gap: 3px; min-width: 0; }
+.pl-share-kind small { color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.35; }
+.pl-share-kind .ui-icon { flex: none; color: var(--accent); }
+.pl-share-card > p:first-child { display: flex; align-items: center; gap: 8px; }
+.pl-share-address { display: flex; align-items: center; gap: 8px; }
+.pl-share-address code { flex: 1; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; overflow-wrap: anywhere; user-select: all; }
+.pl-share-card > .button { justify-self: start; }
+.au-home form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; }
+.au-home form label { display: grid; gap: 6px; }
+
+/* Kosz (Darek 26.12.2026) */
+.pl-trash .pl-pick-list { max-height: 50vh; overflow-y: auto; }
+.pl-trash-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pl-trash-row .pl-kind { flex: none; width: 32px; height: 32px; }
+.pl-trash-row > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pl-trash-row small { display: block; color: var(--muted); }
+.pl-trash menu [data-all] { margin-right: auto; }

@@ -26,9 +26,12 @@ i linków (`www/lucide-sprite.svg`, z paczki `lucide-static` 1.56.0) pochodzą z
 - [Express](https://expressjs.com/) — licencja MIT.
 - [yaml](https://eemeli.org/yaml/) (Eemeli Aro) — licencja ISC. Instalator aplikacji: czytanie i zmiana compose z zachowaniem komentarzy.
 - [CodeMirror 6](https://codemirror.net) (Marijn Haverbeke i współautorzy) — licencja MIT (treść: `www/mods/pliki/edytor/LICENSE-codemirror.txt`).
-  Edytor tekstu w IF-Browser.
-- [File Viewer](https://github.com/flyfish-dev/file-viewer) (flyfishdev) — licencja Apache 2.0. Podgląd dokumentów; osobny kontener
-  pobierany z obrazu autora, bez zmian, nie jest częścią tego obrazu.
+  Edytor tekstu w IF-Plikach.
+- [Plyr](https://plyr.io) 3.8.5 (Sam Potts i współautorzy) — licencja MIT (treść: `www/mods/pliki/odtwarzacz/LICENSE-plyr.txt`). Odtwarzacz filmów i muzyki w IF-Plikach.
+- [File Viewer](https://github.com/flyfish-dev/file-viewer) (flyfishdev) — licencja Apache 2.0 (treść: `viewer/LICENSE-file-viewer.txt`).
+  Podgląd plików w IF-Plikach, wersja 3.4.3. Pliki programu bez zmian; usunięta strona pokazowa, przykłady i starsze wersje części CAD, a strona
+  wejściowa, `ramka.js` i czytnik EPUB są nasze. Licencje jego składników: `/viewer/THIRD_PARTY_LICENSES.assets.json` w działającej stronie.
+  Podgląd rysunków DWG używa LibreDWG (licencja GPL-3.0); licencja i kod źródłowy są obok programu, w `/viewer/wasm/cad/`.
 - Obraz bazowy [node](https://hub.docker.com/_/node) oraz CLI z obrazu
   [docker](https://hub.docker.com/_/docker).
 

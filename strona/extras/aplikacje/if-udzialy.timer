@@ -1,5 +1,5 @@
 [Unit]
-Description=IF-home-server: udziały sieciowe Quantum — sprawdzenie co 5 minut
+Description=IF-home-server: udziały sieciowe — sprawdzenie co 5 minut
 
 [Timer]
 OnBootSec=1min

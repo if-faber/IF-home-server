@@ -230,12 +230,11 @@ function ifAlert(message, options = {}) {
   return ifDialog(message, { title: uiT("info_title"), cancel: false, ...options });
 }
 
-// ─── Zamek czasowy: sesja Zaplecza wygasa po stałym czasie (Darek 9.12.2026) ─────
-// Wcześniej (10.11.2026) wylogowanie po braku aktywności; od 9.12.2026 — bez względu na aktywność.
+// ─── Zamek czasowy: Zaplecze blokuje się po bezczynności (Darek 26.12.2026) ─────
+// Osoba zostaje zalogowana do serwera (12 godzin); blokuje się tylko Zaplecze i otwiera je jej PIN.
 // Ustawienie: Zaplecze → Ustawienia ogólne (10 / 15 / 30 / 45 / 60 min), domyślnie 30 min.
-// Sesja liczy się od wpisania PIN-u (setStoredAdminPin zapisuje „ifs.lastActivity” — klucz z dawnego zamka,
-// dziś znaczy „początek sesji”), wspólnie dla wszystkich kart przeglądarki. Minutę przed końcem pasek
-// w nagłówku „Sesja wygasa za 1 min” z przyciskiem „Restartuj” — sesja liczy się od nowa.
+// „ifs.lastActivity” = ostatni ruch myszy, dotyk albo klawisz, wspólnie dla wszystkich kart przeglądarki.
+// Minutę przed końcem pasek w nagłówku; każdy ruch liczy czas od nowa.
 const IDLE_ACTIVITY_KEY = "ifs.lastActivity";
 const IDLE_MINUTES_KEY = "ifs.autoLogoutMinutes";
 const IDLE_DEFAULT_MINUTES = 30;
@@ -257,7 +256,7 @@ function idleMinutes() {
 
 // Zalogowany = znacznik „ifs.zalogowany” (v0.7.7: PIN nie jest zapisywany w przeglądarce, sesję trzyma serwer).
 function idleHasPin() {
-  try { return Boolean(localStorage.getItem("ifs.zalogowany")); }
+  try { return Boolean(localStorage.getItem("ifs.zalogowany")) || (typeof state !== "undefined" && state?.userMode === true); }
   catch { return false; }
 }
 
@@ -286,6 +285,22 @@ function idleRemaining() {
   } catch {}
 })();
 
+// Czynność na stronie. Serwer dowiaduje się najwyżej co 20 s; gdy czas już minął, ruch niczego nie przedłuża.
+let idleSentAt = 0, idleSeenAt = 0;
+function idleActivity() {
+  const now = Date.now();
+  if (now - idleSeenAt < 1000 || !idleHasPin() || idleRemaining() <= 0) return;
+  idleSeenAt = now;
+  idleTouch();
+  idleWarning(false);
+  if (now - idleSentAt < 20000) return;
+  idleSentAt = now;
+  fetch("/api/admin/renew", { method: "POST", credentials: "same-origin" }).then((res) => {
+    if (res.status === 403) idleStore("set", IDLE_ACTIVITY_KEY, "1");   // serwer już zablokował
+  }).catch(() => {});
+}
+for (const name of ["pointerdown", "pointermove", "keydown", "wheel", "touchmove"]) document.addEventListener(name, idleActivity, { capture: true, passive: true });
+
 // Pasek „Sesja wygasa za 1 min · Restartuj” w nagłówku (strona: nad paskami alarmów, Zaplecze: na górze treści).
 function idleWarning(show) {
   let bar = document.querySelector("#sessionWarning");
@@ -298,7 +313,7 @@ function idleWarning(show) {
   bar.innerHTML = `<span class="incident-bar-icon">${uiIcon("clock", 22)}</span>
     <span class="incident-bar-text"><strong>${t("page.header.session_expiring")}</strong></span>
     <button type="button" class="incident-bar-btn" data-session-restart>${t("page.header.session_restart")}</button>`;
-  // „Restartuj”: serwer liczy sesję od nowa; gdy już jej nie zna — wylogowanie jak po końcu zamka.
+  // Przycisk: serwer liczy czas od nowa; gdy już zablokował — zamek jak po końcu czasu.
   bar.querySelector("[data-session-restart]").addEventListener("click", async () => {
     try {
       const res = await fetch("/api/admin/renew", { method: "POST", credentials: "same-origin" });

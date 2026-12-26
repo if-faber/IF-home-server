@@ -64,5 +64,6 @@ document.addEventListener("keydown", (event) => {
     event.preventDefault();
     plPickOnly(...plState.items.map((item) => item.name));
   }
+  if (event.key === "Delete" && plState.writable && plPick.names.size) { event.preventDefault(); plDelete(plPicked()); }
   if (event.key === "Escape" && !plState.opened && plPick.names.size) plPickOnly();
 });

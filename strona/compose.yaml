@@ -1,17 +1,17 @@
 # IF-startpage — wzór compose.yaml strony startowej.
 #
 # Stronę instaluje if-server (sudo if-server → Upgrade): sam podstawia nazwę użytkownika,
-# PIN i wersję, zakłada stos „if-startpage” w Dockge i foldery na dane.
-# Nie wklejaj tego pliku ręcznie do Dockge — {user} zostałoby w ścieżkach.
+# PIN i wersję, zakłada stos „if-startpage” i foldery na dane.
+# Nie wklejaj tego pliku ręcznie do menedżera stosów — {user} zostałoby w ścieżkach.
 #
 # Konwencja dwufolderowa pakietu Idea Forge:
 #   ten plik leży w   /home/{user}/docker/app/if-startpage/compose.yaml
 #   dane trwałe w     /home/{user}/docker/app-data/if-startpage/
 # Używamy pełnych ścieżek — zawsze wskazują właściwe miejsce, niezależnie
-# od tego, jak Dockge widzi swój katalog stosów.
+# od tego, skąd uruchamiany jest stos.
 services:
   if-startpage:
-    image: ghcr.io/if-faber/if-startpage:v0.7.15
+    image: ghcr.io/if-faber/if-startpage:v0.8.0
     container_name: if-startpage
     restart: unless-stopped
     ports:

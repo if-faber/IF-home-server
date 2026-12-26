@@ -200,13 +200,6 @@ T['Katalogi serwera']='Server folders'
 T['Katalogi: %s']='Folders: %s'
 T['Duże biblioteki danych (zdjęcia, filmy) montuj poza katalogiem domowym, np. w /mnt/.']='Mount large data libraries (photos, movies) outside the home folder, e.g. in /mnt/.'
 
-# --- skladniki/07-dockge.sh ---
-T['działający kontener dockge']='running dockge container'
-T['Utworzono docker-compose.yml dla Dockge']='Created docker-compose.yml for Dockge'
-T['docker-compose.yml dla Dockge już jest — zostawiam bez zmian']='docker-compose.yml for Dockge already exists — leaving it unchanged'
-T['Uruchomienie Dockge']='Starting Dockge'
-T['Dockge: http://<adres-serwera>:5001']='Dockge: http://<server-address>:5001'
-
 # --- skladniki/08-samba.sh ---
 T['Udostępnianie plików w sieci (Samba)']='File sharing on the network (Samba)'
 T["Ustaw hasło do udostępniania plików w sieci dla użytkownika '%s'.
@@ -327,6 +320,6 @@ T['Udziały sieciowe: podłączanie po starcie serwera (if-udzialy.timer)']='Net
 T['Instalator: strona startowa → Zaplecze → Aplikacje → Instalator']='Installer: start page → Admin panel → Apps → Installer'
 
 # --- skladniki/13-if-startpage-strona.sh (dyski użytkowników) ---
-T['dysk na foldery użytkowników (IF-Browser)']='disk for user folders (IF-Browser)'
+T['dysk na foldery użytkowników (IF-Pliki)']='disk for user folders (IF-Files)'
 T['Nie dopisałem dysków na foldery użytkowników: compose strony był zmieniony ręcznie']='Disks for user folders not added: the start page compose was changed by hand'
-T['Foldery użytkowników IF-Browser: %s']='IF-Browser user folders: %s'
+T['Foldery użytkowników IF-Plików: %s']='IF-Files user folders: %s'

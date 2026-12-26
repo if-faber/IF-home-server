@@ -1,9 +1,9 @@
-// mods/pliki/pliki.js — strona „Pliki” (próba, Darek 25.12.2026): foldery po lewej, zawartość po prawej, File Viewer w okienku.
-// Tylko oglądanie i pobieranie. Dane z /api/pliki (www-helper/pliki.js) dostaje zalogowana osoba, według jej praw.
+// mods/pliki/pliki.js — strona „Pliki” (Darek 25.12.2026): foldery po lewej, zawartość po prawej, podgląd obok listy.
+// Dane z /api/pliki (www-helper/pliki.js) dostaje zalogowana osoba, według jej praw.
 // Adres: #<folder>/<ścieżka> — działa „wstecz” w przeglądarce i na telefonie.
 
 const plT = (key, vars) => escapeHtml(t(`mods.pliki.${key}`, vars));
-const plState = { folders: [], viewer: false, folder: null, rel: "", items: [], more: 0, view: "grid", request: 0, opened: false, openTurn: 0, current: -1, login: null, afterLogin: null };
+const plState = { folders: [], folder: null, rel: "", items: [], more: 0, view: "grid", request: 0, opened: false, openTurn: 0, current: -1, login: null, afterLogin: null };
 try { if (localStorage.getItem("ifs.pliki.widok") === "list") plState.view = "list"; } catch {}
 
 // Ikony: komplet Idea Forge (arkusze Darka 25.12.2026), ./ikony/komplet. „view” — otwiera File Viewer; reszta tylko do pobrania.
@@ -19,8 +19,8 @@ const PL_KINDS = [
   { image: "zdjecie", view: true, ext: "jpg jpeg png gif webp avif bmp ico tif tiff heic heif jxl" },
   { image: "grafika", view: true, ext: "svg psd" },
   { image: "grafika", view: false, ext: "ai eps cdr xcf" },
-  { image: "film", view: true, ext: "mp4 webm" },
-  { image: "film", view: false, ext: "mkv avi mov wmv mpg m4v" },
+  { image: "film", view: true, ext: "mp4 m4v mov webm" },
+  { image: "film", view: false, ext: "mkv avi wmv mpg" },
   { image: "muzyka", view: true, ext: "mp3 wav ogg oga opus m4a aac flac mid midi" },
   { image: "email", view: true, ext: "eml msg mbox" },
   { image: "archiwum", view: true, ext: "zip tar gz tgz 7z rar" },
@@ -181,7 +181,7 @@ function plDrawItems() {
       return `<li class="pl-item">
         <a class="pl-open" href="${item.dir ? plHash(plState.folder.id, rel) : escapeHtml(plDownload(rel))}"${item.dir ? "" : ` data-pl-file="${i}"`} title="${name}">
           ${plKindIcon(kind)}
-          <span class="pl-name">${name}</span>
+          <span class="pl-name">${plShareMark(item)}${name}</span>
           <span class="pl-size">${escapeHtml(plSize(item.size))}</span>
           <span class="pl-time">${escapeHtml(plTime(item.time))}</span>
         </a>
@@ -217,7 +217,6 @@ async function plLoadFolders() {
   const data = await request("/api/pliki");
   plState.folders = data.folders;
   plState.admin = data.admin === true;
-  plState.viewer = data.viewer;
   plState.thumbs = data.thumbs === true;
 }
 
@@ -225,7 +224,8 @@ function plTakeList(data) {
   plState.items = data.items;
   plState.more = data.more;
   plState.writable = data.writable === true;
-  document.querySelector("#plNew").hidden = !plState.writable;
+  plState.sharing = data.sharing === true;
+  document.querySelector("#plNew").hidden = !plState.writable && !plState.sharing;
   plDrawItems();
   document.querySelector("#plFoot").textContent = `${t("mods.pliki.count", { count: data.items.length })}${data.more ? ` ${t("mods.pliki.more", { count: data.more })}` : ""}`;
   plMarkPicked();
@@ -237,6 +237,7 @@ async function plShow() {
   plCloseViewer(false);
   document.querySelector("#plFoot").textContent = "";
   plState.writable = false;
+  plState.sharing = false;
   plPick.names.clear();
   document.querySelector("#plNew").hidden = true;
   if (!plState.folders.length) {
@@ -265,6 +266,7 @@ async function plOpenFile(index, edit = false) {
   const item = plState.items[index];
   if (!item || item.dir || !(await plMayLeave())) return;
   plEditClose();
+  plPlayerClose();
   const rel = plJoin(plState.rel, item.name), turn = ++plState.openTurn;
   const box = document.querySelector("#plViewer"), body = document.querySelector("#plViewerBody");
   const first = !plState.opened;
@@ -295,13 +297,19 @@ async function plOpenFile(index, edit = false) {
     if (!plKind(item).view) return note(t("mods.pliki.no_preview"));
     const data = await request("/api/pliki/otworz", { method: "POST", body: JSON.stringify({ f: plState.folder.id, p: rel }) });
     if (turn !== plState.openTurn) return;        // w międzyczasie kliknięto inny plik albo zamknięto podgląd
+    if (data.media) return await plPlay(data, item, body, turn, note);
     const lang = String(window.IF_LANG?.code || "").startsWith("de") ? "de" : "en";
     const theme = document.documentElement.dataset.mode === "d" ? "light" : "dark";
     const frame = document.createElement("iframe");
     frame.title = item.name;
     frame.referrerPolicy = "no-referrer";
     frame.allow = "fullscreen";
-    frame.src = `http://${location.hostname}:${data.port}/?lang=${lang}&theme=${theme}&url=${encodeURIComponent(location.origin + data.path)}`;
+    // Bez allow-same-origin: otwierany plik i program podglądu nie widzą strony ani logowania.
+    frame.sandbox = "allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals";
+    const ask = new URLSearchParams({ lang, theme, url: location.origin + data.path });
+    const book = /\.epub$/i.test(item.name);
+    if (book) { ask.set("toc", t("mods.pliki.book_toc")); ask.set("fail", t("mods.pliki.no_preview")); }
+    frame.src = `/viewer/${book ? "epub.html" : ""}?${ask}`;
     body.replaceChildren(frame);
   } catch (error) {
     if (turn !== plState.openTurn) return;
@@ -330,7 +338,8 @@ function plCloseViewer(back) {
   plState.openTurn += 1;
   plState.opened = false;
   plEditClose();
-  document.querySelector("#plViewerBody").replaceChildren();   // zatrzymuje film i muzykę
+  plPlayerClose();
+  document.querySelector("#plViewerBody").replaceChildren();   // zatrzymuje także film i muzykę
   document.querySelector("#plViewer").hidden = true;
   document.querySelector("#plViewer").classList.remove("is-full");
   document.querySelector("#plWork").classList.remove("has-preview");
@@ -380,6 +389,7 @@ document.addEventListener("click", async (event) => {
 });
 document.addEventListener("keydown", (event) => {
   if (!plState.opened || event.ctrlKey || event.altKey || event.metaKey || event.target.closest("input, select, .cm-editor, dialog[open]")) return;
+  if (plPlayer && (event.key !== "Escape" || document.fullscreenElement)) return;   // przy filmie strzałki przewijają film
   if (event.key === "Escape") plMayLeave().then((leave) => leave && plCloseViewer(true));
   if (event.key === "ArrowRight" || event.key === "ArrowLeft") { event.preventDefault(); plOpenFile(plNeighbour(event.key === "ArrowRight" ? 1 : -1)); }
 });

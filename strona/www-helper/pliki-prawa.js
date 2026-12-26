@@ -1,4 +1,4 @@
-// pliki-prawa.js — kto co może w IF-Browser (Darek 25.12.2026: „kto jest zalogowany, decyduje o uprawnieniach”).
+// pliki-prawa.js — kto co może w IF-Plikach (Darek 25.12.2026: „kto jest zalogowany, decyduje o uprawnieniach”).
 // superadmin: wszystkie foldery z listy i foldery użytkowników. Użytkownik: swój folder ogląda i edytuje, a z listy widzi
 // tylko foldery, do których dostał dostęp: ogląda, kopiuje do siebie i pobiera. Niezalogowany: nic.
 // Role i dostęp są w config/pliki-prawa.json, poza profilem, więc nikt nie zmieni sobie roli w Profilu.
@@ -57,7 +57,7 @@ module.exports = function prawa({ configDir, MNT, login: loginOf }) {
       fs.chmodSync(who.home, 0o770);
       return true;
     } catch (error) {
-      console.error(`IF-Browser: nie ma folderu użytkownika ${who.login}:`, error.message);
+      console.error(`IF-Pliki: nie ma folderu użytkownika ${who.login}:`, error.message);
       return false;
     }
   }

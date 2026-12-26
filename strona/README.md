@@ -13,7 +13,7 @@ Część pakietu **Idea Forge** dla serwerów domowych.
 
 Od wersji 0.3.0 strona startowa jest częścią projektu
 [`IF-home-server`](https://github.com/if-faber/IF-home-server) (ten folder: `strona/`).
-Serwer (program `if-server`), Dockge i strona instalują się razem i poprawnie — bez ręcznego
+Serwer (program `if-server`) i strona instalują się razem i poprawnie — bez ręcznego
 łączenia. Druga cyfra wersji jest wspólna z serwerem (np. 0.3), trzecia to poprawki samej
 strony (0.3.1, 0.3.2…).
 
@@ -50,7 +50,7 @@ strony (0.3.1, 0.3.2…).
 ## Wymagania
 
 Serwer postawiony programem `if-server` (Debian 13). Instalator zakłada wszystko, czego strona
-potrzebuje: Docker, Dockge, foldery `docker/app/` i `docker/app-data/`, zadanie z listą
+potrzebuje: Docker, Cockpit z Docker Compose, foldery `docker/app/` i `docker/app-data/`, zadanie z listą
 aktualizacji Debiana.
 
 ## Bezpieczeństwo — przeczytaj przed instalacją
@@ -80,7 +80,7 @@ ghcr.io/if-faber/if-startpage:vX.Y.Z
 ## Instalacja i aktualizacja
 
 **Instalacja:** stronę stawia `if-server` — w terminalu serwera `sudo if-server` → **Upgrade**.
-Program pyta o PIN, zakłada stos `if-startpage` w Dockge z właściwymi ścieżkami i uruchamia
+Program pyta o PIN, zakłada stos `if-startpage` z właściwymi ścieżkami i uruchamia
 stronę pod adresem `http://adres-serwera/`. Instrukcja całości: README projektu IF-home-server.
 
 **Aktualizacja strony:** Zaplecze → Aplikacje → Aktualizacje → przy `if-startpage` „Aktualizuj do …”
@@ -205,8 +205,8 @@ Jak zaktualizować aplikację — przycisk **„Aktualizuj do …”**. Resztę 
 3. zapisuje nową wersję w compose (poprzedni plik — w `~/docker/app/<aplikacja>/backup/`) i uruchamia ją,
 4. sprawdza, czy aplikacja działa — jeśli nie, wraca do poprzedniej wersji razem z danymi z kopii.
 
-Postęp widać nad tabelą, na końcu okienko z wynikiem. **„Cofnij”** przywraca sam plik compose
-z ostatniej kopii (dla zaawansowanych — potem „Aktualizuj” w Dockge).
+Postęp widać nad tabelą, na końcu okienko z wynikiem. **„Cofnij”** przywraca plik compose
+z ostatniej kopii i uruchamia tamtą wersję (dla zaawansowanych).
 
 **WordPress:** sam WordPress, wtyczki i motywy aktualizujesz w panelu WordPressa
 (Kokpit → Aktualizacje). Nowy obraz `wordpress` zmienia tylko PHP i serwer Apache.
@@ -234,7 +234,8 @@ Wklejasz compose z repozytorium aplikacji (i jej `.env`, jeśli ma). **„Dostos
 dla serwera z listą zmian: dane w `~/docker/app-data/<nazwa>` (obejmie je kopia zapasowa), stała
 wersja zamiast `latest`, wolne porty z puli wybranego rodzaju aplikacji, automatyczny start,
 strefa czasowa (z Ustawień ogólnych; przy „automatycznej” — strefa przeglądarki, z której instalujesz). **„Zatwierdź”** — serwer (zadanie `if-aplikacje`, ustawia je `if-server`) zakłada
-foldery z prawami użytkownika, zapisuje compose i sprawdza go; aplikację uruchamiasz w Dockge.
+foldery z prawami użytkownika, zapisuje compose, sprawdza go, pobiera aplikację i ją uruchamia.
+Na końcu „Otwórz aplikację”, a przy błędzie „Spróbuj ponownie” i odnośnik do Docker Compose w Cockpit.
 Nazwa, która już jest, jest odrzucana — nic nie jest nadpisywane.
 
 ## Kopia zapasowa (Zaplecze → Kopia zapasowa)
@@ -254,18 +255,19 @@ Kopie robi serwer (zadanie `if-backup`, ustawia je `if-server`) według Twoich u
 
 Brak kopii, kopia za stara albo nieudana — alert w Centrum Alertów.
 
-## IF-Browser i użytkownicy (od v0.7.12)
+## IF-Pliki i użytkownicy (od v0.7.12)
 
 Pliki serwera na stronie startowej. Moduł jest na początku wyłączony.
 
-1. Zaplecze → Moduły → włącz **IF-Browser**.
+1. Zaplecze → Moduły → włącz **IF-Pliki**.
 2. Zaplecze → **Użytkownicy** — zatwierdź swoje konto (konto Samby) jako superadmina i wybierz dysk na folder użytkownika.
    Pierwszego superadmina wybiera się samym PIN-em, więc zrób to od razu.
-3. Zaplecze → Konfiguracje → IF-Browser → **Foldery** — wskaż foldery, które można komuś pokazać.
+3. Zaplecze → Konfiguracje → IF-Pliki → **Foldery** — wskaż foldery, które można komuś pokazać.
 4. Domownik loguje się na stronie kontem Samby, a superadmin zatwierdza jego konto i zaznacza foldery.
 
-Użytkownik zmienia pliki tylko w swoim folderze (`<dysk>/pliki/<login>`), z pozostałych ogląda i pobiera. Usuwania plików nie ma.
-Podgląd dokumentów wymaga File Viewera: Zaplecze → Konfiguracje → Quantum → Podgląd → Połącz.
+Użytkownik zmienia pliki tylko w swoim folderze (`<dysk>/pliki/<login>`), z pozostałych ogląda i pobiera. Usunięte rzeczy idą do kosza, skąd można je przywrócić; kosz opróżnia się ręcznie.
+Podgląd plików (dokumenty, PDF, zdjęcia, modele 3D, rysunki, archiwa, książki) jest częścią strony: bez osobnego kontenera i portu.
+Działa w zamkniętej ramce, więc otwierany plik nie ma dostępu do strony ani do logowania.
 
 Dyski na foldery użytkowników przygotowuje `if-server`: wewnętrzne dyski z `/mnt`, a gdy ich nie ma — `/mnt/system/pliki`.
 Dysk USB można dopisać samemu w compose strony: folder `pliki` na dysku, ścieżka w `PLIKI_UZYTKOWNICY` (po przecinku) i linia w `volumes`.

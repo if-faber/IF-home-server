@@ -111,7 +111,7 @@ function ntlmAnswer(challenge, login, password) {
   head.writeUInt32LE(3, 8);
   let offset = 64;
   // Kolejność pól: LM, NTLM, domena, login, komputer, klucz sesji.
-  [Buffer.alloc(24), answer, Buffer.alloc(0), utf16(login), utf16("IF-BROWSER"), Buffer.alloc(0)].forEach((part, i) => {
+  [Buffer.alloc(24), answer, Buffer.alloc(0), utf16(login), utf16("IF-FILES"), Buffer.alloc(0)].forEach((part, i) => {
     head.writeUInt16LE(part.length, 12 + i * 8);
     head.writeUInt16LE(part.length, 14 + i * 8);
     head.writeUInt32LE(offset, 16 + i * 8);

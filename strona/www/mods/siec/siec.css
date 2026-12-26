@@ -21,7 +21,7 @@
 .smb-user-pw label, .smb-add label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .smb-user-pw { align-items: flex-end; }
 .smb-add { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; border-top: 1px solid var(--line); padding-top: 12px; }
-/* Udziały SMB — przeniesione z Quantum (Darek 10.12.2026) */
+/* Udziały SMB */
 .smb-card { padding: 14px 16px; margin: 16px 0; }
 .smb-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
 .smb-table th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid var(--line); }
@@ -36,3 +36,6 @@
 .smb-net-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 16px; }
 #smbNet[hidden] { display: none; }
 #smbNet { margin-top: 16px; }
+.smb-net-sub { margin: 12px 0 6px; font-size: 14px; }
+.smb-net-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.smb-net-list + .button { margin-top: 10px; }

@@ -99,11 +99,11 @@ function renderAlertsTab() {
             </div>
             <span style="margin-left: auto; display: inline-flex; color: var(--muted);">${uiIcon("external", 14)}</span>
           </a>
-          <a id="tabLinkDockge" href="#" target="_blank" rel="noreferrer" class="tool-card" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--line); text-decoration: none; color: inherit; transition: transform 0.15s ease, background 0.15s ease;">
+          <a id="tabLinkCompose" href="#" target="_blank" rel="noreferrer" class="tool-card" style="display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 12px; background: rgba(255,255,255,0.03); border: 1px solid var(--line); text-decoration: none; color: inherit; transition: transform 0.15s ease, background 0.15s ease;">
             <span style="display: inline-flex; color: var(--accent);">${uiIcon("container", 26)}</span>
             <div>
-              <strong style="display: block; font-size: var(--alerts-wyniki); color: var(--text);">${alertsT("tool_dockge")}</strong>
-              <span style="font-size: var(--alerts-wyniki); color: var(--muted);">${alertsT("tool_dockge_desc")}</span>
+              <strong style="display: block; font-size: var(--alerts-wyniki); color: var(--text);">${alertsT("tool_compose")}</strong>
+              <span style="font-size: var(--alerts-wyniki); color: var(--muted);">${alertsT("tool_compose_desc")}</span>
             </div>
             <span style="margin-left: auto; display: inline-flex; color: var(--muted);">${uiIcon("external", 14)}</span>
           </a>
@@ -478,10 +478,10 @@ function bindTempThresholds() {
 function setupToolsLinks() {
   const host = window.location.hostname || "127.0.0.1";
   const cockpit = document.querySelector("#tabLinkCockpit");
-  const dockge = document.querySelector("#tabLinkDockge");
+  const compose = document.querySelector("#tabLinkCompose");
 
   if (cockpit) cockpit.href = `https://${host}:9090`;
-  if (dockge) dockge.href = `http://${host}:5001`;
+  if (compose) compose.href = `https://${host}:9090/cockpit-compose`;
 }
 
 async function loadIncidents() {

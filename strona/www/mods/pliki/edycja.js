@@ -1,4 +1,4 @@
-// mods/pliki/edycja.js — edycja plików tekstowych (próba, Darek 25.12.2026): nowy plik, zapis, zmiana nazwy, poprzednie wersje.
+// mods/pliki/edycja.js — edycja plików tekstowych (Darek 25.12.2026): nowy plik, zapis, zmiana nazwy, poprzednie wersje.
 // Działa tylko tam, gdzie serwer pozwala na zapis (plState.writable). Edytor CodeMirror wczytuje się dopiero przy pierwszym pliku.
 const PL_TEXT_KINDS = new Set(["tekst", "ustawienia", "kod", "baza", "gcode", "nieznany"]);
 const PL_EDIT_MAX = 2 * 1024 * 1024;

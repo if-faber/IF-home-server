@@ -1,5 +1,5 @@
 [Unit]
-Description=IF-home-server: udziały sieciowe Quantum — podłączenie tych, które się nie podłączyły
+Description=IF-home-server: udziały sieciowe — podłączenie tych, które się nie podłączyły
 After=network-online.target docker.service
 
 [Service]

@@ -36,7 +36,7 @@ function renderAppsTab() {
 
 // ─── Instalator (Darek 9.11.2026) ─────────────────────────────────────────────
 // Nazwa i kategoria → oryginalny compose (+ .env) → „Dostosuj” → compose IF z listą zmian →
-// „Zatwierdź” (serwer zakłada foldery i sprawdza compose, zadanie if-aplikacje) → Dockge.
+// „Instaluj i uruchom” (zadanie if-aplikacje: foldery, sprawdzenie compose, pobranie, start) → „Otwórz”.
 const installerDraft = { name: "", category: "dashboard", compose: "", env: "", adapted: "", adaptedEnv: "", changes: null, changeCodes: null };
 
 // Komunikat i etap zadania if-aplikacje (plik stanu: komunikat_kod + zmienne, etap_kod + etap_zmienne)
@@ -166,49 +166,80 @@ function bindInstallerEvents() {
 async function commitInstaller() {
   const name = installerDraft.name;
   if (!(await ifConfirm(t("admin.apps.inst_confirm", { name }), { okLabel: t("admin.apps.inst_commit") }))) return;
+  await startInstallerJob("/api/apps/installer/commit", { name, compose: installerDraft.adapted, env: installerDraft.adaptedEnv });
+}
+
+async function startInstallerJob(url, body) {
   const btn = document.querySelector("#btnInstallerCommit");
   const box = document.querySelector("#installerResult");
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
   try {
-    await request("/api/apps/installer/commit", {
-      method: "POST",
-      body: JSON.stringify({ name, compose: installerDraft.adapted, env: installerDraft.adaptedEnv })
-    });
-    box.innerHTML = `<div class="sys-upd-box">${uiIcon("refresh", 16)} ${appsT("inst_working")}</div>`;
-    const result = await waitForInstaller();
-    if (result.stan === "gotowe") {
-      const host = (state.settings || {}).defaultHost || window.location.hostname;
-      box.innerHTML = `
-        <div class="sys-upd-ok">${uiIcon("ok", 16)} ${escapeHtml(appsJobText(result))}</div>
-        <a class="button primary" style="margin-top:10px;" href="http://${escapeHtml(host)}:5001/compose/${encodeURIComponent(name)}" target="_blank" rel="noopener">${uiIcon("package", 16)} ${appsT("open_in_dockge")} ${uiIcon("external", 14)}</a>`;
-      Object.assign(installerDraft, { name: "", compose: "", env: "", adapted: "", adaptedEnv: "", changes: null, changeCodes: null });
-    } else {
-      box.innerHTML = `<div class="sys-upd-warn">${uiIcon("warning", 16)} ${escapeHtml(appsJobText(result) || t("admin.apps.inst_failed"))}</div>`;
-      btn.disabled = false;
-    }
+    await request(url, { method: "POST", body: JSON.stringify(body) });
+    watchInstaller();
   } catch (error) {
-    box.innerHTML = `<div class="sys-upd-warn">${uiIcon("warning", 16)} ${escapeHtml(error.message)}</div>`;
-    btn.disabled = false;
+    if (box) box.innerHTML = `<div class="sys-upd-warn">${uiIcon("warning", 16)} ${escapeHtml(error.message)}</div>`;
+    if (btn) btn.disabled = !installerDraft.adapted.trim();
   }
 }
 
-// Czekanie na serwer (zadanie if-aplikacje) — zwykle kilka sekund.
-async function waitForInstaller() {
-  for (let i = 0; i < 60; i++) {
-    await new Promise((r) => setTimeout(r, 1500));
-    const s = await request("/api/apps/installer/status");
-    if (s.stan === "gotowe" || s.stan === "blad") return s;
-    if (s.serwerNieOdpowiada) {
-      return { stan: "blad", komunikat: t("admin.apps.srv_no_answer") };
-    }
+function appsProgressHtml(s) {
+  return `
+      <div class="sys-upd-box apps-update-progress">
+        <strong>${appsT(s.rodzaj === "aktualizacja" ? "upd_progress" : "inst_progress", { name: s.nazwa || "", percent: Number(s.procent) || 0 })}</strong>
+        <span>${escapeHtml(s.serwerNieOdpowiada ? t("admin.apps.upd_no_answer") : appsStageText(s))}</span>
+        <span class="backup-progress"><span style="width:${Number(s.procent) || 0}%"></span></span>
+      </div>`;
+}
+
+// Postęp instalacji: pobieranie dużej aplikacji trwa długo, więc czekamy do skutku; po odświeżeniu strony pasek wraca.
+let installerTimer = null;
+async function watchInstaller({ quiet = false } = {}) {
+  clearTimeout(installerTimer);
+  const box = document.querySelector("#installerResult");
+  if (!box) return;
+  let s;
+  try { s = await request("/api/apps/installer/status"); } catch {
+    installerTimer = setTimeout(() => watchInstaller({ quiet }), 4000);
+    return;
   }
-  return { stan: "blad", komunikat: t("admin.apps.srv_timeout") };
+  if (!document.body.contains(box)) return;
+  if (!["instalacja", "uruchomienie"].includes(s.rodzaj)) {
+    // Starsze zadanie na serwerze (przed Upgrade) kończy bez rodzaju: aplikacja jest przygotowana, ale nie uruchomiona.
+    if (!quiet && (s.stan === "gotowe" || s.stan === "blad")) showInstallerResult(box, s);
+    return;
+  }
+  const btn = document.querySelector("#btnInstallerCommit");
+  if (s.stan === "trwa") {
+    if (btn) btn.disabled = true;
+    box.innerHTML = appsProgressHtml(s);
+    installerTimer = setTimeout(() => watchInstaller(), 2000);
+    return;
+  }
+  if (!quiet) showInstallerResult(box, s);
+}
+
+function showInstallerResult(box, s) {
+  const host = (state.settings || {}).defaultHost || window.location.hostname;
+  const ok = s.stan === "gotowe";
+  const created = ok || s.zalozona;
+  const buttons = [];
+  if (ok && s.port) buttons.push(`<a class="button primary" href="${s.https ? "https" : "http"}://${escapeHtml(host)}:${Number(s.port)}" target="_blank" rel="noopener">${appsT("inst_open")} ${uiIcon("external", 14)}</a>`);
+  if (!ok && created) buttons.push(`<button type="button" class="button primary" id="btnInstallerRetry">${uiIcon("refresh", 16)} ${appsT("inst_retry")}</button>`);
+  if (created) buttons.push(`<a class="button" href="https://${escapeHtml(host)}:9090/cockpit-compose" target="_blank" rel="noopener">${uiIcon("package", 16)} ${appsT("open_compose")} ${uiIcon("external", 14)}</a>`);
+  box.innerHTML = `
+    <div class="${ok ? "sys-upd-ok" : "sys-upd-warn"}">${uiIcon(ok ? "ok" : "warning", 16)} ${escapeHtml(appsJobText(s) || t("admin.apps.inst_failed"))}</div>
+    ${!ok && created ? `<p class="settings-note">${appsT("inst_kept", { name: s.nazwa || "" })}</p>` : ""}
+    <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">${buttons.join("")}</div>`;
+  document.querySelector("#btnInstallerRetry")?.addEventListener("click", () => startInstallerJob("/api/apps/start", { name: s.nazwa }));
+  const btn = document.querySelector("#btnInstallerCommit");
+  if (btn) btn.disabled = created || !installerDraft.adapted.trim();
+  if (created) Object.assign(installerDraft, { name: "", compose: "", env: "", adapted: "", adaptedEnv: "", changes: null, changeCodes: null });
 }
 
 function renderAppsUpdates() {
   const settings = state.settings || {};
   const host = (settings.defaultHost || window.location.hostname || "localhost");
-  const dockgeUrl = `http://${host}:5001`;
+  const composeUrl = `https://${host}:9090/cockpit-compose`;   // wtyczka Docker Compose w Cockpicie (Darek 26.12.2026); nie ma adresu pojedynczej aplikacji
 
   return `
       <section class="admin-section-card">
@@ -220,7 +251,7 @@ function renderAppsUpdates() {
           </div>
           <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center;">
             <button type="button" class="button primary" id="btnRefreshContainers">${uiIcon("refresh", 16)} ${appsT("check_now")}</button>
-            <a href="${escapeHtml(dockgeUrl)}" target="_blank" class="button" style="font-size: 13px;">${uiIcon("package", 16)} ${appsT("open_dockge")} ${uiIcon("external", 14)}</a>
+            <a href="${escapeHtml(composeUrl)}" target="_blank" class="button" style="font-size: 13px;">${uiIcon("package", 16)} ${appsT("open_compose")} ${uiIcon("external", 14)}</a>
           </div>
         </div>
 
@@ -238,7 +269,10 @@ function bindAppsEvents() {
       switchTab("apps");
     });
   });
-  if (document.querySelector("#btnInstallerAdapt")) bindInstallerEvents();
+  if (document.querySelector("#btnInstallerAdapt")) {
+    bindInstallerEvents();
+    watchInstaller({ quiet: true });
+  }
   if (document.querySelector("#containersResult")) {
     document.querySelector("#btnRefreshContainers")?.addEventListener("click", () => loadContainers({ force: true }));
     loadContainers();
@@ -284,13 +318,8 @@ async function loadContainers({ force = false } = {}) {
         : "";
     }
 
-    const settings = state.settings || {};
-    const host = (settings.defaultHost || window.location.hostname || "localhost");
-    const dockgeBase = `http://${host}:5001`;
-
     const rows = versions.map((v) => {
       const installed = escapeHtml(v.installedVersion || v.installedTag || "—");
-      const stackUrl = `${dockgeBase}/compose/${encodeURIComponent(v.stack)}`;
       const whatsNew = v.changelogUrl ? ` <a href="${escapeHtml(v.changelogUrl)}" target="_blank" rel="noreferrer" class="upd-link" title="${appsT("whats_new_tip")}">${uiIcon("external", 12)} ${appsT("whats_new")}</a>` : "";
       let latestCell;
       let composeCell;
@@ -327,9 +356,6 @@ async function loadContainers({ force = false } = {}) {
           <td style="padding:8px 10px;" data-label="${appsT("col_installed")}">${installed}</td>
           <td style="padding:8px 10px;" data-label="${appsT("col_latest")}">${latestCell}</td>
           <td style="padding:8px 10px;" data-label="${appsT("col_update")}" class="upd-wide">${composeCell}</td>
-          <td style="padding:8px 10px;" data-label="${appsT("col_dockge")}" class="upd-wide">
-            <a href="${escapeHtml(stackUrl)}" target="_blank" class="button" style="font-size:12px;">${uiIcon("repeat", 14)} ${appsT("dockge_button")} ${uiIcon("external", 13)}</a>
-          </td>
         </tr>`;
     }).join("");
 
@@ -342,7 +368,6 @@ async function loadContainers({ force = false } = {}) {
               <th style="padding:8px 10px;">${appsT("col_installed")}</th>
               <th style="padding:8px 10px;">${appsT("col_latest")}</th>
               <th style="padding:8px 10px;">${appsT("col_update")}</th>
-              <th style="padding:8px 10px;">${appsT("col_dockge")}</th>
             </tr>
           </thead>
           <tbody>${rows}</tbody>
@@ -368,6 +393,7 @@ async function restoreContainerCompose(btnEl) {
   btnEl.disabled = true;
   try {
     const res = await request("/api/docker/compose-restore", { method: "POST", body: JSON.stringify({ container }) });
+    if (res.started) return watchAppUpdate();
     loadContainers();
     await ifAlert(serverErrorText(res, "admin.messages", res.message || t("admin.apps.undo_done")), { title: t("admin.apps.done_title") });
   } catch (error) {
@@ -408,19 +434,15 @@ async function watchAppUpdate({ quiet = false } = {}) {
   if (!box) return;
   let s;
   try { s = await request("/api/apps/installer/status"); } catch { return; }
-  if (s.rodzaj !== "aktualizacja") return;
+  if (!["aktualizacja", "uruchomienie"].includes(s.rodzaj)) return;
   if (s.stan === "trwa") {
-    box.innerHTML = `
-      <div class="sys-upd-box apps-update-progress">
-        <strong>${appsT("upd_progress", { name: s.nazwa || "", percent: Number(s.procent) || 0 })}</strong>
-        <span>${escapeHtml(s.serwerNieOdpowiada ? t("admin.apps.upd_no_answer") : appsStageText(s))}</span>
-        <span class="backup-progress"><span style="width:${Number(s.procent) || 0}%"></span></span>
-      </div>`;
+    box.innerHTML = appsProgressHtml(s);
     appUpdateTimer = setTimeout(() => watchAppUpdate(), 2000);
     return;
   }
   box.innerHTML = "";
   if (quiet) return;
   loadContainers();
-  await ifAlert(appsJobText(s), { title: t(s.stan === "gotowe" ? "admin.apps.upd_done" : "admin.apps.upd_failed") });
+  const start = s.rodzaj === "uruchomienie";
+  await ifAlert(appsJobText(s), { title: t(s.stan === "gotowe" ? (start ? "admin.apps.done_title" : "admin.apps.upd_done") : (start ? "admin.apps.inst_failed" : "admin.apps.upd_failed")) });
 }

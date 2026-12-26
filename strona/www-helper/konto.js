@@ -1,9 +1,11 @@
 // konto.js — logowanie domownika kontem Samby i jego profil (Darek 25.12.2026).
-// To osobna sesja, niezależna od PIN-u Zaplecza: mówi, KTO korzysta ze strony, i nie daje praw administratora.
-// Klucz w ciasteczku HttpOnly, sesja w pamięci serwera (12 godzin; po restarcie strony trzeba zalogować się ponownie).
+// Login i hasło mówią serwerowi, KTO korzysta ze strony, na 12 godzin. Zalogowanie superadmina otwiera też Zaplecze,
+// a po czasie bezczynności z Ustawień ogólnych wraca się do niego PIN-em (Darek 26.12.2026). PIN superadmina otwiera całe Zaplecze,
+// PIN użytkownika tylko jego Profil. Restart albo nowa wersja strony nie wylogowuje (Darek 26.12.2026):
+// config/sesje-osob.json trzyma same skróty kluczy, więc z pliku nie da się zalogować.
 // Profil jest w config/profile/<login>/: profil.json (nazwa, kolor, skrót własnego PIN-u; sam PIN i hasło nie są zapisywane) i avatar.jpg.
 // Nowy użytkownik dostaje kopię config/profile/default pod swoją nazwą (Darek 25.12.2026). Rola nie jest w profilu: pliki-prawa.js.
-// Własny PIN otwiera w Zapleczu tylko Profil tej osoby; całe Zaplecze serwer daje wyłącznie sesji z PIN-em administratora.
+// PIN administratora działa nadal, także bez logowania.
 // Wygląd i działanie strony są wspólne dla wszystkich (Darek 25.12.2026).
 const fs = require("fs");
 const path = require("path");
@@ -17,14 +19,27 @@ const FAILS = 5;                       // tyle pomyłek, potem przerwa 1, 2, 4�
 const LOGIN = /^[a-z_][a-z0-9_.-]{0,31}$/;
 const COLORS = ["#f59e0b", "#ef4444", "#ec4899", "#a855f7", "#3b82f6", "#06b6d4", "#22c55e", "#64748b"];
 
-module.exports = function registerKonto(app, { configDir, apiError, isAdmin, lockMinutes, changePassword, jobStatus, status }) {
+module.exports = function registerKonto(app, { configDir, apiError, isAdmin, lockMs, gone, changePassword, jobStatus, status }) {
   const DIR = path.join(configDir, "profile");
   const DEFAULT = "default";                            // wzór dla nowych; to nie jest konto
   const profileFile = (login) => path.join(DIR, login, "profil.json");
   const avatarFile = (login) => path.join(DIR, login, "avatar.jpg");   // obraz 256×256 przygotowany w przeglądarce
-  const sessions = new Map();          // skrót klucza → { login, start, open (kiedy podano hasło albo PIN), job }
+  const sessions = new Map();          // skrót klucza → { login, start, open (Profil: ostatnia czynność po haśle albo PIN-ie), admin (całe Zaplecze: to samo, tylko superadmin), job }
   const tries = new Map();             // adres albo login → { fails, locks, until }
   let checking = 0;
+  const SAVED = path.join(configDir, "sesje-osob.json");
+  const alive = (s) => s && LOGIN.test(s.login || "") && s.start <= Date.now() && Date.now() < s.start + HOURS * 3600000 && !gone(s.login, s.start);
+  try {
+    for (const [key, s] of Object.entries(JSON.parse(fs.readFileSync(SAVED, "utf8")))) if (/^[0-9a-f]{64}$/.test(key) && alive(s)) sessions.set(key, { login: s.login, start: s.start, open: Number(s.open) || 0, admin: Number(s.admin) || 0 });
+  } catch (error) { if (error.code !== "ENOENT") console.error("Konto: nie odczytano zapisanych logowań:", error.message); }
+  function keepSessions() {
+    const tmp = `${SAVED}.tmp-${process.pid}`;
+    try {
+      fs.rmSync(tmp, { force: true });
+      fs.writeFileSync(tmp, JSON.stringify(Object.fromEntries([...sessions].filter(([, s]) => alive(s)).map(([key, { login, start, open, admin }]) => [key, { login, start, open, admin }]))), { encoding: "utf8", mode: 0o600 });
+      fs.renameSync(tmp, SAVED);
+    } catch (error) { console.error("Konto: nie zapisano logowań:", error.message); }
+  }
 
   const hash = (token) => crypto.createHash("sha256").update(token).digest("hex");
   const readProfile = (file) => { try { const p = JSON.parse(fs.readFileSync(file, "utf8")); return p && typeof p === "object" && !Array.isArray(p) ? p : {}; } catch { return {}; } };
@@ -54,6 +69,7 @@ module.exports = function registerKonto(app, { configDir, apiError, isAdmin, loc
     ensureProfile(login);
     if (own(login).pin) save(login, { pin: undefined });
     for (const [key, s] of sessions) if (s.login === login) sessions.delete(key);
+    keepSessions();
   }
 
   // Raz: profile z dawnego config/profile.json i zdjęcia z config/avatary. Stare pliki zostają.
@@ -74,24 +90,58 @@ module.exports = function registerKonto(app, { configDir, apiError, isAdmin, loc
 
   const pinHash = (pin, salt) => crypto.scryptSync(pin, Buffer.from(salt, "hex"), 32);
   const hasPin = (login) => /^[0-9a-f]{64}$/.test(own(login).pin?.skrot || "") && /^[0-9a-f]{32}$/.test(own(login).pin?.sol || "");
-  // Profil otwarty: tyle minut od hasła albo PIN-u, ile trwa sesja Zaplecza; w sesji administratora zawsze.
-  const isOpen = (req, session) => isAdmin(req) || Date.now() < session.open + lockMinutes() * 60000;
+  // Otwarte: od ostatniej czynności nie minął czas bezczynności; w sesji administratora zawsze.
+  const fresh = (time) => Date.now() < time + lockMs();
+  const isOpen = (req, session) => isAdmin(req) || fresh(session.open);
+  const isSuper = (login) => { try { const s = status(login); return s.admin && s.state === "active"; } catch { return false; } };
 
-  // Własny PIN zalogowanej osoby (wywołuje /api/admin/unlock, które liczy pomyłki). Otwiera tylko jej Profil.
-  function openWithPin(req, pin) {
+  // Superadmin po haśle albo swoim PIN-ie ma to samo, co po PIN-ie administratora, dopóki Zaplecze się nie zablokuje.
+  function adminOpen(req) {
     const session = current(req);
-    if (!session || !pin || pin.length > 64 || !hasPin(session.login)) return false;
-    const { sol, skrot } = own(session.login).pin;
-    if (!crypto.timingSafeEqual(pinHash(pin, sol), Buffer.from(skrot, "hex"))) return false;
-    sessions.get(session.key).open = Date.now();
+    return session && fresh(session.admin) && isSuper(session.login) ? { start: session.admin, expiresAt: session.admin + lockMs() } : null;
+  }
+  // Czynność na stronie przedłuża tylko to, co jest jeszcze otwarte.
+  function touch(req) {
+    const session = current(req);
+    if (!session || !(fresh(session.open) || fresh(session.admin))) return false;
+    const entry = sessions.get(session.key);
+    for (const what of ["open", "admin"]) if (fresh(entry[what])) entry[what] = Date.now();
+    keepSessions();
     return true;
   }
+  function lock(req) {
+    const session = current(req);
+    if (!session) return;
+    Object.assign(sessions.get(session.key), { open: 0, admin: 0 });
+    keepSessions();
+  }
+  function lockAll() { for (const s of sessions.values()) Object.assign(s, { open: 0, admin: 0 }); keepSessions(); }
+  // Konto usunięte albo z nowym hasłem: koniec wszystkich jego zalogowań oprócz tego, które to zleciło.
+  function endLogin(login, req) {
+    const mine = current(req)?.key;
+    for (const [key, s] of sessions) if (s.login === login && key !== mine) sessions.delete(key);
+    keepSessions();
+  }
 
+  // Własny PIN zalogowanej osoby (wywołuje /api/admin/unlock, które liczy pomyłki): "admin" = całe Zaplecze, "user" = Profil, "" = nie pasuje.
+  function openWithPin(req, pin, adminOnly) {
+    const session = current(req);
+    if (!session || !pin || pin.length > 64 || !hasPin(session.login)) return "";
+    const { sol, skrot } = own(session.login).pin;
+    if (!crypto.timingSafeEqual(pinHash(pin, sol), Buffer.from(skrot, "hex"))) return "";
+    const what = isSuper(session.login) ? "admin" : "user";
+    if (adminOnly && what !== "admin") return "";
+    Object.assign(sessions.get(session.key), { open: Date.now(), admin: what === "admin" ? Date.now() : 0 });
+    keepSessions();
+    return what;
+  }
+
+  const tokenOf = (req) => /(?:^|;\s*)ifs_osoba=([A-Za-z0-9_-]{43})(?:;|$)/.exec(String(req.get("cookie") || ""))?.[1] || "";
   function current(req) {
-    const token = /(?:^|;\s*)ifs_osoba=([A-Za-z0-9_-]{43})(?:;|$)/.exec(String(req.get("cookie") || ""))?.[1];
+    const token = tokenOf(req);
     const key = token && hash(token), entry = key && sessions.get(key);
     if (!entry) return null;
-    if (Date.now() >= entry.start + HOURS * 3600000) { sessions.delete(key); return null; }
+    if (!alive(entry)) { sessions.delete(key); return null; }
     return { key, ...entry };
   }
 
@@ -162,10 +212,10 @@ module.exports = function registerKonto(app, { configDir, apiError, isAdmin, loc
     const old = current(req);
     if (old) sessions.delete(old.key);
     const now = Date.now();
-    for (const [key, s] of sessions) if (now >= s.start + HOURS * 3600000) sessions.delete(key);
     while (sessions.size >= SESSIONS) sessions.delete(sessions.keys().next().value);
-    const token = crypto.randomBytes(32).toString("base64url"), entry = { login, start: now, open: now };
+    const token = crypto.randomBytes(32).toString("base64url"), entry = { login, start: now, open: now, admin: isSuper(login) ? now : 0 };
     sessions.set(hash(token), entry);
+    keepSessions();
     cookie(res, token, HOURS * 3600);
     console.log(`Konto: zalogowano ${JSON.stringify(login)} ${address(req)}`);
     res.json(view(req, entry));
@@ -183,6 +233,7 @@ module.exports = function registerKonto(app, { configDir, apiError, isAdmin, loc
   app.post("/api/user/logout", route((req, res) => {
     const session = current(req);
     if (session) sessions.delete(session.key);
+    keepSessions();
     cookie(res, "", 0);
     res.json({ loggedIn: false });
   }));
@@ -224,14 +275,15 @@ module.exports = function registerKonto(app, { configDir, apiError, isAdmin, loc
     if (next.length < 6 || next.length > 128 || /[\r\n\u0000]/.test(next)) return apiError(res, 400, "user_short_password", "Nowe hasło: od 6 do 128 znaków.");
     if (!(await verify(req, res, req.osoba.login, text(req.body?.password)))) return;
     for (const [key, s] of sessions) if (s.login === req.osoba.login && key !== req.osoba.key) sessions.delete(key);
+    keepSessions();
     if (changePassword(res, req.osoba.login, next)) sessions.get(req.osoba.key).job = true;
   }));
 
   app.get("/api/user/password/status", requireUser, route((req, res) => {
     const job = req.osoba.job ? jobStatus() : null;
-    res.json(job?.rodzaj === "quantum_samba_konto_haslo" && [undefined, req.osoba.login].includes(job.zmienne?.login) ? job : { stan: "brak" });
+    res.json(job?.rodzaj === "samba_konto_haslo" && [undefined, req.osoba.login].includes(job.zmienne?.login) ? job : { stan: "brak" });
   }));
 
-  return { login: (req) => current(req)?.login || "", openWithPin, newAccount,
+  return { login: (req) => current(req)?.login || "", openWithPin, adminOpen, touch, lock, lockAll, endLogin, newAccount,
     profile: (login) => { const { nazwa, kolor } = own(login); return { name: typeof nazwa === "string" && nazwa ? nazwa : login, color: COLORS.includes(kolor) ? kolor : COLORS[0] }; } };
 };

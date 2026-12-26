@@ -3,8 +3,11 @@
 #
 # Świadomie pominięte (opis w install-myhome.sh): Sensors (tylko Fahrenheity,
 # CTOP pokazuje temperatury).
+# Identities (45Drives) usunięta 26.12.2026: woła lastb, którego Debian 13 nie ma, więc historia
+# logowań nie działa. Konta są w Cockpicie (Konta), hasła Samby w File Sharing i IF-Pliki.
+# Na serwerach, które już ją mają, zostaje — instalator jej nie odinstalowuje.
 #
-# WERSJA 2: wtyczka Docker Compose (RXTX4816/cockpit-compose) — stosy aplikacji w Cockpit, obok Dockge.
+# WERSJA 2: wtyczka Docker Compose (RXTX4816/cockpit-compose) — stosy aplikacji w Cockpit (od v0.8.0 zamiast Dockge).
 # Gotowy pakiet .deb z GitHuba (Node.js niepotrzebny), konkretna wersja z sumą kontrolną.
 NAZWA="$(t 'Cockpit i wtyczki')"
 WERSJA=2
@@ -16,7 +19,7 @@ sprawdz() {
     local p
     pakiet_jest cockpit || return 1
     brak_pakietow udisks2-lvm2 udisks2-btrfs cockpit-sosreport \
-        cockpit-navigator cockpit-file-sharing cockpit-identities dockermanager cockpit-compose
+        cockpit-navigator cockpit-file-sharing dockermanager cockpit-compose
     for p in explorer ctop; do
         [ -d "/usr/share/cockpit/$p" ] || printf '%s\n' "$(t 'wtyczka %s' "$p")"
     done
@@ -49,7 +52,7 @@ zainstaluj() {
     # Wtyczki 45Drives — skrypt z internetu dodaje ich repozytorium (opis w README).
     run_sh "$(t 'Repozytorium 45Drives')" "curl -sSL https://repo.45drives.com/setup | bash"
     run "$(t 'Aktualizacja listy pakietów')" apt-get update
-    run "$(t 'Wtyczki 45Drives')" apt-get install -y cockpit-navigator cockpit-file-sharing cockpit-identities
+    run "$(t 'Wtyczki 45Drives')" apt-get install -y cockpit-navigator cockpit-file-sharing
 
     rm -rf /usr/share/cockpit/explorer
     run "$(t 'Wtyczka: Explorer')" git clone --depth 1 https://github.com/ismetozalp/explorer.git /usr/share/cockpit/explorer

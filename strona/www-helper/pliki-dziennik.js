@@ -1,4 +1,4 @@
-// pliki-dziennik.js — dziennik IF-Browser (Darek 25.12.2026: „musi robić logi”).
+// pliki-dziennik.js — dziennik IF-Plików (Darek 25.12.2026: „musi robić logi”).
 // Wpis powstaje w jednym miejscu dla każdej operacji na plikach, udanej i nieudanej: config/pliki-dziennik/RRRR-MM.jsonl
 // (jedna linia = jedna operacja, 12 ostatnich miesięcy) i to samo w logach kontenera.
 // Zmiany i błędy trafiają też do powiadomień „Pliki”; samo otwarcie i pobranie jest tylko w dzienniku.
@@ -12,7 +12,9 @@ const TAIL = 512 * 1024;
 const NOTIFY_DAYS = 30;
 const ACTIONS = {
   "POST /otworz": "open", "GET /tekst": "edit", "GET /pobierz": "download", "POST /zapisz": "save", "POST /nowy": "new_file",
-  "POST /nazwa": "rename", "POST /przenies": "move", "POST /kopiuj": "copy", "POST /wybor": "folder_add"
+  "POST /nazwa": "rename", "POST /przenies": "move", "POST /kopiuj": "copy", "POST /wybor": "folder_add",
+  "POST /udostepnij": "share", "POST /udostepnij/koniec": "unshare",
+  "POST /usun": "delete", "POST /kosz/przywroc": "restore", "POST /kosz/usun": "purge"
 };
 const READS = ["open", "edit", "download"];
 
@@ -43,7 +45,7 @@ module.exports = function dziennik({ configDir, folderPath, who = () => "" }) {
     const full = { id: crypto.randomBytes(8).toString("hex"), czas: now.toISOString(), ...entry };
     recent.push(full);
     if (recent.length > RECENT) recent = recent.slice(-RECENT);
-    console.log(`IF-Browser: ${full.akcja} ${JSON.stringify(full.plik)}${full.cel ? ` -> ${JSON.stringify(full.cel)}` : ""} ${full.wynik}${full.kod ? ` (${full.kod})` : ""} ${full.kto ? `${full.kto} ` : ""}${full.adres}`);
+    console.log(`IF-Pliki: ${full.akcja} ${JSON.stringify(full.plik)}${full.cel ? ` -> ${JSON.stringify(full.cel)}` : ""} ${full.wynik}${full.kod ? ` (${full.kod})` : ""} ${full.kto ? `${full.kto} ` : ""}${full.adres}`);
     try {
       fs.mkdirSync(DIR, { recursive: true, mode: 0o750 });
       const file = `${now.toISOString().slice(0, 7)}.jsonl`;
@@ -53,7 +55,7 @@ module.exports = function dziennik({ configDir, folderPath, who = () => "" }) {
       if (fresh) for (const old of files().slice(0, -MONTHS)) fs.unlinkSync(path.join(DIR, old));
     } catch (error) {
       if (!broken) broken = full.czas;
-      console.error("IF-Browser: dziennika nie da się zapisać:", error.message);
+      console.error("IF-Pliki: dziennika nie da się zapisać:", error.message);
     }
   }
 
@@ -90,6 +92,7 @@ module.exports = function dziennik({ configDir, folderPath, who = () => "" }) {
       if (res.statusCode >= 400 && !code.startsWith("files_")) return;
       const failed = res.statusCode >= 400;
       if ((action === "move" || action === "copy") && target) target = path.posix.join(target, answer?.name || path.posix.basename(file));
+      if (answer?.path) item = path.posix.join(place(req, from.f, ""), answer.path);   // kosz: dawne miejsce rzeczy
       add({ akcja: action, plik: item, ...(target ? { cel: target } : {}), wynik: failed ? "blad" : res.writableFinished ? "ok" : "przerwane",
         ...(failed ? { kod: code } : {}), ...(person ? { kto: person } : {}), adres: String(req.socket.remoteAddress || "").replace(/^::ffff:/, "") });
     });

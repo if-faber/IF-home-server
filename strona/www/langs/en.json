@@ -79,8 +79,8 @@
       "bkp_step_error": "Error",
       "bkp_step_stopping": "Stopping the backup…",
       "bkp_step_cleaning": "Removing the unfinished backup",
-      "session_expiring": "Admin session expires in 1 min",
-      "session_restart": "Restart",
+      "session_expiring": "The Admin panel locks in 1 min",
+      "session_restart": "I'm still here",
       "bkp_step_restore_names": "Restoring disk and share names"
     },
     "links": {
@@ -465,7 +465,7 @@
       "general_name": "General settings",
       "general_text": "— cards: Site look (palette, title, tagline, logo and their size, background image for day and night), Site (start page address, language), Security (logout), Formats and units. Change the PIN in Admin panel → Users.",
       "h_outside": "Outside the page",
-      "dockge_text": "(port 5001) — app stacks (compose), starting, logs.",
+      "compose_text": "(in Cockpit) — apps: starting, stopping, logs.",
       "cockpit_text": "(port 9090) — system: Debian updates, disks, file sharing.",
       "terminal_name": "Server terminal:",
       "terminal_text": "{command} — update the server program, Upgrade (repair and new components), Server status.",
@@ -505,7 +505,7 @@
       "unknown_error": "Unknown error.",
       "failed_hint": "Nothing was deleted. Check that the backup disk is connected and try again.",
       "info_title": "Information",
-      "auto_logout": "Admin session expired after {minutes} min.",
+      "auto_logout": "Admin panel locked after {minutes} min of inactivity.",
       "err_pin_invalid": "Wrong PIN",
       "err_pin_locked": "Too many wrong PIN attempts. Try again in {seconds} s.",
       "err_mode_unknown": "Unknown mode (allowed: d, n).",
@@ -605,13 +605,16 @@
       "err_user_bad_avatar": "Couldn't read the photo. Choose a JPG or PNG file.",
       "pin_save": "Save PIN",
       "pin_own_title": "Your PIN",
-      "pin_own_note": "Opens only your Profile in the Admin panel. If you forget it, log in with your password and set a new one.",
-      "pin_own_none": "You don't have your own PIN yet. It opens only your Profile in the Admin panel, so you don't have to type your password every time.",
-      "pin_help": "The administrator PIN opens the whole Admin panel; a user's own PIN opens only their Profile.",
+      "pin_own_note": "Opens the whole Admin panel. If you forget it, use your password and set a new one.",
+      "pin_own_none": "You don't have your own PIN yet. Set one: when the Admin panel locks, you can get back in without your login and password.",
+      "pin_help": "Enter the administrator PIN or log in to your account.",
+      "pin_own_user": "Opens your Profile without typing the password. If you forget it, log in with your password and set a new one.",
+      "pin_password": "Use my password",
+      "pin_help_user": "Logged in: {name}. Enter your PIN.",
+      "pin_help_none": "Logged in: {name}. You don't have your own PIN yet: use your password and set one, or enter the administrator PIN.",
       "pin_help_admin": "Enter the administrator PIN.",
       "pin_login": "Log in as a user",
       "pin_forgot": "I forgot my PIN, use my password",
-      "pin_open_profile": "Open Profile: {name}",
       "err_user_pin_needed": "Enter your PIN or log in with your password.",
       "users": "Users",
       "edit": "Edit",
@@ -622,8 +625,7 @@
       "state_waiting": "waiting for approval",
       "home": "Home folder: {path}",
       "keep_empty": "No change? Leave it empty.",
-      "password_all": "Enter the current and the new password.",
-      "users_open": "Show the user list"
+      "password_all": "Enter the current and the new password."
     }
   },
   "admin": {
@@ -663,7 +665,7 @@
       "mode_day_tip": "Day mode — click to switch to night",
       "back": "Back to the page (you stay logged in)",
       "logout": "Log out",
-      "logout_tip": "Log out — the Admin panel will ask for the PIN the next time you enter",
+      "logout_tip": "Log out of the Admin panel — it will ask for the PIN the next time you enter",
       "title_language": "Translator",
       "nav_configs": "Configurations",
       "title_configs": "Configurations"
@@ -810,8 +812,8 @@
       "err_image_line_not_found": "No \"image:\" line found for the service \"{service}\" in {file}.",
       "err_stack_bad_name": "Invalid stack name.",
       "err_compose_no_backup": "No compose.yaml backup for “{stack}”.",
-      "err_compose_restored": "Restored compose.yaml of the stack “{stack}” from the backup {copy}. Click “Update” in Dockge to start this version.",
-      "err_compose_restored_image": "Restored compose.yaml of the stack “{stack}” from the backup {copy} (image {image}). Click “Update” in Dockge to start this version.",
+      "err_compose_restored": "Restored compose.yaml of the stack “{stack}” from the backup {copy}. The server is starting this version.",
+      "err_compose_restored_image": "Restored compose.yaml of the stack “{stack}” from the backup {copy} (image {image}). The server is starting this version.",
       "err_stats_failed": "Could not load system statistics.",
       "err_top_failed": "Could not load detailed system statistics.",
       "backup_pick_disk_toast": "Choose a disk from the list.",
@@ -873,11 +875,11 @@
       "pin_changed": "PIN changed. Log in with the new PIN.",
       "settings_saved": "General settings saved.",
       "err_logo_bad_format": "Invalid logo format.",
-      "login_enter_pin": "Enter the administrator PIN.",
+      "login_enter_pin": "Enter the PIN.",
       "login_ok": "Logged in to the Admin panel.",
       "login_bad_pin": "Wrong administrator PIN.",
       "logged_out": "Logged out of the Admin panel.",
-      "idle_logged_out": "Session expired after {minutes} min. Enter the PIN again.",
+      "idle_logged_out": "Admin panel locked after {minutes} min of inactivity. Enter the PIN.",
       "language_changed": "Language changed — reloading the page.",
       "err_language_unknown": "There is no such language: {code}.",
       "err_language_save_failed": "The language choice could not be saved.",
@@ -1029,8 +1031,8 @@
       "tools_intro": "Direct links to the main server management consoles",
       "tool_cockpit": "Cockpit Linux",
       "tool_cockpit_desc": "OS panel and logs (:9090)",
-      "tool_dockge": "Dockge Stacks",
-      "tool_dockge_desc": "Container management (:5001)",
+      "tool_compose": "Docker Compose",
+      "tool_compose_desc": "App management (in Cockpit)",
       "crit_count_one": "{n} critical error",
       "crit_count_other": "{n} critical errors",
       "warn_count_one": "{n} warning",
@@ -1205,7 +1207,7 @@
       "inst_col2": "2. Compose for the IF server",
       "inst_adapted_placeholder": "The compose appears here after “Adapt”. You can still edit it.",
       "inst_env_if": ".env file for the IF server",
-      "inst_commit": "Confirm",
+      "inst_commit": "Install and start",
       "inst_changes_none_title": "What I changed",
       "inst_changes_none": "Nothing — the compose already fits the server.",
       "inst_changes_title": "What I changed and why",
@@ -1214,17 +1216,27 @@
       "inst_need_compose_title": "No compose",
       "inst_need_compose": "Paste the app's compose into the left box.",
       "inst_adapt_failed": "Could not adapt",
-      "inst_confirm": "Create the app “{name}”?\n\nThe server will create the folders app/{name} and app-data/{name}, save the compose and check it. You will start the app in Dockge afterwards.",
-      "inst_working": "The server is creating folders and checking the compose…",
-      "open_in_dockge": "Open in Dockge",
+      "inst_progress": "Installing: {name} — {percent}%",
+      "inst_open": "Open the app",
+      "inst_retry": "Try again",
+      "inst_kept": "The folders app/{name} and app-data/{name} stay. You can correct the compose in Cockpit → Docker Compose.",
+      "job_app_running": "The app “{nazwa}” is running.",
+      "job_app_files_missing": "The app “{nazwa}” is ready but not running yet. Put the missing files ({pliki}) in the folder app/{nazwa} and click “Try again”.",
+      "job_app_pull_failed": "The app “{nazwa}” could not be downloaded: {blad}",
+      "job_app_start_failed": "The app “{nazwa}” did not start: {powod}",
+      "job_interrupted": "The server restarted during this work, so it was not finished.",
+      "stage_waiting": "Waiting for the server…",
+      "stage_inst_prepare": "Folders and compose check",
+      "stage_inst_pull": "Downloading the app",
+      "stage_inst_start": "Starting the app",
+      "inst_confirm": "Install and start the app “{name}”?\n\nThe server will create the folders app/{name} and app-data/{name}, check the compose, download the app and start it. A large app can take several minutes to download.",
       "inst_failed": "It did not work.",
       "srv_no_answer": "The server does not answer — the “if-aplikacje” task is probably not installed. In the server terminal: sudo if-server → Upgrade.",
-      "srv_timeout": "The server did not finish within 90 s. Check later in Dockge whether the app appeared.",
       "upd_title": "App updates",
-      "upd_intro": "The installed and the newest stable version of each app (no beta/rc/dev). Versions are checked once a day — “Check now” asks right away. {update} is done by the server: app backup, new version, start and a check that it works — if not, back to the previous version together with the data. “Undo” restores only the compose file (for advanced users, then Dockge).",
+      "upd_intro": "The installed and the newest stable version of each app (no beta/rc/dev). Versions are checked once a day — “Check now” asks right away. {update} is done by the server: app backup, new version, start and a check that it works — if not, back to the previous version together with the data. “Undo” restores only the compose file (for advanced users, then start it in Docker Compose).",
       "upd_update_quoted": "“Update”",
       "check_now": "Check now",
-      "open_dockge": "Open Dockge",
+      "open_compose": "Open Docker Compose",
       "checking": "Checking app versions...",
       "checking_registries": "Checking versions in registries...",
       "loading_versions": "Loading container versions...",
@@ -1247,12 +1259,10 @@
       "col_installed": "Installed version",
       "col_latest": "Latest (stable)",
       "col_update": "Update",
-      "col_dockge": "Dockge",
-      "dockge_button": "Restart / Update",
       "error": "Error: {message}",
       "note_wordpress": "WordPress itself, plugins and themes are updated in the WordPress panel (Dashboard → Updates). A new image only changes PHP and the Apache server.",
       "note_database": "Database — back up the database before a new major version.",
-      "undo_confirm": "Restore compose.yaml for “{name}” from the last backup?\n\nThen click “Update” in Dockge to start the restored version.",
+      "undo_confirm": "Restore compose.yaml for “{name}” from the last backup and start that version?\n\nThe app data stays as it is now.",
       "undo_ok": "Restore",
       "undo_done": "compose.yaml restored.",
       "done_title": "Done",
@@ -1286,7 +1296,7 @@
       "chg_port_no_free": "{service}: port {port} is taken and there is no free one in the range {range} — change it by hand.",
       "chg_none_value": "none",
       "chg_other_service": "another service",
-      "job_app_ready": "The app “{nazwa}” is ready: compose in app/{nazwa}, data in app-data/{nazwa}. Start it in Dockge (“Deploy”).",
+      "job_app_ready": "The app “{nazwa}” is ready: compose in app/{nazwa}, data in app-data/{nazwa}. Start it in Cockpit → Docker Compose.",
       "job_bad_name": "Invalid app name.",
       "job_app_exists": "The app “{nazwa}” is already on the server (folder app/{nazwa}). Nothing was changed.",
       "job_compose_rejected": "Docker did not accept the compose: {opis}",
@@ -1302,8 +1312,8 @@
       "job_pull_failed": "Could not download the new version ({blad}). Nothing was changed — the app runs as before.",
       "job_rolled_back": "The new version does not work ({powod}). I restored the previous version — the app runs as before the update.",
       "job_rolled_back_backup": "The new version does not work ({powod}). I restored the previous version and the data from the backup {kopia} — the app runs as before the update.",
-      "job_rollback_failed": "The new version does not work ({powod}), and after going back to the previous version the app did not start either ({opis}). Check it in Dockge.",
-      "job_rollback_failed_backup": "The new version does not work ({powod}), and after going back to the previous version and the data from the backup {kopia} the app did not start either ({opis}). Check it in Dockge.",
+      "job_rollback_failed": "The new version does not work ({powod}), and after going back to the previous version the app did not start either ({opis}). Check it in Cockpit → Docker Compose.",
+      "job_rollback_failed_backup": "The new version does not work ({powod}), and after going back to the previous version and the data from the backup {kopia} the app did not start either ({opis}). Check it in Cockpit → Docker Compose.",
       "job_updated": "The app “{nazwa}” runs version {wersja}.",
       "job_updated_backup": "The app “{nazwa}” runs version {wersja}. Backup from before the update: {kopia}.",
       "job_unexpected": "Unexpected error: {blad}. Details: journalctl -u if-aplikacje",
@@ -1325,7 +1335,8 @@
       "cat_monitoring": "Monitoring & ESP",
       "cat_ha_iot": "Smart Home & IoT",
       "cat_ai_testy": "Documents & Services",
-      "job_not_picked_up": "The server did not pick up the request (the “if-aplikacje” task does not run for this page) — nothing was changed, the lock is released. Request moved to {folder}."
+      "job_not_picked_up": "The server did not pick up the request (the “if-aplikacje” task does not run for this page) — nothing was changed, the lock is released. Request moved to {folder}.",
+      "job_old_task": "The server has an older version of the “if-aplikacje” task. In the server terminal: sudo if-server → Upgrade."
     },
     "backup": {
       "_desc": "Backup — Admin panel card: disk and schedule settings, making a backup, restoring.",
@@ -1455,7 +1466,7 @@
       "bkp_msg_backup_unexpected": "The backup failed (details: journalctl -u if-backup).",
       "bkp_msg_restore_unexpected": "The restore failed (details: journalctl -u if-backup).",
       "names_title": "Disk and share names",
-      "names_intro": "Disks and network shares get the names they had in the backup. This keeps the settings made for those names working (Quantum, Samba, apps). Files on the disks are not touched.",
+      "names_intro": "Disks and network shares get the names they had in the backup. This keeps the settings made for those names working (Samba, IF-Files, apps). Files on the disks are not touched.",
       "names_none": "The backups do not contain any saved names yet. The next backup that includes server settings will save them.",
       "names_what": "disk and share names",
       "names_restore": "Restore names",
@@ -1665,12 +1676,12 @@
       "page_title": "Page title",
       "subtitle": "Description / subtitle",
       "host": "Start page address (server name)",
-      "host_tip": "Like the start page's domain, e.g. iflab — you open it at http://iflab. Links to Dockge, Cockpit and apps use this name. if-server fills it in during installation (server name). You can also open the page by its IP number — it works the same.",
+      "host_tip": "Like the start page's domain, e.g. iflab — you open it at http://iflab. Links to Cockpit and apps use this name. if-server fills it in during installation (server name). You can also open the page by its IP number — it works the same.",
       "language": "Język / Language",
       "language_tip": "Language of the page and the Admin panel. Missing translations show in English. After saving, the page reloads.",
       "language_loading": "Loading…",
-      "auto_logout": "Admin session expires after",
-      "auto_logout_tip": "The Admin panel session lasts this long from entering the PIN, whether you are active or not. A minute before the end a bar in the header says so — “Restart” starts the session again. After that, the next edit asks for the PIN. Applies to every browser, also after closing it.",
+      "auto_logout": "Lock the Admin panel after inactivity",
+      "auto_logout_tip": "When you do nothing for this long, the Admin panel locks and asks for the PIN again. Being logged in to the server (login and password) lasts 12 hours separately. A bar in the header warns you a minute before locking.",
       "after_minutes": "after {n} minutes",
       "logo": "Upload logo (PNG/JPG)",
       "save": "Save",
@@ -1735,89 +1746,47 @@
       "mode_auto": "Auto",
       "mode_manual": "Manual",
       "clear_all": "Clear all",
-      "clear_question": "Remove entries from the list ({n})? Active Quantum links stay on the list until they expire, they just stop counting as new. Samba shares stay — only the entry disappears.",
-      "dismiss": "Remove entry from the list (link and share stay)",
+      "clear_question": "Remove the entries ({n}) from the list? Samba shares stay — only the entry disappears.",
+      "dismiss": "Remove the entry from the list (the share stays)",
       "loading": "Loading notifications…",
       "error": "Could not load notifications: {message}",
       "empty": "No notifications.",
       "open_cypht": "Open mail (Cypht)",
       "mail_info": "You will add mail accounts to check in Configurations, on the Mail tile — that tile does not exist yet.",
-      "link_folder": "The link to folder “{name}” is active",
-      "link_file": "The link to file “{name}” is active",
       "share": "New permanent Samba share: “{name}”",
-      "shared_by": "Shared by: {user}",
       "samba_accounts": "Samba account: {accounts}",
       "since": "since {date}",
       "new_tag": "New",
-      "go_sharing": "IF-Browser → Sharing →",
       "go_samba": "Samba and local network → Samba →",
-      "quantum_error": "Could not check Quantum links: {message}",
       "important_tag": "Important",
       "dismiss_message": "Remove message",
-      "go_quantum_disks": "IF-Browser → Folders",
       "msg": {
         "_desc": "Server messages (if-server): file config/komunikaty/<name>.json, message code = key below.",
-        "quantum_installed": {
-          "title": "FileBrowser Quantum installed — first login details",
-          "text": "Address: {address} · login: {login} · password: {password}\n1. Open Quantum, log in with these details and set your own admin password (Quantum asks for it at the first login).\n2. Come back to Admin panel → Configurations → Quantum → Disks and enter the login and new password in the “Quantum admin password” field.\n3. Remove this message (X) — the first login password goes with it."
-        },
-        "quantum_installed_nopass": {
-          "title": "FileBrowser Quantum installed — first login password missing",
-          "text": "Address: {address} · login: admin\nThe installer did not find the generated password in the Quantum logs. Check Admin panel → Alert center → quantum tile → Logs (the “initial admin password” line).\nThen come back to Admin panel → Configurations → Quantum → Disks and enter the admin login and password in the “Quantum admin password” field."
-        },
-        "quantum_updated": {
-          "title": "Quantum updated to version {wersja}",
-          "text": "Accounts, shares and files are still there. Copy of the database and settings: {kopia}."
-        },
-        "quantum_update_failed": {
-          "title": "The Quantum update failed",
-          "text": "{powod}"
-        },
-        "quantum_viewer_on": {
-          "title": "Document preview connected to Quantum",
-          "text": "Word, Excel and PowerPoint documents open in Quantum when you click them."
-        },
-        "quantum_viewer_off": {
-          "title": "Document preview disconnected",
-          "text": "Documents no longer open in Quantum. You can connect them again in the Preview tab."
-        },
-        "quantum_viewer_failed": {
-          "title": "Could not change the document preview connection",
-          "text": "{powod}"
-        },
-        "quantum_viewer_lost": {
-          "title": "Quantum lost its connection to the document preview",
-          "text": "Documents will not open when you click them. Your files are safe.\nOpen the Preview tab and click “Connect”. This message will disappear by itself."
-        },
-        "quantum_storage_done": {
+        "storage_done": {
           "title": "Disks and shares: done"
         },
-        "quantum_storage_failed": {
-          "title": "Disks and shares: it did not work"
+        "storage_failed": {
+          "title": "Disks and shares: failed"
         },
-        "quantum_disk_lost": {
-          "title": "Disk “{nazwa}” is not connected",
-          "text": "Quantum shows an empty folder instead of the disk {miejsce}. Do not upload files there, they would land on the system disk.\nCheck that the disk is connected to the server. If you moved it elsewhere, remove it in Quantum → Disks."
+        "disk_lost": {
+          "title": "The disk “{nazwa}” is not connected",
+          "text": "IF-Files cannot see the disk {miejsce}. Check that it is connected to the server. This message disappears by itself when the disk is back."
         },
-        "quantum_share_lost": {
-          "title": "Share “{nazwa}” is not connected",
-          "text": "Quantum shows an empty folder instead of the share {miejsce}. Do not upload files there, they would land on the system disk.\nCheck that the device is on and click “Connect again” in Network shares."
+        "net_share_lost": {
+          "title": "The share “{nazwa}” is not connected",
+          "text": "The server has no connection to {miejsce} right now. Check that the device is on. The server tries again by itself every few minutes."
         },
-        "quantum_share_offline": {
-          "title": "Share “{nazwa}” is not responding",
-          "text": "The device with the share {miejsce} is off or out of the network. When it is back, this message will disappear by itself."
+        "net_share_offline": {
+          "title": "The share “{nazwa}” does not answer",
+          "text": "The device with the share {miejsce} is off or outside the network. This message disappears by itself when it is back."
         }
       },
-      "go_quantum_viewer": "IF-Browser → Folders",
-      "go_quantum_net": "IF-Browser → Folders",
-      "link_tag": "Quantum shares",
-      "link_until": "Expires: {date}.",
-      "link_forever": "No end date. It works until you delete it.",
-      "link_confirm": "Seen. The link stays on the list while it is active",
       "tab_files": "Files",
-      "go_log": "IF-Browser → Log →",
+      "go_log": "IF-Files → Log →",
       "dismiss_file": "Remove the entry from the list (it stays in the log)",
-      "files_log_broken": "IF-Browser can't write its log"
+      "files_log_broken": "IF-Files can't write its log",
+      "go_folders": "IF-Files → Folders",
+      "go_net": "Samba and local network → Samba →"
     }
   }
 }

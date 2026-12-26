@@ -11,12 +11,14 @@ function plMenuClose(focus = false) {
 
 // Pozycja: [ikona, napis, co robi, czy działa tutaj]. Czego tu nie wolno, jest widoczne, ale wyszarzone.
 function plMenuItems(index, picked) {
-  if (picked.length > 1) return [["copy", "copy", () => plCopy(picked), true], ["folder-input", "move", () => plMove(picked), plState.writable]];
+  if (picked.length > 1) return [["copy", "copy", () => plCopy(picked), true], ["folder-input", "move", () => plMove(picked), plState.writable], ["trash", "delete", () => plDelete(picked), plState.writable]];
   const item = plState.items[index], can = plState.writable, clip = Boolean(plState.clip) && can;
   if (!item) return [
     ["file-plus", "new_file", () => plNewFile(), can],
     ["folder-plus", "new_folder", () => plNewFolder(), can],
+    ...(plState.sharing ? [["share", "share_this", () => plShare(plState.rel, plState.rel.split("/").pop() || (plState.folder.own ? t("mods.pliki.my_folder") : plState.folder.name)), true]] : []),
     ["clipboard-paste", "paste", () => plPaste(plState.rel), clip],
+    ...(can ? [["trash", "trash", () => plTrash(), true]] : []),
     ["refresh-cw", "refresh", async () => { if (await plMayLeave()) plStart(); }, true]
   ];
   const edit = plCanEdit(item);
@@ -28,7 +30,9 @@ function plMenuItems(index, picked) {
     ["copy", "copy", () => plCopy([item]), true],
     ...(item.dir ? [["clipboard-paste", "paste", () => plPaste(plJoin(plState.rel, item.name)), clip]] : []),
     ["folder-input", "move", () => plMove([item]), can],
-    ...(item.dir ? [] : [["download", "download", () => document.querySelectorAll(".pl-item")[index].querySelector(".pl-get").click(), true]])
+    ...(item.dir && plState.sharing ? [["share", "share", () => plShare(plJoin(plState.rel, item.name), item.name), true]] : []),
+    ...(item.dir ? [] : [["download", "download", () => document.querySelectorAll(".pl-item")[index].querySelector(".pl-get").click(), true]]),
+    ["trash", "delete", () => plDelete([item]), can]
   ];
 }
 

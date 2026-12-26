@@ -1,8 +1,8 @@
-// pliki-edycja.js — moduł „Pliki”: edycja plików TEKSTOWYCH (próba, Darek 25.12.2026).
+// pliki-edycja.js — moduł „Pliki”: edycja plików TEKSTOWYCH (Darek 25.12.2026).
 // Zapis jest możliwy w dwóch miejscach z compose: PLIKI_EDYCJA (np. /mnt/data/proba-edycji, tylko superadmin) i PLIKI_UZYTKOWNICY
 // (każdy w swoim folderze <login>, superadmin we wszystkich). Reszta dysków jest podpięta do kontenera z „ro”, więc drugiej drogi nie ma.
 // Kopiować można z każdego folderu, który osoba widzi (pliki-prawa.js).
-// Przed każdym zapisem poprzednia treść trafia do <folder z zapisem>/.if-wersje/ (ostatnie 20 na plik). Osobnego usuwania nie ma.
+// Przed każdym zapisem poprzednia treść trafia do <folder z zapisem>/.if-wersje/ (ostatnie 20 na plik). Usunięte rzeczy idą do kosza (pliki-kosz.js).
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
@@ -56,7 +56,7 @@ function decode(data, guess) {
   return { text, ...form, exact: Boolean(encoding) && Boolean(encode(text, form)?.equals(data)) };
 }
 
-module.exports = function registerEdycja(app, { requireUser, on, route, resolve, openFile, blocked, inside, limited, toUtf8, MNT, usersRoot, PlikiError, notFound }) {
+module.exports = function registerEdycja(app, { requireUser, on, route, resolve, openFile, blocked, inside, limited, toUtf8, MNT, usersRoot, PlikiError, notFound, shared }) {
   const setting = String(process.env.PLIKI_EDYCJA || "");
   const ROOT = setting.startsWith("/mnt/") && path.normalize(setting) === setting && !setting.endsWith("/") ? setting.replace(/^\/mnt/, MNT) : "";
   // Folder z zapisem, w którym leży target: próbny albo <login> w folderach użytkowników. Pusto = tylko do czytania.
@@ -67,6 +67,8 @@ module.exports = function registerEdycja(app, { requireUser, on, route, resolve,
     return "";
   }
   const canWrite = (who, target) => Boolean(who && rootOf(target)) && (who.admin || Boolean(who.home && inside(target, who.home)));
+  // Udział Samby pamięta ścieżkę: po zmianie nazwy albo miejsca przestałby działać.
+  const notShared = (target) => { if (shared(target)) throw new PlikiError(409, "files_shared", "Ten folder jest udostępniony. Najpierw przestań go udostępniać."); };
   const readOnly = () => new PlikiError(403, "files_readonly", "Ten folder jest tylko do czytania.");
 
   // Jeden zapis naraz: dwa okna nie wejdą sobie w środek pracy.
@@ -235,6 +237,8 @@ module.exports = function registerEdycja(app, { requireUser, on, route, resolve,
     return { target, base, dir: path.dirname(target), name: path.basename(target) };
   }
 
+  require("./pliki-kosz.js")(app, { requireUser, on, route, resolve, place, canWrite, rootOf, withDir, inTurn, moveItem, moveVersions, versionsOf, freeName, notShared, inside, failed, readOnly, notFound, text, VERSIONS_DIR });
+
   app.get("/api/pliki/tekst", requireUser, on, route(async (req, res) => {
     const { target } = await place(req.kto, req.query);
     const { data } = await read(target);
@@ -300,6 +304,7 @@ module.exports = function registerEdycja(app, { requireUser, on, route, resolve,
     if (!canWrite(req.kto, target) || target === rootOf(target) || !canWrite(req.kto, to)) throw readOnly();
     if (rootOf(target) !== rootOf(to)) throw new PlikiError(409, "files_other_root", "Między tymi folderami użyj „Kopiuj” i „Wklej”.");
     if (inside(to, target)) throw new PlikiError(409, "files_into_itself", "Folderu nie da się włożyć do niego samego.");
+    notShared(target);
     if (to !== dir) await inTurn(() => withDir(req.kto, dir, (from) => withDir(req.kto, to, (d) => moveItem(from, name, d, name)))).catch((error) => { throw failed(error); });
     res.json({ ok: true, name });
   }));
@@ -323,6 +328,7 @@ module.exports = function registerEdycja(app, { requireUser, on, route, resolve,
     const { target, dir, name } = await place(req.kto, req.body || {});
     if (!canWrite(req.kto, target) || target === rootOf(target)) throw readOnly();
     const next = checkName(req.body.name);
+    if (next !== name) notShared(target);
     await inTurn(() => withDir(req.kto, dir, async (d) => {
       if (next !== name) await moveItem(d, name, d, next);
     })).catch((error) => { throw failed(error); });

@@ -5,6 +5,52 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.8.0 — 2026-12-26
+
+Duża zmiana całości: pliki serwera obsługują IF-Pliki, a Dockge i FileBrowser Quantum odchodzą z paczki.
+
+**Nowe**
+
+- **IF-Pliki** (po angielsku IF-Files) — nowa nazwa dodatku IF-Browser; w menu strony po prostu **Pliki** (Files).
+- **Podgląd plików w stronie.** File Viewer jest w obrazie strony i działa spod jej adresu (`/viewer/`), bez osobnego kontenera i portu 5003:
+  dokumenty, PDF, zdjęcia, modele 3D, rysunki, archiwa, książki EPUB. Działa w zamkniętej ramce, więc otwierany plik nie widzi strony ani logowania.
+  Obraz strony jest większy o około 340 MB.
+- **Filmy i muzyka** w odtwarzaczu Plyr: grają od razu, bez pobierania całego pliku; przewijanie, prędkość, pełny ekran, napisy `.srt` i `.vtt`
+  z tego samego folderu.
+- **„Usuń” i kosz.** „Usuń” w menu i klawisz Delete przenoszą do kosza; „Kosz” w menu pustego miejsca i pod plusem: przywróć, usuń na stałe, opróżnij.
+  Kosz nie opróżnia się sam.
+- **„Udostępnij”** w menu folderu. **Dom** — folder widzą wszyscy domownicy, na swoje konto albo na wspólne konto `dom`.
+  **Prywatny** — otwiera go właściciel na swoje konto w Windowsie, inni go nie widzą. Superadmin ma dostęp do wszystkich. To zwykłe udziały
+  Samby, widać je też w Cockpit → File Sharing. Hasło konta `dom`: Zaplecze → Konfiguracje → IF-Pliki → Udostępnianie.
+- **Instalator aplikacji sam pobiera i uruchamia aplikację.** Na końcu „Otwórz aplikację”; przy błędzie powód, „Spróbuj ponownie” i odnośnik
+  do Docker Compose. Pasek postępu wraca po odświeżeniu strony. „Cofnij” w aktualizacjach od razu uruchamia poprzednią wersję.
+- **Udziały sieciowe z innych urządzeń** — „Podłącz”, „Odłącz” i „Podłącz ponownie” w Samba i sieć lokalna oraz w IF-Pliki → Udostępnianie.
+  Podłączony udział wybiera się w IF-Pliki → Foldery; po restarcie serwera wraca sam.
+
+**Zmienione**
+
+- **Logowanie:** login i hasło obowiązują 12 godzin, także po odświeżeniu i po nowej wersji strony. Superadminowi zalogowanie otwiera też Zaplecze,
+  a po czasie bezczynności z Ustawień ogólnych wraca się do niego własnym PIN-em. PIN administratora działa nadal.
+- **Stosy aplikacji** otwierają się w Cockpit → Docker Compose (Centrum Alertów, Aplikacje, Informator).
+- **Dyski:** nazwy i kolory dysków leżą teraz w ustawieniach strony (`config/dyski.json`), więc obejmuje je kopia zapasowa. Spis z panelu Quantum
+  przenosi się sam. Nowy dysk nie dostanie koloru zapamiętanego dla innego, chwilowo odłączonego.
+- **Powiadomienia → Administracyjne:** ostrzeżenie o odłączonym dysku pojawia się tylko wtedy, gdy korzysta z niego IF-Pliki.
+- **Program serwera:** instalacja nie zatrzymuje się już na Dockerze tam, gdzie adresy DNS podaje systemd-resolved (np. gotowe obrazy Debiana
+  w hostingu). Seria szybkich zleceń ze strony nie zatrzymuje już zadania na serwerze.
+- Gdy zadanie na serwerze jest starsze niż strona, strona mówi, co zrobić (`sudo if-server` → Upgrade), zamiast czekać bez końca.
+
+**Usunięte**
+
+- **Dockge** — `if-server` już go nie instaluje. **FileBrowser Quantum** — nieinstalowany od 0.7.15; teraz znika też panel Quantum w Zapleczu:
+  źródła, linki Quantum i ich zamiana w udział, użytkownicy i hasło Quantum. Tam, gdzie Dockge albo Quantum działają, `if-server` ich nie usuwa.
+- Wtyczka Cockpita **Identities** (45Drives): na Debianie 13 jej historia logowań nie działa (brak programu `lastb`). Konta są w Cockpicie („Konta”),
+  hasła Samby w File Sharing. Tam, gdzie wtyczka już jest, zostaje.
+- Osobny kontener File Viewer (port 5003), strona pokazowa autora i nieużywane ikony.
+
+**Po aktualizacji strony** trzeba też zaktualizować serwer: `sudo if-server` → Upgrade (nowe zadanie `if-aplikacje`).
+
+---
+
 ## v0.7.15 — 2026-12-26
 
 - **Program serwera (`if-server`):** nie instaluje już FileBrowser Quantum. Tam, gdzie Quantum działa, zostaje bez zmian, a zakładka

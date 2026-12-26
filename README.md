@@ -2,18 +2,19 @@
 
 [Polski](README.pl.md) · **English**
 
-A home server on Debian 13 for non-technical people: **the `if-server` program,
-Dockge and the IF-startpage start page — one whole, installed together and correctly.**
+A home server on Debian 13 for non-technical people: **the `if-server` program
+and the IF-startpage start page — one whole, installed together and correctly.**
 Part of the **IdeaForge** package.
 
 **Main apps installed in the package:** the IF-startpage start page with all its add-ons,
-and Dockge. FileBrowser Quantum is no longer installed (it was in the package from 0.7.9 to 0.7.13); where it runs, it stays unchanged.
+including IF-Files (the server's files in the browser, with preview). Since 0.8.0 the package installs neither Dockge nor FileBrowser
+Quantum; where they already run, `if-server` does not remove them. App stacks are managed in Cockpit (Docker Compose).
 
 - `if-server` — a program that stays on the server (`sudo if-server`): it installs, completes
   and updates all components (similar to KIAUH for Klipper).
 - [`strona/`](strona/) — the server's start page in the browser (`http://<server-address>`),
   with a PIN-protected Admin panel, server status, alerts and notifications, updates, an app installer,
-  backup, Configurations (Quantum, Samba and local network) and modules switched on their tiles
+  backup, Configurations (IF-Files, Samba and local network) and modules switched on their tiles
   (Server kiosk, Port tester, Translator, Quick notes).
 
 **Languages:** the `if-server` program speaks English or Polish (chosen on the first screen).
@@ -36,22 +37,19 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
   (`install-myhome.sh`) is recognized without reinstalling anything.
 - **Backup and restore** — following the settings on the start page (disk, how often,
   how many copies); later copies take only the changes; restore all apps or just one.
-  Since 0.7.11 also personal files from Quantum and the names of disks and shares.
+  Since 0.7.11 also personal files (`~/pliki`) and the names of disks and shares.
   Since 0.7.12 it checks free space before and during a backup, has “Stop backup” and “Clean up” buttons, and does not copy files from
   network shares. **Important:** a new full backup deletes earlier backups of single apps; download one you need to another place.
-- **IF-Browser and users** (since 0.7.12, a module you switch on) — the server's files on the start page: preview, text editor, copying
-  and moving. A household member logs in with a Samba account; the administrator approves it and picks the folders it can see.
+- **IF-Files and users** (since 0.7.12, a module you switch on) — the server's files on the start page: document preview, video and music,
+  text editor, copying, moving, a bin and sharing a folder at home (Samba). A household member logs in with a Samba account; the administrator approves it and picks the folders it can see.
 - **Apps** — an installer (the compose file from the app's repository, adjusted to the server:
-  data in `app-data`, a fixed version, free ports) and one-click updates: a copy, the new version,
+  data in `app-data`, a fixed version, free ports; since 0.8.0 it also downloads and starts the app) and one-click updates: a copy, the new version,
   a check, and if something goes wrong, a return to the previous version together with its data.
-- **Configurations** (since 0.7.4) — Quantum (if you have FileBrowser Quantum installed): start folder, disks, Quantum links
-  and turning them into a permanent Samba share, network shares from other devices (since 0.7.11 they reconnect by themselves);
-  since 0.7.11 Word, Excel and PowerPoint documents open in the browser (File Viewer; needs Quantum 2.2, currently a beta);
-  Samba and local network: this server's Samba accounts and shares, network devices and a Circle of home servers.
+- **Configurations** (since 0.7.4) — IF-Files: folders, users and sharing; Samba and local network: this server's Samba accounts
+  and shares, network devices, a Circle of home servers and network shares from them (Connect / Disconnect; they come back after a restart).
 - **Notifications** (since 0.7.5) — a paper plane next to the bell with the number of notifications; in the Admin
-  panel Mail and Administrative tabs (new Quantum links, new Samba shares), a counter with manual or automatic reset.
-  Since 0.7.9 also server messages, e.g. the Quantum first login details after installation (important — in red).
-  Since 0.7.11 warnings about disconnected disks and shares, and active Quantum links with their expiry date.
+  panel Mail and Administrative tabs (new Samba shares, server messages), a counter with manual or automatic reset.
+  Since 0.7.11 warnings about disconnected disks and shares.
 - **Server always at hand** — the server does not sleep, and since 0.7.10 neither does the Wi-Fi card
   (when the server connects over Wi-Fi, Server status suggests a cable: faster and more reliable).
 - **Root account password** — optional, for emergency mode (when installing Debian we leave
@@ -67,20 +65,19 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
 | Printing and scanning | CUPS (server or client), sane-utils |
 | Docker | Docker from the official repository, Docker Compose |
 | Server folders | `~/docker/app`, `~/docker/app-data` and working folders |
-| Dockge | Docker Compose stack manager (port 5001) |
 | Samba | file sharing on the home network; smbclient and cifs-utils (shares from other devices) |
-| Cockpit and plugins | server panel (port 9090), disk modules, sosreport, 45Drives (Navigator, File Sharing, Identities), Explorer, Docker Manager, Docker Compose (since 0.7.13), CTOP |
+| Cockpit and plugins | server panel (port 9090), disk modules, sosreport, 45Drives (Navigator, File Sharing), Explorer, Docker Manager, Docker Compose (since 0.7.13), CTOP |
 | Charts in Cockpit | PCP — load history |
 | Unneeded services off | colord, nfs-blkmap |
 | Tools for IF-startpage | ShellCheck, the Debian update list for the start page (daily and right after every update) |
 | Backup | the `if-backup` task: copies and restore following the settings on the page (Zaplecze → Kopia zapasowa), schedule |
-| App installer | the `if-aplikacje` task: sets up an app prepared on the page (Zaplecze → Aplikacje → Instalator) — folders with user rights, compose check; Quantum and Samba changes from Configurations |
-| IF-startpage (start page) | server panel in the browser (`http://<server-address>`), the `if-startpage` stack in Dockge; Upgrade updates a page older than the one released with the server |
+| App installer | the `if-aplikacje` task: sets up an app prepared on the page (Zaplecze → Aplikacje → Instalator) — folders with user rights, compose check, download and start; Samba shares and network shares from Configurations |
+| IF-startpage (start page) | server panel in the browser (`http://<server-address>`), the `if-startpage` stack (`~/docker/app/if-startpage`); Upgrade updates a page older than the one released with the server |
 
 The 45Drives and Docker Manager plugins come from outside the Debian repositories (45Drives — a
 `curl | bash` script run as root, Docker Manager — a repository without signature checking).
 The Docker Compose plugin ([cockpit-compose](https://github.com/RXTX4816/cockpit-compose), AGPL-3.0) is a package from its author's
-GitHub in a fixed version, with a checksum check. It shows the same stacks in Cockpit as Dockge; Dockge stays.
+GitHub in a fixed version, with a checksum check. It manages the stacks from `~/docker/app` in Cockpit.
 
 ## Installation
 
@@ -110,6 +107,8 @@ Change the language: menu → Język / Language. Start page: `http://<server-add
 | 0.6.0: update from 0.5.0 with `sudo if-server` → Upgrade; start page in English — backup, app installer, °F, Translator | Dell Wyse | 3 of 3 updated, 15 of 15, all checks passed |
 | 0.7.9: start page in a browser (computer and phone) — PIN login, module installation, sorting, widgets | test server | no errors |
 | 0.7.9: clean Debian 13 installation of all components, with FileBrowser Quantum | Lenovo ThinkCentre | 16 of 16 in two runs (an image download failed once; running Upgrade again finished the job) |
+| 0.8.0: clean Debian 13 installation and restart; app installer | virtual machine | 14 of 14, everything comes back after the restart, an app installed and started |
+| 0.8.0: update from 0.7.15 (with Dockge) via “What is new” → Upgrade, in English | virtual machine | 2 of 2 updated, Dockge and the page settings untouched |
 
 ## Project history
 

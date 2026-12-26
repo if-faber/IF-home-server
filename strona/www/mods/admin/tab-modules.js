@@ -40,7 +40,7 @@ const MODULES_REGISTRY = [
     // Pliki (Darek 25.12.2026): własny przycisk w menu strony i zawsze za PIN-em, więc bez „PIN” i „+menu”.
     id: "pliki",
     icon: "folder-open",
-    name: "IF-Browser",
+    name: "IF-Pliki",
     desc: "Przeglądanie wybranych folderów z dysków i udziałów. Zmiany tylko w folderze do edycji.",
     settingKey: "filesEnabled",
     isOff: () => !state.settings?.filesEnabled,

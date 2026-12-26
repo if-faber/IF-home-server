@@ -12,7 +12,7 @@ const state = {
 
 window.state = state;
 
-const TAB_IDS = ["helper", "alerts", "notifications", "live", "homepage", "modules", "widgets", "language", "notes", "pliki", "apps", "backup", "configs", "if-browser", "siec", "users", "admin-theme"];
+const TAB_IDS = ["helper", "alerts", "notifications", "live", "homepage", "modules", "widgets", "language", "notes", "pliki", "apps", "backup", "configs", "if-pliki", "siec", "users", "admin-theme"];
 
 // Zakładki-moduły dostępne wyłącznie przez hub "Moduły" (tab-modules.js) —
 // nie mają własnego przycisku w sidebarze, więc podświetlają przycisk "tab-modules".
@@ -69,8 +69,8 @@ function switchTab(tabId) {
   state.activeTab = tabId;
   sessionStorage.setItem("homedash.admin.activeTab", tabId);
 
-  // Strony konfiguracji aplikacji (IF-Browser…) podświetlają w menu „Konfiguracje”.
-  const CONFIG_SUBTAB_IDS = ["if-browser", "siec"];
+  // Strony konfiguracji aplikacji (IF-Pliki…) podświetlają w menu „Konfiguracje”.
+  const CONFIG_SUBTAB_IDS = ["if-pliki", "siec"];
   const activeNavId = MODULE_SUBTAB_IDS.includes(tabId) ? "modules" : CONFIG_SUBTAB_IDS.includes(tabId) ? "configs" : tabId;
   TAB_IDS.forEach((id) => {
     const btn = document.querySelector(`#tab-${id}`);
@@ -159,8 +159,8 @@ function switchTab(tabId) {
     setTabTitle("sliders-horizontal", t("admin.sidebar.title_configs"));
     content.innerHTML = renderConfigsTab();
     bindConfigsTabEvents();
-  } else if (tabId === "if-browser") {
-    // Konfiguracje → kafelek IF-Browser: foldery i udostępnianie (mods/pliki), w miejscu dawnego panelu Quantum.
+  } else if (tabId === "if-pliki") {
+    // Konfiguracje → kafelek IF-Pliki: foldery i udostępnianie (mods/pliki), w miejscu dawnego panelu Quantum.
     setTabTitle("folder-open", t("mods.pliki.title"));
     content.innerHTML = renderPlikiTab(true);
     bindPlikiTabEvents(true);
@@ -286,6 +286,7 @@ function init() {
 
   // Zamek czasowy (Ustawienia ogólne): po braku aktywności — wylogowanie i okienko PIN.
   initIdleLock((minutes) => {
+    if (state.userMode) { leaveUserMode(); fetch("/api/admin/logout", { method: "POST", keepalive: true }).catch(() => {}); }
     document.querySelector("#adminDashboard").style.display = "none";
     showPinDialog();
     showToast(t("admin.messages.idle_logged_out", { minutes }));

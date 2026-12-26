@@ -573,7 +573,7 @@ function renderNavigation() {
 
   // Moduł „Pliki” (Darek 25.12.2026: „Jedna zakładka otwierałaby widok pliki”) — własny przycisk w menu, osobna strona mods/pliki.
   if (dashboardConfig.filesEnabled) {
-    const button = lollipopButton({ icon: "folder-open", label: t("mods.pliki.title"), active: false });
+    const button = lollipopButton({ icon: "folder-open", label: t("mods.pliki.menu"), active: false });
     button.addEventListener("click", () => { window.location.href = "./mods/pliki/"; });
     nav.appendChild(button);
   }
@@ -1897,7 +1897,7 @@ function openInformator() {
         </ul>
         <h3>${T("h_outside")}</h3>
         <ul>
-          <li><a href="http://${host}:5001" target="_blank" rel="noopener"><strong>Dockge</strong></a> ${T("dockge_text")}</li>
+          <li><a href="https://${host}:9090/cockpit-compose" target="_blank" rel="noopener"><strong>Docker Compose</strong></a> ${T("compose_text")}</li>
           <li><a href="https://${host}:9090" target="_blank" rel="noopener"><strong>Cockpit</strong></a> ${T("cockpit_text")}</li>
           <li><strong>${T("terminal_name")}</strong> ${T("terminal_text").replace("{command}", "<code>sudo if-server</code>")}</li>
         </ul>

@@ -1,24 +1,25 @@
-// pliki.js — moduł „Pliki” (próba, Darek 25.12.2026): przeglądanie plików z dysków i udziałów.
-// Pokazuje wyłącznie foldery wybrane w Zaplecze → Moduły → Pliki (na początku żaden). Kto jest zalogowany, decyduje o prawach (pliki-prawa.js).
+// pliki.js — IF-Pliki (Darek 25.12.2026): pliki z dysków i udziałów według praw zalogowanej osoby.
+// Pokazuje wyłącznie foldery wybrane w Zaplecze → Konfiguracje → IF-Pliki (na początku żaden). Kto jest zalogowany, decyduje o prawach (pliki-prawa.js).
 // Ustawienia modułu w Zapleczu i Dziennik wymagają PIN-u administratora.
-// Dokument otwiera File Viewer (port 5003): dostaje adres z losowym numerem ważnym godzinę, na jeden plik.
-// Dyski są podpięte do kontenera z „ro”. Zapis (folder próbny i foldery użytkowników): pliki-edycja.js.
+// Podgląd (pliki-podglad.js) dostaje adres z losowym numerem ważnym godzinę (film i muzyka 12 godzin), na jeden plik.
+// Dyski są podpięte do kontenera z „ro”. Zapis (foldery użytkowników): pliki-edycja.js.
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const { execFile } = require("child_process");
 
 const MNT = process.env.HOST_MNT_DIR || "/host/mnt";
 const MAX_ITEMS = 5000;                       // tyle pozycji folderu najwyżej
 const MAX_FOLDERS = 40;
 const TIMEOUT_MS = 8000;                      // wyłączone urządzenie w sieci nie zatrzymuje strony
 const TICKET_MS = 60 * 60 * 1000;
+const MEDIA_TICKET_MS = 12 * TICKET_MS;       // film dociąga kolejne kawałki przez cały czas oglądania
 const TEXT_MAX = 10 * 1024 * 1024;            // większe pliki tekstowe idą bez poprawiania polskich liter
-const VIEWER_PORT = 5003;
 const TEXT_EXT = new Set("txt log csv tsv md markdown ini conf cfg nfo srt sub gcode nc".split(" "));
 // Tych końcówek File Viewer nie zna, a to zwykły tekst (np. printer.cfg z Klippera) — w adresie dla niego dopisujemy znaną.
 const VIEW_AS = { cfg: "ini", conf: "ini", nfo: "txt" };
 const MEDIA_TYPES = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp",
-  avif: "image/avif", bmp: "image/bmp", mp4: "video/mp4", webm: "video/webm", mp3: "audio/mpeg", ogg: "audio/ogg", oga: "audio/ogg",
+  avif: "image/avif", bmp: "image/bmp", mp4: "video/mp4", m4v: "video/mp4", mov: "video/mp4", webm: "video/webm", mp3: "audio/mpeg", ogg: "audio/ogg", oga: "audio/ogg",
   opus: "audio/ogg", wav: "audio/wav", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac" };
 
 const THUMB_MAX = 2 * 1024 * 1024;            // bez ffmpeg: do tylu obrazek idzie w całości, zmniejsza go przeglądarka
@@ -62,7 +63,7 @@ function mountOf(target, mounts = mountPoints()) {
   return best;
 }
 
-// Czego nie pokazujemy nikomu: pliki ukryte, kopie zapasowe (są w nich hasła aplikacji), osobiste foldery z Quantum (<dysk>/pliki).
+// Czego nie pokazujemy nikomu: pliki ukryte, kopie zapasowe (są w nich hasła aplikacji), foldery osobiste (<dysk>/pliki).
 // Folder użytkownika (PLIKI_UZYTKOWNICY/<login>) widzi tylko on i superadmin; bez „who” (wybór folderów w Zapleczu) nikt.
 function blockedFor(who, target, mounts, usersRoot) {
   const mount = mountOf(target, mounts);
@@ -77,7 +78,7 @@ function blockedFor(who, target, mounts, usersRoot) {
 const toHost = (target) => target.replace(MNT, "/mnt");
 const inside = (target, base) => target === base || target.startsWith(`${base}/`);
 
-module.exports = function registerPliki(app, { configDir, hostAppsDir, requirePin, apiError, settings, who: loginOf, accounts, profile }) {
+module.exports = function registerPliki(app, { configDir, disks, requirePin, apiError, settings, who: loginOf, accounts, profile, samba }) {
   const rights = require("./pliki-prawa.js")({ configDir, MNT, login: loginOf });
   const blocked = (target, mounts, who = null) => blockedFor(who, target, mounts, rights.rootOf(target));
   const FILE = path.join(configDir, "pliki.json");
@@ -103,12 +104,8 @@ module.exports = function registerPliki(app, { configDir, hostAppsDir, requirePi
     fs.renameSync(tmp, FILE);
   }
 
-  function quantum() {
-    try { return JSON.parse(fs.readFileSync(path.join(hostAppsDir, "quantum", "if-quantum.json"), "utf8")) || {}; } catch { return {}; }
-  }
-
-  // Nazwa, kolor i rodzaj dysku takie same jak w panelu bocznym Quantum; dysku spoza Quantum — nazwa folderu, bez koloru.
-  function diskInfo(hostPath, mounts, q = quantum()) {
+  // Nazwa, kolor i rodzaj dysku ze spisu dysków serwera (dyski.json); dysku spoza spisu — nazwa folderu, bez koloru.
+  function diskInfo(hostPath, mounts, q = disks()) {
     const list = (Array.isArray(q.dyski) ? q.dyski : []).filter((d) => typeof d?.sciezka === "string" && inside(hostPath, d.sciezka));
     const disk = list.sort((a, b) => b.sciezka.length - a.sciezka.length)[0];
     const mount = mountOf(hostPath.replace(/^\/mnt/, MNT), mounts);
@@ -210,6 +207,7 @@ module.exports = function registerPliki(app, { configDir, hostAppsDir, requirePi
   }
 
   const thumbs = require("./pliki-miniaturki.js")({ limited });
+  const viewer = require("./pliki-podglad.js")(app, { settings });
 
   // Dziennik musi stać przed trasami — widzi każdą operację i jej wynik.
   const log = require("./pliki-dziennik.js")({ configDir, who: loginOf, folderPath: (id, req) => {
@@ -218,18 +216,19 @@ module.exports = function registerPliki(app, { configDir, hostAppsDir, requirePi
     return [...(who ? foldersOf(who) : []), ...folders()].find((f) => f.id === id)?.sciezka || "";
   } });
   app.use("/api/pliki", log.watch);
-  const edit = require("./pliki-edycja.js")(app, { requireUser, on, route, resolve, openFile, blocked, inside, limited, toUtf8, MNT, usersRoot: rights.rootOf, PlikiError, notFound });
+  const edit = require("./pliki-edycja.js")(app, { requireUser, on, route, resolve, openFile, blocked, inside, limited, toUtf8, MNT, usersRoot: rights.rootOf, PlikiError, notFound, shared: (target) => shares.within(target) });
+  const shares = require("./pliki-udzialy.js")(app, { requireUser, on, route, resolve, inside, toHost, rights, samba, PlikiError });
 
   app.get("/api/pliki/dziennik", requirePin, route(async (req, res) => {
     res.json({ items: log.list(String(req.query.filtr || "")).slice(0, 200) });
   }));
 
   app.get("/api/pliki", requireUser, on, route(async (req, res) => {
-    const mounts = mountPoints(), q = quantum(), who = req.kto, home = rights.ensureHome(who, mounts);
+    const mounts = mountPoints(), q = disks(), who = req.kto, home = rights.ensureHome(who, mounts);
     const list = foldersOf(who).filter((f) => !f.own || home).map((f) => ({ id: f.id, name: path.basename(f.sciezka), path: f.sciezka,
       ...diskInfo(f.own || f.users ? path.posix.join(f.sciezka, f.own ? "../.." : "..") : f.sciezka, mounts, q),   // podpis: dysk, nie „pliki”
       own: f.own === true, users: f.users === true, connected: Boolean(mountOf(f.sciezka.replace(/^\/mnt/, MNT), mounts)) }));
-    res.json({ login: who.login, admin: who.admin, folders: list, viewer: Boolean(q.podglad), thumbs: thumbs.ready });
+    res.json({ login: who.login, admin: who.admin, folders: list, thumbs: thumbs.ready });
   }));
 
   app.get("/api/pliki/lista", requireUser, on, route(async (req, res) => {
@@ -249,11 +248,12 @@ module.exports = function registerPliki(app, { configDir, hostAppsDir, requirePi
       for (let i = 0; i < part.length; i += 64) {
         items.push(...await Promise.all(part.slice(i, i + 64).map(async (e) => {
           const s = await fs.promises.lstat(path.join(target, e.name)).catch(() => null);
-          return { name: e.name, dir: e.isDirectory(), size: e.isFile() && s ? s.size : null, time: s ? Math.round(s.mtimeMs) : null };
+          const share = e.isDirectory() ? shares.kind(req.kto, path.join(target, e.name)) : "";
+          return { name: e.name, dir: e.isDirectory(), ...(share ? { share } : {}), size: e.isFile() && s ? s.size : null, time: s ? Math.round(s.mtimeMs) : null };
         })));
       }
     })());
-    res.json({ items, more: shown.length - part.length, writable: edit.canWrite(req.kto, target) });
+    res.json({ items, more: shown.length - part.length, sharing: shares.may(req.kto, target), writable: edit.canWrite(req.kto, target) });
   }));
 
   app.get("/api/pliki/pobierz", requireUser, on, route(async (req, res) => {
@@ -290,19 +290,20 @@ module.exports = function registerPliki(app, { configDir, hostAppsDir, requirePi
 
   app.post("/api/pliki/otworz", requireUser, on, route(async (req, res) => {
     const folder = String(req.body?.f || ""), rel = String(req.body?.p || "");
-    if (!quantum().podglad) throw new PlikiError(409, "files_no_viewer", "File Viewer nie jest podłączony.");
+    if (!viewer.ready()) throw new PlikiError(409, "files_no_viewer", "Na serwerze brakuje programu podglądu.");
     const file = await openFile(req.kto, folder, rel);
     await file.handle.close();
     const now = Date.now();
     for (const [key, ticket] of tickets) if (ticket.until < now) tickets.delete(key);
     while (tickets.size >= 500) tickets.delete(tickets.keys().next().value);
+    const media = /^(video|audio)\//.exec(MEDIA_TYPES[ext(file.name)] || "")?.[1] || "";
     const number = crypto.randomBytes(24).toString("hex");
-    tickets.set(number, { login: req.kto.login, folder, rel, until: now + TICKET_MS });
+    tickets.set(number, { login: req.kto.login, folder, rel, until: now + (media ? MEDIA_TICKET_MS : TICKET_MS) });
     const known = VIEW_AS[ext(file.name)];
-    res.json({ path: `/pliki-podglad/${number}/${encodeURIComponent(known ? `${file.name}.${known}` : file.name)}`, port: VIEWER_PORT, name: file.name });
+    res.json({ path: `/pliki-podglad/${number}/${encodeURIComponent(known ? `${file.name}.${known}` : file.name)}`, media });
   }));
 
-  // Plik dla File Viewera. To jedyny adres strony z zezwoleniem dla obcego adresu (CORS): File Viewer stoi na innym porcie.
+  // Plik dla File Viewera. To jedyny adres strony z zezwoleniem dla obcego adresu (CORS): podgląd działa w zamkniętej ramce, która jest dla przeglądarki obcym adresem.
   // Bez logowania, bo pilnuje go losowy numer (192 bity); prawa osoby, która go dostała, są sprawdzane jeszcze raz. Otwarty wprost w przeglądarce niczego nie uruchomi (sandbox, pobieranie).
   app.all("/pliki-podglad/:number/:name", route(async (req, res) => {
     res.set("Access-Control-Allow-Origin", "*").set("Access-Control-Allow-Headers", "Range").set("Cross-Origin-Resource-Policy", "cross-origin")
@@ -325,7 +326,7 @@ module.exports = function registerPliki(app, { configDir, hostAppsDir, requirePi
 
   // ─── Zaplecze → Moduły → Pliki: wybór folderów ───
   app.get("/api/pliki/wybor", requirePin, route(async (req, res) => {
-    const mounts = mountPoints(), q = quantum();
+    const mounts = mountPoints(), q = disks();
     const chosen = folders().map((f) => ({ id: f.id, path: f.sciezka, ...diskInfo(f.sciezka, mounts, q), connected: Boolean(mountOf(f.sciezka.replace(/^\/mnt/, MNT), mounts)) }));
     const at = String(req.query.p || "");
     if (!at) {
@@ -364,7 +365,7 @@ module.exports = function registerPliki(app, { configDir, hostAppsDir, requirePi
   }));
   // ─── Zaplecze → Użytkownicy: zatwierdzanie kont, rola, dysk i dostęp do folderów z listy ───
   app.get("/api/pliki/uzytkownicy", requirePin, route(async (req, res) => {
-    const users = rights.read(), mounts = mountPoints(), q = quantum(), me = rights.current(req), first = !rights.admins(users).length, names = [...new Set([...accounts(), ...Object.keys(users)])].filter(rights.validLogin).sort();
+    const users = rights.read(), mounts = mountPoints(), q = disks(), me = rights.current(req), first = !rights.admins(users).length, names = [...new Set([...accounts(), ...Object.keys(users)])].filter((login) => rights.validLogin(login) && login !== shares.HOME).sort();
     if (!first && !me?.admin) throw new PlikiError(403, "files_only_admin", "Listę użytkowników widzi tylko zalogowany superadmin.");
     res.json({ first,
       disks: await Promise.all(rights.USERS.map(async (root) => {
@@ -379,7 +380,7 @@ module.exports = function registerPliki(app, { configDir, hostAppsDir, requirePi
   app.post("/api/pliki/uzytkownicy", requirePin, route(async (req, res) => {
     const users = rights.read(), login = String(req.body?.login || ""), admins = rights.admins(users);
     if (admins.length && !rights.current(req)?.admin) throw new PlikiError(403, "files_only_admin", "Uprawnienia zmienia tylko zalogowany superadmin.");
-    if (!rights.validLogin(login) || !(accounts().includes(login) || Object.hasOwn(users, login))) throw new PlikiError(404, "files_no_user", "Nie ma takiego konta.");
+    if (!rights.validLogin(login) || login === shares.HOME || !(accounts().includes(login) || Object.hasOwn(users, login))) throw new PlikiError(404, "files_no_user", "Nie ma takiego konta.");
     const admin = req.body.admin === true, active = req.body.active !== false, known = folders().map((f) => f.id);
     if (!(admin && active) && (!admins.length || (admins.length === 1 && admins[0] === login))) throw new PlikiError(409, "files_last_admin", "Musi zostać co najmniej jeden superadmin.");
     const access = (Array.isArray(req.body.access) ? req.body.access : []).filter((id) => known.includes(id));
@@ -391,7 +392,8 @@ module.exports = function registerPliki(app, { configDir, hostAppsDir, requirePi
     if (before.place !== place && rights.homeUsed(before)) throw new PlikiError(409, "files_place_used", "W obecnym folderze użytkownika są pliki. Najpierw trzeba je przenieść.");
     if (!off && !rights.ensureHome({ login, home: path.join(root, login) }, mounts)) throw new PlikiError(500, "files_home_failed", "Nie udało się założyć folderu na tym dysku.");
     rights.write({ ...users, [login]: { rola: admin ? "superadmin" : "uzytkownik", miejsce: place, dostep: [...new Set(access)], aktywny: active } });
-    console.log(`IF-Browser: uprawnienia ${login}: ${admin ? "superadmin" : `użytkownik, folderów: ${access.length}`}${active ? "" : ", nieaktywny"}`);
+    console.log(`IF-Pliki: uprawnienia ${login}: ${admin ? "superadmin" : `użytkownik, folderów: ${access.length}`}${active ? "" : ", nieaktywny"}`);
+    shares.refresh();                         // superadmini mają dostęp do udziałów, więc lista osób może się zmienić
     res.json({ ok: true });
   }));
 
@@ -405,5 +407,20 @@ module.exports = function registerPliki(app, { configDir, hostAppsDir, requirePi
     const who = rights.person(login);
     return { admin: who.admin, state: who.state, place: who.place ? `${who.place}/${login}` : "" };
   }
-  return { notifications: log.notifications, newAccount, status };
+  // Czy dyski i udziały ze spisu są naprawdę podłączone: { <id>: "ok" | "missing" | "offline" (urządzenie nie odpowiada) }.
+  // Po odłączonym dysku zostaje pusty folder na dysku systemowym, dlatego liczy się punkt montowania.
+  async function diskHealth(list) {
+    if (!fs.existsSync(MNT)) return {};
+    const mounts = mountPoints();
+    return Object.fromEntries(await Promise.all(list.filter((d) => d.path.startsWith("/mnt/")).map(async (d) => {
+      const target = d.path.replace(/^\/mnt/, MNT);
+      if (d.net ? !mounts.has(target) : !mountOf(target, mounts)) return [d.id, "missing"];
+      if (!d.net) return [d.id, "ok"];
+      // Osobny program z limitem czasu: wyłączone urządzenie nie blokuje strony.
+      return new Promise((done) => execFile("timeout", ["4", "ls", target], { timeout: 6000, maxBuffer: 8 * 1024 * 1024 }, (error) => done([d.id, error ? "offline" : "ok"])));
+    })));
+  }
+  // Czy z tego dysku korzysta IF-Pliki (wybrany folder albo foldery osób).
+  const usesDisk = (disk) => folders().some((f) => inside(f.sciezka, disk)) || Object.keys(rights.read()).some((login) => { const { place } = rights.person(login); return place && inside(place, disk); });
+  return { notifications: log.notifications, newAccount, status, diskHealth, usesDisk };
 };

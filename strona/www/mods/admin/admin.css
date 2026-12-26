@@ -952,12 +952,6 @@ input[role="switch"]:checked + .module-switch-track { background: var(--module-o
   background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .notif-message.is-important .notif-item-icon { color: var(--danger); }
 .notif-important-tag { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 8px; color: #fff; background: #dc2626; }
-/* Udziały Quantum — aktywne linki, na fioletowo (Darek 25.12.2026). */
-.notif-item.notif-link { border-color: color-mix(in srgb, #8b5cf6 60%, transparent); background: color-mix(in srgb, #8b5cf6 12%, transparent); }
-.notif-link .notif-item-icon { color: #a78bfa; }
-.notif-link strong { display: block; margin-top: 4px; }
-.notif-link p { margin: 4px 0 0; }
-.notif-link-tag { font-size: 11px; font-weight: 800; padding: 2px 7px; border-radius: 8px; color: #fff; background: #7c3aed; }
 
 /* Sortowanie modułów przeciąganiem (Darek 13.12.2026) */
 .modules-sort-bar { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; margin: 14px 0; }
@@ -972,3 +966,12 @@ input[role="switch"]:checked + .module-switch-track { background: var(--module-o
 /* Zaplecze użytkownika: własny PIN otwiera tylko Profil (secure.js). */
 .is-user-mode .admin-nav > :not(#tab-users) { display: none; }
 #pinHelp p { margin: 0 0 8px; }
+
+/* Zakładki poziome Powiadomień: wybrana ma kreskę pod napisem. */
+.notif-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--line); overflow: visible; }  /* ogólne „nav” ma overflow auto — dawało zbędny suwak */
+.notif-tab-btn {
+  background: none; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px;
+  padding: 8px 14px; color: var(--muted); font: inherit; font-weight: 700; cursor: pointer;
+}
+.notif-tab-btn:hover { color: var(--text); }
+.notif-tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }

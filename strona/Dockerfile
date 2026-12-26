@@ -1,5 +1,10 @@
 # syntax=docker/dockerfile:1
 
+# Podgląd plików w IF-Plikach: File Viewer (Apache-2.0) bez strony pokazowej autora. Same pliki dla przeglądarki, bez osobnego kontenera.
+FROM --platform=$BUILDPLATFORM flyfishdev/file-viewer:3.4.3@sha256:ca9e59c50f71777c3ebb68b6b047971810b6024331585e4c7c76b293f9c1ea3a AS viewer
+COPY viewer /if-viewer
+RUN sh /if-viewer/przygotuj.sh /usr/share/nginx/html /if-viewer
+
 FROM node:22-bookworm-slim
 
 # Docker CLI (statyczny binary z oficjalnego obrazu) — do komunikacji z hostowym
@@ -19,6 +24,8 @@ WORKDIR /app
 COPY www-helper/package.json www-helper/package-lock.json ./www-helper/
 RUN cd www-helper && npm ci --omit=dev
 
+COPY --from=viewer /usr/share/nginx/html ./viewer
+
 # Kod aplikacji.
 COPY www ./www
 COPY www-helper ./www-helper
@@ -29,6 +36,7 @@ ENV APP_BASE_DIR=/app \
     HELPER_DIR=/app/www-helper \
     BACKUP_DIR=/app/backups \
     ICONS_DIR=/app/icons \
+    VIEWER_DIR=/app/viewer \
     PORT=3010
 
 EXPOSE 3010

@@ -2,7 +2,7 @@
 # Składnik: Samba (install-myhome.sh, krok „Samba”)
 NAZWA="Samba"
 WERSJA=2
-# 2 (10.12.2026): smbclient i cifs-utils — Quantum → Udziały sieciowe (lista i podłączanie udziałów z innych urządzeń).
+# 2 (10.12.2026): smbclient i cifs-utils — udziały sieciowe (lista i podłączanie udziałów z innych urządzeń).
 
 sprawdz() {
     pakiet_jest samba || return 1

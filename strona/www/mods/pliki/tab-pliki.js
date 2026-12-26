@@ -1,5 +1,5 @@
-// mods/pliki/tab-pliki.js — Zaplecze → Konfiguracje → IF-Browser (także z Modułów), Darek 25.12.2026. Zastąpił panel Quantum.
-// Zakładki: Foldery (włącznik i foldery widoczne w IF-Browser), Udostępnianie (tab-udostepnianie.js), Dziennik (tab-dziennik.js).
+// mods/pliki/tab-pliki.js — Zaplecze → Konfiguracje → IF-Pliki (także z Modułów), Darek 25.12.2026. Zastąpił panel Quantum.
+// Zakładki: Foldery (włącznik i foldery widoczne w IF-Plikach), Udostępnianie (tab-udostepnianie.js), Dziennik (tab-dziennik.js).
 
 const apT = (key, vars) => escapeHtml(t(`mods.pliki.${key}`, vars));
 const apError = (error) => (window.IF_I18N?.has?.(`mods.pliki.err_${error?.code}`) ? t(`mods.pliki.err_${error.code}`) : error.message);
@@ -71,7 +71,7 @@ function bindPlikiTabEvents(fromConfigs = false) {
   if (fromConfigs) bindConfigsBackLink(); else bindModulesBackLink();
   document.querySelectorAll("[data-ap-tab]").forEach((button) => button.addEventListener("click", () => {
     apTab = button.dataset.apTab;
-    switchTab(fromConfigs ? "if-browser" : "pliki");
+    switchTab(fromConfigs ? "if-pliki" : "pliki");
   }));
   if (apTab === "sharing") return auBind();
   if (apTab === "log") return alBind();

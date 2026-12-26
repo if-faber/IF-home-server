@@ -376,7 +376,7 @@ async function renderRestoreTool() {
 }
 
 // Nazwy w /mnt (Darek 25.12.2026): lista „nazwa → dysk albo udział” z kopii. Zaznaczone to, co teraz jest inaczej;
-// na nazwach stoją ustawienia Quantum, Samby i aplikacji.
+// na nazwach stoją ustawienia Samby, IF-Plików i aplikacji.
 function renderRestoreNames(copies, busy) {
   const box = document.querySelector("#restoreNames");
   if (!box) return;

@@ -1,18 +1,18 @@
 # shellcheck shell=bash disable=SC2034  # NAZWA i WERSJA czyta if-server.sh
-# Składnik: strona startowa IF-startpage — stos „if-startpage” w Dockge.
+# Składnik: strona startowa IF-startpage — stos „if-startpage”.
 #
 # Strona jest częścią tego repozytorium (folder strona/). Instalator:
 #   - nie ma strony            → stawia ją (compose ze strona/compose.yaml, PIN z pytania),
 #   - strona starsza niż porównawcza (IFSTARTPAGE_TAG) → zmienia wersję w jej compose i uruchamia,
-#   - taka sama albo nowsza    → nic nie robi (nowsze poprawki strony instaluje się w Dockge),
+#   - taka sama albo nowsza    → nic nie robi (nowsze poprawki strony zostają),
 #   - strona postawiona z niepodmienionym {user} w ścieżkach → po pytaniu przenosi ją na
 #     właściwe miejsce (stare dane i stary stos zostają w kopii, nic nie kasujemy).
 # Wersja porównawcza = najnowsza wersja strony w chwili wydania serwera (USTALENIA home-server).
 NAZWA="$(t 'IF-startpage (strona startowa)')"
 WERSJA=9
-# 9 (26.12.2026): dyski na foldery użytkowników IF-Browser (PLIKI_UZYTKOWNICY w compose strony).
+# 9 (26.12.2026): dyski na foldery użytkowników IF-Plików (PLIKI_UZYTKOWNICY w compose strony).
 
-IFSTARTPAGE_TAG="v0.7.15"
+IFSTARTPAGE_TAG="v0.8.0"
 
 ifstartpage_compose() {
     printf '%s\n' "${USER_HOME}/docker/app/if-startpage/compose.yaml"
@@ -35,7 +35,7 @@ ifstartpage_starsza() {
         && [ "$(printf '%s\n%s\n' "$obecna" "$IFSTARTPAGE_TAG" | sort -V | head -n 1)" = "$obecna" ]
 }
 
-# Ścieżki z dosłownym „{user}” (compose wklejony do Dockge bez podmiany nazwy użytkownika).
+# Ścieżki z dosłownym „{user}” (compose wklejony ręcznie bez podmiany nazwy użytkownika).
 ifstartpage_zle_sciezki() {
     docker inspect -f '{{range .Mounts}}{{.Source}} {{end}}' if-startpage 2>/dev/null | grep -qF '{user}'
 }
@@ -57,7 +57,7 @@ sprawdz() {
         printf '%s\n' "$(t 'nowa wersja strony: %s (jest %s)' "${IFSTARTPAGE_TAG}" "$(ifstartpage_wersja)")"
     fi
     if ifstartpage_bez_dyskow; then
-        printf '%s\n' "$(t 'dysk na foldery użytkowników (IF-Browser)')"
+        printf '%s\n' "$(t 'dysk na foldery użytkowników (IF-Pliki)')"
     fi
     [ "$(docker inspect -f '{{.State.Running}}' if-startpage 2>/dev/null)" = "true" ] \
         || printf '%s\n' "$(t 'działający kontener if-startpage')"
@@ -176,9 +176,9 @@ ifstartpage_dopisz_dyski() {
         [ "$dysk" != "/mnt/system" ] || wolumeny+="\\n${wciecie}- /mnt/system:/host/mnt/system:ro"
         wolumeny+="\\n${wciecie}- ${dysk}/pliki:/host/mnt${dysk#/mnt}/pliki"
     done < <(ifstartpage_dyski)
-    sed -i -e "s#^\( *\)- HOST_APPS_DIR=.*#&\n\1\# Dyski na foldery użytkowników IF-Browser (każdy także niżej, w volumes).\n\1- PLIKI_UZYTKOWNICY=${lista}#" \
+    sed -i -e "s#^\( *\)- HOST_APPS_DIR=.*#&\n\1\# Dyski na foldery użytkowników IF-Plików (każdy także niżej, w volumes).\n\1- PLIKI_UZYTKOWNICY=${lista}#" \
         -e "s#^ *- /mnt:/host/mnt.*#&${wolumeny}#" "$plik"
-    info "$(t 'Foldery użytkowników IF-Browser: %s' "$lista")"
+    info "$(t 'Foldery użytkowników IF-Plików: %s' "$lista")"
 }
 
 zainstaluj() {
@@ -226,7 +226,7 @@ zainstaluj() {
             info "$(t 'Utworzono compose.yaml dla strony startowej %s' "${IFSTARTPAGE_TAG}")"
         fi
         mkdir -p "${data}/config" "${data}/backups" "${data}/icons"
-        # Nazwa serwera jako „domena” strony startowej (odnośniki do Dockge, Cockpit, aplikacji).
+        # Nazwa serwera jako „domena” strony startowej (odnośniki do Cockpit i aplikacji).
         if [ ! -f "${data}/config/dashboard.json" ]; then
             printf '{\n  "defaultHost": "%s"\n}\n' "$(hostname -s)" > "${data}/config/dashboard.json"
         fi

@@ -512,7 +512,7 @@ run_upgrade() {
     read -ra selected <<< "${chosen//\"/}"
     [ "${#selected[@]}" -gt 0 ] || return 0
 
-    # Kolejność jak na liście (numery plików) — np. Docker przed Dockge.
+    # Kolejność jak na liście (numery plików) — np. Docker przed stroną startową.
     for line in "${lines[@]}"; do
         IFS='|' read -r file id name reason <<< "$line"
         if [[ " ${selected[*]} " == *" $id "* ]]; then

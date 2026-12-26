@@ -65,7 +65,7 @@ else
     BOLD=""; RESET=""; GREEN=""; RED=""; YELLOW=""; CYAN=""
 fi
 
-TOTAL_STEPS=11
+TOTAL_STEPS=10
 STEP_NUM=0
 
 step() {
@@ -454,9 +454,7 @@ fi
 #                      dane trwałe (wolumeny/config/bazy) -> docker/app-data/<usługa>/
 # Na razie tylko gałąź główna — poszczególne podfoldery usług (memos,
 # homeassistant, gitea...) powstaną, gdy dana usługa będzie faktycznie
-# wdrażana (przez Dockge albo ręcznie), zamiast tworzyć je z góry na zapas.
-# Wyjątek: docker/app/dockge i docker/app-data/dockge powstają już teraz,
-# w Kroku 5 — bo Dockge musi istnieć, zanim będzie mógł zarządzać resztą.
+# wdrażana, zamiast tworzyć je z góry na zapas.
 MYHOME_DIRS=(
     "docker/app"
     "docker/app-data"
@@ -480,62 +478,6 @@ chown -R "${TARGET_USER}:${TARGET_USER}" \
 
 info "Utworzono: docker/app, docker/app-data, documentation, backups, blog, creativity"
 warn "Duże biblioteki danych (zdjęcia, filmy, skany NAS) montuj poza \$HOME, np. w /mnt/ — pełny backup to archiwizacja samego \$HOME."
-
-# ---------------------------------------------------------------------------
-# Krok 5: Dockge — instalowany jako pierwszy stos, zarządza kolejnymi
-# ---------------------------------------------------------------------------
-step "Dockge"
-
-# Dockge NIE jest wyjątkiem od zasady dwufolderowej — to po prostu pierwszy
-# stos, taki sam jak każdy przyszły: plik definicji w docker/app/dockge/,
-# dane trwałe w docker/app-data/dockge/. Jedyna różnica: te dwa foldery
-# tworzymy tu ręcznie (i od razu odpalamy stos), zamiast czekać, aż powstaną
-# przez UI Dockge — bo Dockge musi już działać, żeby mógł zarządzać resztą.
-#
-# WAŻNE — mapowanie ścieżek dla Dockge musi być 1:1 (host == kontener):
-# Dockge sam działa w kontenerze i to ON uruchamia `docker compose up` dla
-# każdego stosu, ale robi to przez /var/run/docker.sock, czyli polecenia i
-# tak trafiają do dockerd na hoście. Ścieżki WZGLĘDNE w compose.yaml stosu
-# (np. ../../app-data/...) są rozwiązywane względem katalogu roboczego
-# procesu, który je uruchamia — czyli wnętrza kontenera Dockge. Jeśli
-# katalog stosów wewnątrz kontenera (DOCKGE_STACKS_DIR) nazywa się inaczej
-# niż prawdziwa ścieżka na hoście (np. /opt/stacks w kontenerze vs
-# docker/app na hoście), dockerd na hoście tworzy bind-mounty pod BŁĘDNĄ,
-# nieistniejącą ścieżką /opt/stacks/... na hoście zamiast w docker/app-data/.
-# (patrz https://github.com/louislam/dockge/discussions/146). Dlatego
-# montujemy i ustawiamy DOCKGE_STACKS_DIR na dokładnie tę samą, pełną
-# ścieżkę hosta po obu stronach dwukropka.
-mkdir -p "${USER_HOME}/docker/app/dockge" "${USER_HOME}/docker/app-data/dockge"
-
-DOCKGE_COMPOSE="${USER_HOME}/docker/app/dockge/docker-compose.yml"
-if [ ! -f "$DOCKGE_COMPOSE" ]; then
-    cat << EOF > "$DOCKGE_COMPOSE"
-services:
-  dockge:
-    image: louislam/dockge:1.5.0
-    container_name: dockge
-    restart: unless-stopped
-    ports:
-      - "5001:5001"
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ${USER_HOME}/docker/app-data/dockge:/app/data
-      - ${USER_HOME}/docker/app:${USER_HOME}/docker/app
-    environment:
-      - DOCKGE_STACKS_DIR=${USER_HOME}/docker/app
-EOF
-    info "Utworzono docker-compose.yml dla Dockge"
-else
-    # Dockge ma własny edytor YAML w UI — jeśli plik już istnieje (reinstalacja
-    # albo ręczna edycja przez usera), nie nadpisujemy go domyślną wersją.
-    info "docker-compose.yml dla Dockge już istnieje — zostawiam bez zmian (mógł być edytowany ręcznie w Dockge)"
-fi
-
-chown -R "${TARGET_USER}:${TARGET_USER}" "${USER_HOME}/docker"
-
-run "Uruchomienie Dockge" docker compose -f "${USER_HOME}/docker/app/dockge/docker-compose.yml" up -d
-
-info "Dockge będzie dostępne pod: http://<adres-serwera>:5001"
 
 # ---------------------------------------------------------------------------
 # Krok 6: Samba
@@ -578,10 +520,10 @@ run "Moduły dysków dla Cockpit (LVM, Btrfs)" apt install -y udisks2-lvm2 udisk
 
 run "Oficjalny dodatek: diagnostyka (sosreport)" apt install -y cockpit-sosreport
 
-# Wtyczki 45Drives (Navigator, File Sharing, Identities)
+# Wtyczki 45Drives (Navigator, File Sharing)
 run_sh "Repozytorium 45Drives" "curl -sSL https://repo.45drives.com/setup | bash"
 run "Aktualizacja listy pakietów" apt update
-run "Wtyczki 45Drives" apt install -y cockpit-navigator cockpit-file-sharing cockpit-identities
+run "Wtyczki 45Drives" apt install -y cockpit-navigator cockpit-file-sharing
 
 # Wtyczki z GitHub
 rm -rf /usr/share/cockpit/explorer

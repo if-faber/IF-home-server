@@ -1,5 +1,8 @@
 [Unit]
 Description=IF-home-server: Instalator aplikacji (obsługa zleceń ze strony startowej)
+# Kilka szybkich zleceń ze strony to nie awaria. Domyślny limit (5 na 10 s) zatrzymywał czekanie na zlecenia (26.12.2026).
+StartLimitIntervalSec=10
+StartLimitBurst=30
 
 [Service]
 Type=oneshot

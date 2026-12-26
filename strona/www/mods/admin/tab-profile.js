@@ -1,5 +1,5 @@
 // mods/admin/tab-profile.js — Zaplecze → Ustawienia → Użytkownicy (Darek 25.12.2026). Zawartość zależy od tego, kto jest zalogowany:
-// superadmin (po PIN-ie administratora) widzi listę wszystkich kont (mods/pliki/tab-uzytkownicy.js) i pod nią swój profil,
+// superadmin widzi listę wszystkich kont (mods/pliki/tab-uzytkownicy.js) i pod nią swój profil,
 // użytkownik tylko swój profil z przyciskami „Edytuj” i „Zapisz”. Logowanie: /konto.js, hasło ustawia zadanie serwera.
 
 const prState = { timer: null, busy: false, edit: false, photo: null };   // photo: null bez zmian, "" usuń, "data:…" nowe
@@ -41,7 +41,7 @@ function prSelfHtml(user) {
         <p class="settings-note">${acT("password_note")} ${acT("keep_empty")}</p>
         ${secret("now", "password_now", "current-password", 'maxlength="128"')}${secret("next", "password_new", "new-password", pass)}${secret("again", "password_repeat", "new-password", pass)}
         <h3>${acT("pin_own_title")}</h3>
-        <p class="settings-note">${acT(user.hasPin ? "pin_own_note" : "pin_own_none")} ${acT("keep_empty")}</p>
+        <p class="settings-note">${acT(user.admin ? (user.hasPin ? "pin_own_note" : "pin_own_none") : "pin_own_user")} ${acT("keep_empty")}</p>
         ${secret("pin", "pin_new", "off", pin)}${secret("pinAgain", "pin_repeat", "off", pin)}` : ""}
         <p class="form-error" role="alert" hidden></p>
         <div class="account-actions"><button type="button" class="button" data-pr-edit ${prState.edit ? "disabled" : ""}>${acT("edit")}</button><button class="button primary" ${prState.edit ? "" : "disabled"}>${acT("save")}</button></div>
@@ -58,8 +58,7 @@ function prPinForm(id) {
 
 // PIN administratora (całe Zaplecze), bez pytania o stary. Zwykły użytkownik widzi w tej zakładce tylko swój profil.
 function prPinHtml(user) {
-  if (state.userMode) return user?.admin ? `<p><button type="button" class="button" data-pr-admin>${uiIcon("users", 16)} ${acT("users_open")}</button></p>` : "";
-  if (user && !user.admin) return "";
+  if (state.userMode || (user && !user.admin)) return "";
   return `
     <section class="admin-section-card">
       <h2>${uiIcon("admin", 22)} ${acT("pin_title")}</h2>
@@ -150,7 +149,7 @@ async function prWatch() {
   let s;
   try { s = await request("/api/user/password/status"); } catch { s = null; }
   if (!box?.isConnected) return;
-  if (!s || (s.stan === "trwa" && s.rodzaj === "quantum_samba_konto_haslo")) {
+  if (!s || (s.stan === "trwa" && s.rodzaj === "samba_konto_haslo")) {
     box.innerHTML = `<p class="settings-note">${s?.serwerNieOdpowiada ? escapeHtml(t("mods.siec.job_no_answer")) : acT("password_working")}</p>`;
     prState.timer = setTimeout(prWatch, 1500);
     return;
@@ -176,7 +175,6 @@ function bindUsersTabEvents() {
   prState.photo = null;
   root.addEventListener("click", (event) => {
     if (event.target.closest("[data-pr-login]")) accountOpen("");
-    if (event.target.closest("[data-pr-admin]")) showPinDialog(true);
     if (event.target.closest("[data-pr-edit]")) { prState.edit = true; prState.photo = null; document.querySelector("#prSelf").outerHTML = prSelfHtml(account.user); document.querySelector("#prForm [name=name]").focus(); }
     if (event.target.closest("[data-pr-avatar-remove]")) prPhoto("");
   });

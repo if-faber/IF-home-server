@@ -78,8 +78,8 @@
       "bkp_step_error": "Błąd",
       "bkp_step_stopping": "Przerywanie kopii…",
       "bkp_step_cleaning": "Usuwanie nieukończonej kopii",
-      "session_expiring": "Sesja Zaplecza wygasa za 1 min",
-      "session_restart": "Restartuj",
+      "session_expiring": "Zaplecze zablokuje się za 1 min",
+      "session_restart": "Zostaję",
       "bkp_step_restore_names": "Przywracanie nazw dysków i udziałów"
     },
     "links": {
@@ -480,7 +480,7 @@
       "general_name": "Ustawienia ogólne",
       "general_text": "— kafle: Wygląd strony (paleta, tytuł, opis, logo i ich wielkość, obraz tła na dzień i noc), Strona (adres strony startowej, język), Bezpieczeństwo (wylogowanie), Formaty i jednostki. PIN zmienisz w Zaplecze → Użytkownicy.",
       "h_outside": "Poza stroną",
-      "dockge_text": "(port 5001) — stosy aplikacji (compose), uruchamianie, logi.",
+      "compose_text": "(w Cockpit) — aplikacje: uruchamianie, zatrzymywanie, logi.",
       "cockpit_text": "(port 9090) — system: aktualizacje Debiana, dyski, udostępnianie plików.",
       "terminal_name": "Terminal serwera:",
       "terminal_text": "{command} — aktualizacja programu serwera, Upgrade (naprawa i nowe składniki), Stan serwera.",
@@ -520,7 +520,7 @@
       "unknown_error": "Nieznany błąd.",
       "failed_hint": "Nic nie zostało usunięte. Sprawdź, czy dysk na kopie jest podłączony, i spróbuj ponownie.",
       "info_title": "Informacja",
-      "auto_logout": "Sesja Zaplecza wygasła po {minutes} min.",
+      "auto_logout": "Zaplecze zablokowane po {minutes} min bezczynności.",
       "err_pin_invalid": "Niepoprawny PIN",
       "err_pin_locked": "Za dużo błędnych prób PIN-u. Spróbuj za {seconds} s.",
       "err_mode_unknown": "Nieznany tryb (dozwolone: d, n).",
@@ -620,13 +620,16 @@
       "err_user_bad_avatar": "Nie udało się odczytać zdjęcia. Wybierz plik JPG albo PNG.",
       "pin_save": "Zapisz PIN",
       "pin_own_title": "Twój PIN",
-      "pin_own_note": "Otwiera w Zapleczu tylko Twój Profil. Gdy go zapomnisz, zaloguj się hasłem i ustaw nowy.",
-      "pin_own_none": "Nie masz jeszcze własnego PIN-u. Otwiera w Zapleczu tylko Twój Profil, żeby nie wpisywać za każdym razem hasła.",
-      "pin_help": "PIN administratora otwiera całe Zaplecze, własny PIN użytkownika tylko jego Profil.",
+      "pin_own_note": "Otwiera całe Zaplecze. Gdy go zapomnisz, wejdź hasłem i ustaw nowy.",
+      "pin_own_none": "Nie masz jeszcze własnego PIN-u. Ustaw go: gdy Zaplecze się zablokuje, wrócisz bez loginu i hasła.",
+      "pin_help": "Podaj PIN administratora albo zaloguj się na swoje konto.",
+      "pin_own_user": "Otwiera Twój Profil bez wpisywania hasła. Gdy go zapomnisz, zaloguj się hasłem i ustaw nowy.",
+      "pin_password": "Wejdź hasłem",
+      "pin_help_user": "Zalogowany: {name}. Podaj swój PIN.",
+      "pin_help_none": "Zalogowany: {name}. Nie masz jeszcze własnego PIN-u: wejdź hasłem i ustaw go, albo podaj PIN administratora.",
       "pin_help_admin": "Podaj PIN administratora.",
       "pin_login": "Zaloguj się jako użytkownik",
       "pin_forgot": "Nie pamiętam PIN-u, wpiszę hasło",
-      "pin_open_profile": "Otwórz Profil: {name}",
       "err_user_pin_needed": "Podaj swój PIN albo zaloguj się hasłem.",
       "users": "Użytkownicy",
       "edit": "Edytuj",
@@ -637,8 +640,7 @@
       "state_waiting": "czeka na zatwierdzenie",
       "home": "Folder domowy: {path}",
       "keep_empty": "Bez zmian? Zostaw puste.",
-      "password_all": "Wpisz obecne i nowe hasło.",
-      "users_open": "Pokaż listę użytkowników"
+      "password_all": "Wpisz obecne i nowe hasło."
     }
   },
   "admin": {
@@ -678,7 +680,7 @@
       "mode_day_tip": "Tryb dzienny — kliknij, żeby przełączyć na nocny",
       "back": "Wróć do strony (zostajesz zalogowany)",
       "logout": "Wyloguj",
-      "logout_tip": "Wyloguj — przy następnym wejściu Zaplecze zapyta o PIN",
+      "logout_tip": "Wyloguj z Zaplecza — przy następnym wejściu zapyta o PIN",
       "title_language": "Tłumacz",
       "nav_configs": "Konfiguracje",
       "title_configs": "Konfiguracje"
@@ -827,8 +829,8 @@
       "err_image_line_not_found": "Nie znaleziono linii \"image:\" dla serwisu \"{service}\" w {file}.",
       "err_stack_bad_name": "Niepoprawna nazwa stosu.",
       "err_compose_no_backup": "Brak kopii compose.yaml dla „{stack}”.",
-      "err_compose_restored": "Przywrócono compose.yaml stosu „{stack}” z kopii {copy}. Zrób „Aktualizuj” w Dockge, żeby uruchomić tę wersję.",
-      "err_compose_restored_image": "Przywrócono compose.yaml stosu „{stack}” z kopii {copy} (obraz {image}). Zrób „Aktualizuj” w Dockge, żeby uruchomić tę wersję.",
+      "err_compose_restored": "Przywrócono compose.yaml stosu „{stack}” z kopii {copy}. Serwer uruchamia tę wersję.",
+      "err_compose_restored_image": "Przywrócono compose.yaml stosu „{stack}” z kopii {copy} (obraz {image}). Serwer uruchamia tę wersję.",
       "err_stats_failed": "Nie udało się pobrać statystyk systemu.",
       "err_top_failed": "Nie udało się pobrać szczegółowych statystyk systemu.",
       "backup_pick_disk_toast": "Wybierz dysk z listy.",
@@ -890,11 +892,11 @@
       "pin_changed": "PIN zmieniony. Zaloguj się nowym PIN-em.",
       "settings_saved": "Ustawienia ogólne zostały zapisane.",
       "err_logo_bad_format": "Niepoprawny format logo.",
-      "login_enter_pin": "Wpisz kod PIN administratora.",
+      "login_enter_pin": "Wpisz PIN.",
       "login_ok": "Zalogowano do Zaplecza.",
       "login_bad_pin": "Niepoprawny PIN administratora.",
       "logged_out": "Wylogowano z Zaplecza.",
-      "idle_logged_out": "Sesja wygasła po {minutes} min. Wpisz PIN ponownie.",
+      "idle_logged_out": "Zaplecze zablokowane po {minutes} min bezczynności. Podaj PIN.",
       "language_changed": "Język zmieniony — wczytuję stronę ponownie.",
       "err_language_unknown": "Nie ma takiego języka: {code}.",
       "err_language_save_failed": "Nie udało się zapisać wyboru języka.",
@@ -1048,8 +1050,8 @@
       "tools_intro": "Bezpośrednie odnośniki do centralnych konsol zarządzania serwerem",
       "tool_cockpit": "Cockpit Linux",
       "tool_cockpit_desc": "Panel OS i logi (:9090)",
-      "tool_dockge": "Dockge Stacks",
-      "tool_dockge_desc": "Zarządzanie kontenerami (:5001)",
+      "tool_compose": "Docker Compose",
+      "tool_compose_desc": "Zarządzanie aplikacjami (w Cockpit)",
       "crit_count_one": "{n} błąd krytyczny",
       "crit_count_few": "{n} błędy krytyczne",
       "crit_count_many": "{n} błędów krytycznych",
@@ -1242,7 +1244,7 @@
       "inst_col2": "2. Compose dla serwera IF",
       "inst_adapted_placeholder": "Tu pojawi się compose po „Dostosuj”. Możesz go jeszcze poprawić.",
       "inst_env_if": "Plik .env dla serwera IF",
-      "inst_commit": "Zatwierdź",
+      "inst_commit": "Instaluj i uruchom",
       "inst_changes_none_title": "Co zmieniłem",
       "inst_changes_none": "Nic — compose już pasuje do serwera.",
       "inst_changes_title": "Co zmieniłem i dlaczego",
@@ -1251,17 +1253,27 @@
       "inst_need_compose_title": "Brak compose",
       "inst_need_compose": "Wklej compose aplikacji w lewe okno.",
       "inst_adapt_failed": "Nie udało się dostosować",
-      "inst_confirm": "Założyć aplikację „{name}”?\n\nSerwer utworzy foldery app/{name} i app-data/{name}, zapisze compose i sprawdzi go. Aplikację uruchomisz potem w Dockge.",
-      "inst_working": "Serwer zakłada foldery i sprawdza compose…",
-      "open_in_dockge": "Otwórz w Dockge",
+      "inst_progress": "Instalacja: {name} — {percent}%",
+      "inst_open": "Otwórz aplikację",
+      "inst_retry": "Spróbuj ponownie",
+      "inst_kept": "Foldery app/{name} i app-data/{name} zostają. Compose możesz poprawić w Cockpit → Docker Compose.",
+      "job_app_running": "Aplikacja „{nazwa}” działa.",
+      "job_app_files_missing": "Aplikacja „{nazwa}” jest przygotowana, ale jeszcze nie działa. Wgraj do folderu app/{nazwa} brakujące pliki ({pliki}) i kliknij „Spróbuj ponownie”.",
+      "job_app_pull_failed": "Nie udało się pobrać aplikacji „{nazwa}”: {blad}",
+      "job_app_start_failed": "Aplikacja „{nazwa}” nie uruchomiła się: {powod}",
+      "job_interrupted": "Serwer uruchomił się ponownie w trakcie tej pracy, więc nie została dokończona.",
+      "stage_waiting": "Czekam na serwer…",
+      "stage_inst_prepare": "Foldery i sprawdzenie compose",
+      "stage_inst_pull": "Pobieranie aplikacji",
+      "stage_inst_start": "Uruchamianie aplikacji",
+      "inst_confirm": "Zainstalować i uruchomić aplikację „{name}”?\n\nSerwer utworzy foldery app/{name} i app-data/{name}, sprawdzi compose, pobierze aplikację i ją uruchomi. Duża aplikacja może się pobierać kilkanaście minut.",
       "inst_failed": "Nie udało się.",
       "srv_no_answer": "Serwer nie odpowiada — zadanie „if-aplikacje” chyba nie jest zainstalowane. W terminalu serwera: sudo if-server → Upgrade.",
-      "srv_timeout": "Serwer nie skończył w ciągu 90 s. Sprawdź później w Dockge, czy aplikacja się pojawiła.",
       "upd_title": "Aktualizacje aplikacji",
-      "upd_intro": "Zainstalowana i najnowsza stabilna wersja każdej aplikacji (bez beta/rc/dev). Wersje sprawdzane są raz dziennie — „Sprawdź teraz” pyta od razu. {update} robi serwer: kopia aplikacji, nowa wersja, uruchomienie i sprawdzenie, czy działa — jeśli nie, powrót do poprzedniej wersji razem z danymi. „Cofnij” przywraca tylko plik compose (dla zaawansowanych, potem Dockge).",
+      "upd_intro": "Zainstalowana i najnowsza stabilna wersja każdej aplikacji (bez beta/rc/dev). Wersje sprawdzane są raz dziennie — „Sprawdź teraz” pyta od razu. {update} robi serwer: kopia aplikacji, nowa wersja, uruchomienie i sprawdzenie, czy działa — jeśli nie, powrót do poprzedniej wersji razem z danymi. „Cofnij” przywraca tylko plik compose (dla zaawansowanych, potem „Uruchom” w Docker Compose).",
       "upd_update_quoted": "„Aktualizuj”",
       "check_now": "Sprawdź teraz",
-      "open_dockge": "Otwórz Dockge",
+      "open_compose": "Otwórz Docker Compose",
       "checking": "Sprawdzanie wersji aplikacji...",
       "checking_registries": "Sprawdzanie wersji w rejestrach...",
       "loading_versions": "Wczytywanie wersji kontenerów...",
@@ -1284,12 +1296,10 @@
       "col_installed": "Zainstalowana wersja",
       "col_latest": "Najnowsza (stabilna)",
       "col_update": "Aktualizacja",
-      "col_dockge": "Dockge",
-      "dockge_button": "Restart / Aktualizuj",
       "error": "Błąd: {message}",
       "note_wordpress": "Sam WordPress, wtyczki i motywy aktualizujesz w panelu WordPressa (Kokpit → Aktualizacje). Nowy obraz zmienia tylko PHP i serwer Apache.",
       "note_database": "Baza danych — przed nową główną wersją zrób kopię bazy.",
-      "undo_confirm": "Przywrócić compose.yaml dla „{name}” z ostatniej kopii?\n\nPotem zrób „Aktualizuj” w Dockge, żeby uruchomić przywróconą wersję.",
+      "undo_confirm": "Przywrócić compose.yaml dla „{name}” z ostatniej kopii i uruchomić tę wersję?\n\nDane aplikacji zostają takie, jakie są teraz.",
       "undo_ok": "Przywróć",
       "undo_done": "Przywrócono compose.yaml.",
       "done_title": "Gotowe",
@@ -1323,7 +1333,7 @@
       "chg_port_no_free": "{service}: port {port} jest zajęty, a w zakresie {range} nie ma wolnego — zmień go ręcznie.",
       "chg_none_value": "brak",
       "chg_other_service": "inna usługa",
-      "job_app_ready": "Aplikacja „{nazwa}” jest przygotowana: compose w app/{nazwa}, dane w app-data/{nazwa}. Uruchom ją w Dockge („Deploy”).",
+      "job_app_ready": "Aplikacja „{nazwa}” jest przygotowana: compose w app/{nazwa}, dane w app-data/{nazwa}. Uruchom ją w Cockpit → Docker Compose.",
       "job_bad_name": "Niepoprawna nazwa aplikacji.",
       "job_app_exists": "Aplikacja „{nazwa}” już jest na serwerze (folder app/{nazwa}). Niczego nie zmieniam.",
       "job_compose_rejected": "Docker nie przyjął compose: {opis}",
@@ -1339,8 +1349,8 @@
       "job_pull_failed": "Nie udało się pobrać nowej wersji ({blad}). Nic nie zmieniłem — aplikacja działa jak dotąd.",
       "job_rolled_back": "Nowa wersja nie działa ({powod}). Przywróciłem poprzednią wersję — aplikacja działa jak przed aktualizacją.",
       "job_rolled_back_backup": "Nowa wersja nie działa ({powod}). Przywróciłem poprzednią wersję i dane z kopii {kopia} — aplikacja działa jak przed aktualizacją.",
-      "job_rollback_failed": "Nowa wersja nie działa ({powod}), a po powrocie do poprzedniej wersji aplikacja też nie wstała ({opis}). Sprawdź ją w Dockge.",
-      "job_rollback_failed_backup": "Nowa wersja nie działa ({powod}), a po powrocie do poprzedniej wersji i danych z kopii {kopia} aplikacja też nie wstała ({opis}). Sprawdź ją w Dockge.",
+      "job_rollback_failed": "Nowa wersja nie działa ({powod}), a po powrocie do poprzedniej wersji aplikacja też nie wstała ({opis}). Sprawdź ją w Cockpit → Docker Compose.",
+      "job_rollback_failed_backup": "Nowa wersja nie działa ({powod}), a po powrocie do poprzedniej wersji i danych z kopii {kopia} aplikacja też nie wstała ({opis}). Sprawdź ją w Cockpit → Docker Compose.",
       "job_updated": "Aplikacja „{nazwa}” działa w wersji {wersja}.",
       "job_updated_backup": "Aplikacja „{nazwa}” działa w wersji {wersja}. Kopia sprzed aktualizacji: {kopia}.",
       "job_unexpected": "Nieoczekiwany błąd: {blad}. Szczegóły: journalctl -u if-aplikacje",
@@ -1362,7 +1372,8 @@
       "cat_monitoring": "Monitoring & ESP",
       "cat_ha_iot": "Smart Home & IoT",
       "cat_ai_testy": "Dokumentacja & Usługi",
-      "job_not_picked_up": "Serwer nie odebrał zlecenia (zadanie „if-aplikacje” nie działa dla tej strony) — nic nie zostało zmienione, blokada zdjęta. Zlecenie odłożone do {folder}."
+      "job_not_picked_up": "Serwer nie odebrał zlecenia (zadanie „if-aplikacje” nie działa dla tej strony) — nic nie zostało zmienione, blokada zdjęta. Zlecenie odłożone do {folder}.",
+      "job_old_task": "Serwer ma starszą wersję zadania „if-aplikacje”. W terminalu serwera: sudo if-server → Upgrade."
     },
     "backup": {
       "_desc": "Kopia zapasowa — karta Zaplecza: dysk i harmonogram, robienie kopii, przywracanie.",
@@ -1492,7 +1503,7 @@
       "bkp_msg_backup_unexpected": "Kopia nie powiodła się (szczegóły: journalctl -u if-backup).",
       "bkp_msg_restore_unexpected": "Przywracanie nie powiodło się (szczegóły: journalctl -u if-backup).",
       "names_title": "Nazwy dysków i udziałów",
-      "names_intro": "Dyski i udziały sieciowe dostają takie nazwy, jakie miały w kopii. Dzięki temu działają ustawienia zrobione pod te nazwy (Quantum, Samba, aplikacje). Pliki na dyskach zostają nietknięte.",
+      "names_intro": "Dyski i udziały sieciowe dostają takie nazwy, jakie miały w kopii. Dzięki temu działają ustawienia zrobione pod te nazwy (Samba, IF-Pliki, aplikacje). Pliki na dyskach zostają nietknięte.",
       "names_none": "W kopiach nie ma jeszcze zapisanych nazw. Zapisze je następna kopia z zaznaczonymi ustawieniami serwera.",
       "names_what": "nazwy dysków i udziałów",
       "names_restore": "Przywróć nazwy",
@@ -1702,12 +1713,12 @@
       "page_title": "Tytuł strony",
       "subtitle": "Opis / Podtytuł",
       "host": "Adres strony startowej (nazwa serwera)",
-      "host_tip": "Jak domena strony startowej, np. iflab — otwierasz ją pod http://iflab. Tej nazwy używają odnośniki do Dockge, Cockpit i aplikacji. if-server wpisuje ją przy instalacji (nazwa serwera). Stronę możesz też otworzyć przez numer IP — działa tak samo.",
+      "host_tip": "Jak domena strony startowej, np. iflab — otwierasz ją pod http://iflab. Tej nazwy używają odnośniki do Cockpit i aplikacji. if-server wpisuje ją przy instalacji (nazwa serwera). Stronę możesz też otworzyć przez numer IP — działa tak samo.",
       "language": "Język / Language",
       "language_tip": "Język strony i Zaplecza. Brakujące tłumaczenia pokazują się po angielsku. Po zapisie strona wczyta się ponownie.",
       "language_loading": "Wczytywanie…",
-      "auto_logout": "Sesja Zaplecza wygasa po",
-      "auto_logout_tip": "Sesja Zaplecza trwa tyle od wpisania PIN-u — bez względu na to, czy coś robisz. Minutę przed końcem pasek w nagłówku o tym przypomina — „Restartuj” liczy sesję od nowa. Potem przy następnej edycji trzeba wpisać PIN. Dotyczy każdej przeglądarki, także po jej zamknięciu.",
+      "auto_logout": "Zablokuj Zaplecze po bezczynności",
+      "auto_logout_tip": "Gdy przez ten czas nic nie robisz, Zaplecze się blokuje i trzeba znowu podać PIN. Zalogowanie do serwera (login i hasło) trwa osobno 12 godzin. Minutę przed zablokowaniem pojawia się pasek w nagłówku.",
       "after_minutes": "po {n} minutach",
       "logo": "Upload logo (PNG/JPG)",
       "save": "Zapisz",
@@ -1772,89 +1783,47 @@
       "mode_auto": "Auto",
       "mode_manual": "Ręczny",
       "clear_all": "Wyczyść wszystkie",
-      "clear_question": "Usunąć z listy wpisy ({n})? Aktywne linki Quantum zostaną na liście aż do wygaśnięcia, tylko przestaną się liczyć jako nowe. Udziały Samby zostają — znika tylko wpis.",
-      "dismiss": "Usuń wpis z listy (link i udział zostają)",
+      "clear_question": "Usunąć z listy wpisy ({n})? Udziały Samby zostają — znika tylko wpis.",
+      "dismiss": "Usuń wpis z listy (udział zostaje)",
       "loading": "Pobieranie powiadomień…",
       "error": "Nie udało się pobrać powiadomień: {message}",
       "empty": "Brak powiadomień.",
       "open_cypht": "Otwórz pocztę (Cypht)",
       "mail_info": "Konta poczty do sprawdzania dodasz w Konfiguracjach, w kaflu Poczta — tego kafla jeszcze nie ma.",
-      "link_folder": "Link do folderu „{name}” jest aktywny",
-      "link_file": "Link do pliku „{name}” jest aktywny",
       "share": "Nowy stały udział Samby: „{name}”",
-      "shared_by": "Udostępnił: {user}",
       "samba_accounts": "Konto Samby: {accounts}",
       "since": "od {date}",
       "new_tag": "Nowe",
-      "go_sharing": "IF-Browser → Udostępnianie →",
       "go_samba": "Samba i sieć lokalna → Samba →",
-      "quantum_error": "Linków z Quantum nie udało się sprawdzić: {message}",
       "important_tag": "Ważne",
       "dismiss_message": "Usuń komunikat",
-      "go_quantum_disks": "IF-Browser → Foldery",
       "msg": {
         "_desc": "Komunikaty serwera (if-server): plik config/komunikaty/<nazwa>.json, kod komunikatu = klucz niżej.",
-        "quantum_installed": {
-          "title": "FileBrowser Quantum zainstalowany — dane pierwszego logowania",
-          "text": "Adres: {address} · login: {login} · hasło: {password}\n1. Otwórz Quantum, zaloguj się tymi danymi i ustaw własne hasło admina (Quantum poprosi o to przy pierwszym logowaniu).\n2. Wróć do Zaplecza → Konfiguracje → Quantum → Dyski i wpisz login i nowe hasło w polu „Hasło admina Quantum”.\n3. Usuń ten komunikat (X) — hasło pierwszego logowania zniknie razem z nim."
-        },
-        "quantum_installed_nopass": {
-          "title": "FileBrowser Quantum zainstalowany — brak hasła pierwszego logowania",
-          "text": "Adres: {address} · login: admin\nInstalator nie znalazł w logach Quantum wylosowanego hasła. Sprawdź Zaplecze → Centrum Alertów → kafelek quantum → Logi (linia „initial admin password”).\nPotem wróć do Zaplecza → Konfiguracje → Quantum → Dyski i wpisz login i hasło admina w polu „Hasło admina Quantum”."
-        },
-        "quantum_updated": {
-          "title": "Quantum zaktualizowane do wersji {wersja}",
-          "text": "Konta, udostępnienia i pliki zostały. Kopia bazy i ustawień: {kopia}."
-        },
-        "quantum_update_failed": {
-          "title": "Aktualizacja Quantum się nie udała",
-          "text": "{powod}"
-        },
-        "quantum_viewer_on": {
-          "title": "Podgląd dokumentów połączony z Quantum",
-          "text": "Dokumenty z Worda, Excela i PowerPointa otwierają się w Quantum po kliknięciu."
-        },
-        "quantum_viewer_off": {
-          "title": "Podgląd dokumentów rozłączony",
-          "text": "Dokumenty nie otwierają się już w Quantum. Połączysz je znowu w zakładce Podgląd."
-        },
-        "quantum_viewer_failed": {
-          "title": "Nie udało się zmienić połączenia z podglądem dokumentów",
-          "text": "{powod}"
-        },
-        "quantum_viewer_lost": {
-          "title": "Quantum straciło połączenie z podglądem dokumentów",
-          "text": "Dokumenty nie otworzą się po kliknięciu. Pliki są bezpieczne.\nOtwórz zakładkę Podgląd i kliknij „Połącz”. Ten komunikat zniknie sam."
-        },
-        "quantum_storage_done": {
+        "storage_done": {
           "title": "Dyski i udziały: zrobione"
         },
-        "quantum_storage_failed": {
+        "storage_failed": {
           "title": "Dyski i udziały: nie udało się"
         },
-        "quantum_disk_lost": {
+        "disk_lost": {
           "title": "Dysk „{nazwa}” nie jest podłączony",
-          "text": "Quantum pokazuje pusty folder zamiast dysku {miejsce}. Nie wgrywaj tam plików, bo trafią na dysk systemowy.\nSprawdź, czy dysk jest podłączony do serwera. Jeśli przeniosłeś go gdzie indziej, usuń go w Quantum → Dyski."
+          "text": "IF-Pliki nie widzi dysku {miejsce}. Sprawdź, czy jest podłączony do serwera. Gdy wróci, ten komunikat zniknie sam."
         },
-        "quantum_share_lost": {
+        "net_share_lost": {
           "title": "Udział „{nazwa}” nie jest podłączony",
-          "text": "Quantum pokazuje pusty folder zamiast udziału {miejsce}. Nie wgrywaj tam plików, bo trafią na dysk systemowy.\nSprawdź, czy urządzenie jest włączone, i kliknij „Podłącz ponownie” w Udziałach sieciowych."
+          "text": "Serwer nie ma teraz połączenia z {miejsce}. Sprawdź, czy urządzenie jest włączone. Serwer sam spróbuje jeszcze raz co kilka minut."
         },
-        "quantum_share_offline": {
+        "net_share_offline": {
           "title": "Udział „{nazwa}” nie odpowiada",
           "text": "Urządzenie z udziałem {miejsce} jest wyłączone albo poza siecią. Gdy wróci, ten komunikat zniknie sam."
         }
       },
-      "go_quantum_viewer": "IF-Browser → Foldery",
-      "go_quantum_net": "IF-Browser → Foldery",
-      "link_tag": "Udziały Quantum",
-      "link_until": "Wygasa: {date}.",
-      "link_forever": "Bez daty końca. Działa, dopóki go nie usuniesz.",
-      "link_confirm": "Widziałem. Link zostaje na liście, dopóki jest aktywny",
       "tab_files": "Pliki",
-      "go_log": "IF-Browser → Dziennik →",
+      "go_log": "IF-Pliki → Dziennik →",
       "dismiss_file": "Usuń wpis z listy (w dzienniku zostaje)",
-      "files_log_broken": "IF-Browser nie może zapisać dziennika"
+      "files_log_broken": "IF-Pliki nie może zapisać dziennika",
+      "go_folders": "IF-Pliki → Foldery",
+      "go_net": "Samba i sieć lokalna → Samba →"
     }
   }
 }

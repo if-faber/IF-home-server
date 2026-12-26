@@ -11,9 +11,18 @@ DOCKER_DAEMON_JSON=/etc/docker/daemon.json
 
 # Serwery DNS, które serwer dostał od routera (z /etc/resolv.conf), bez adresów lokalnych
 # (127.x, ::1) — tych z wnętrza kontenera nie da się użyć. Najwyżej trzy, po jednym w linii.
+# Z systemd-resolved (np. gotowe obrazy Debiana) w /etc/resolv.conf jest tylko 127.0.0.53, a prawdziwe
+# adresy leżą w /run/systemd/resolve/resolv.conf.
 dns_z_routera() {
-    awk '$1 == "nameserver" && $2 !~ /^127\./ && $2 != "::1" && $2 !~ /%/ { print $2 }' /etc/resolv.conf 2>/dev/null \
-        | head -n 3
+    local plik adresy
+    for plik in /etc/resolv.conf /run/systemd/resolve/resolv.conf; do
+        [ -r "$plik" ] || continue
+        adresy="$(awk '$1 == "nameserver" && $2 !~ /^127\./ && $2 != "::1" && $2 !~ /%/ { print $2 }' "$plik" | head -n 3)"
+        if [ -n "$adresy" ]; then
+            printf '%s\n' "$adresy"
+            return 0
+        fi
+    done
 }
 
 sprawdz() {

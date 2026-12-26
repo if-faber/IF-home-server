@@ -1,17 +1,17 @@
 // mods/siec/tab-siec.js — Zaplecze → Konfiguracje → Samba i sieć lokalna (Darek 10.12.2026). Dwie zakładki:
 //   Samba        — kafel Użytkownicy SMB: konta Samby tego serwera (dodaj, zmień hasło, usuń — konto w systemie zostaje);
 //                  kafel Udziały SMB: udziały Samby tego serwera (jak w Cockpit), włącz/wyłącz, usuń — folder zostaje.
-//                  Udział jest własnością Samby; w Quantum zostają tylko linki i ich zamiana w udział (Darek 10.12.2026).
-//                  Zmiany robi zadanie serwera if-aplikacje (karteczka); odczyt: GET /api/samba, POST /api/quantum/samba/*.
-//   Sieć lokalna — kafel „Krąg”: domowe serwery, z którymi pracuje ten serwer (z nich udziały sieciowe do Quantum);
+//                  Udział jest własnością Samby.
+//                  Zmiany robi zadanie serwera if-aplikacje (karteczka); odczyt: GET /api/samba, POST /api/samba/*.
+//   Sieć lokalna — kafel „Krąg”: domowe serwery, z którymi pracuje ten serwer (z nich udziały sieciowe);
 //                  kafel „Urządzenia w sieci”: [Przeszukaj sieć] → adres, nazwa, co ma → [Dodaj do kręgu].
 //                  Dane: GET /api/siec, POST /api/siec/scan, /api/siec/krag/add, /api/siec/krag/remove.
 
 const sT = (key, vars) => escapeHtml(t(`mods.siec.${key}`, vars));
 const SIEC_WHAT = { smb: "what_smb", cockpit: "what_cockpit", ssh: "what_ssh", www: "what_www" };
 const SIEC_TABS = [{ id: "samba", label: "tab_samba" }, { id: "lan", label: "tab_lan" }];
-const SIEC_SAMBA_JOBS = ["quantum_samba_konto_dodaj", "quantum_samba_konto_haslo", "quantum_samba_konto_usun",
-  "quantum_samba_udzial_wlacz", "quantum_samba_udzial_usun"];
+const SIEC_SAMBA_JOBS = ["samba_konto_dodaj", "samba_konto_haslo", "samba_konto_usun",
+  "samba_udzial_wlacz", "samba_udzial_usun"];
 const SIEC_SAMBA_MAX_AGE = 5 * 60 * 1000;
 const adminSiec = { tab: "samba", data: null, error: "", timer: null, busy: false,
   samba: null, sambaError: "", sambaScanning: false, jobBusy: false, jobTimer: null, smbPassword: "" };
@@ -37,7 +37,7 @@ function bindSiecTabEvents() {
   bindConfigsBackLink();
   root.addEventListener("change", (event) => {
     const toggle = event.target.closest("[data-smb-toggle]");
-    if (toggle) startSambaJob("/api/quantum/samba/share/toggle", { name: toggle.dataset.smbToggle, enabled: toggle.checked });
+    if (toggle) startSambaJob("/api/samba/share/toggle", { name: toggle.dataset.smbToggle, enabled: toggle.checked });
   });
   root.addEventListener("click", (event) => {
     const shareRemove = event.target.closest("[data-smb-share-remove]");
@@ -170,7 +170,7 @@ function renderSiecBody() {
     </div>`;
 }
 
-// ─── Zakładka Samba: Użytkownicy SMB (przeniesione z Quantum → Home, Darek 10.12.2026) ─────────────────
+// ─── Zakładka Samba: Użytkownicy SMB ─────────────────
 
 async function loadSamba(scanIfOld) {
   try {
@@ -193,7 +193,7 @@ async function scanSamba(discover = false) {
   renderSiecBody();
   try {
     if (discover) await smbNetDiscover();
-    await request("/api/quantum/samba/scan", { method: "POST", body: "{}" });
+    await request("/api/samba/scan", { method: "POST", body: "{}" });
     for (let i = 0; i < 40; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       const data = await request("/api/samba");
@@ -281,7 +281,7 @@ async function removeSambaShare(name) {
   const ok = await ifConfirm(t("mods.siec.smb_remove_share_confirm", { nazwa: name, sciezka: share?.path || "" }),
     { okLabel: t("mods.siec.smb_remove"), danger: true });
   if (!ok) return;
-  await startSambaJob("/api/quantum/samba/share/remove", { name });
+  await startSambaJob("/api/samba/share/remove", { name });
 }
 
 function sambaPasswordPair(first, second) {
@@ -312,7 +312,7 @@ async function addSambaUser() {
   if (!/^[a-z_][a-z0-9_-]{0,31}$/.test(login)) { showToast(t("mods.siec.job_samba_bad_login")); return; }
   const password = sambaPasswordPair("[data-smb-new1]", "[data-smb-new2]");
   if (password === null) return;
-  await startSambaJob("/api/quantum/samba/user/add", { login, password });
+  await startSambaJob("/api/samba/user/add", { login, password });
 }
 
 async function changeSambaPassword(login) {
@@ -320,14 +320,14 @@ async function changeSambaPassword(login) {
   const password = sambaPasswordPair("[data-smb-pw1]", "[data-smb-pw2]");
   if (password === null) return;
   adminSiec.smbPassword = "";
-  await startSambaJob("/api/quantum/samba/user/password", { login, password });
+  await startSambaJob("/api/samba/user/password", { login, password });
 }
 
 async function removeSambaUser(login) {
   if (adminSiec.jobBusy) return;
   const ok = await ifConfirm(t("mods.siec.smb_remove_user_confirm", { login }), { okLabel: t("mods.siec.smb_remove"), danger: true });
   if (!ok) return;
-  await startSambaJob("/api/quantum/samba/user/remove", { login });
+  await startSambaJob("/api/samba/user/remove", { login });
 }
 
 function sambaJobText(s, prefix, fallback) {

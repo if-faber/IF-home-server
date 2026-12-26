@@ -2,18 +2,19 @@
 
 **Polski** · [English](README.md)
 
-Domowy serwer na Debianie 13 dla osób nietechnicznych: **program serwera `if-server`,
-Dockge i strona startowa IF-startpage — jedna całość, instalowana razem i poprawnie.**
+Domowy serwer na Debianie 13 dla osób nietechnicznych: **program serwera `if-server`
+i strona startowa IF-startpage — jedna całość, instalowana razem i poprawnie.**
 Część pakietu **IdeaForge**.
 
-**Główne aplikacje instalowane w paczce:** strona startowa IF-startpage ze wszystkimi dodatkami
-i Dockge. FileBrowser Quantum nie jest już instalowany (był w paczce od 0.7.9 do 0.7.13); tam, gdzie działa, zostaje bez zmian.
+**Główne aplikacje instalowane w paczce:** strona startowa IF-startpage ze wszystkimi dodatkami,
+w tym IF-Pliki (pliki serwera w przeglądarce, z podglądem). Od 0.8.0 paczka nie instaluje Dockge ani FileBrowser Quantum;
+tam, gdzie już działają, `if-server` ich nie usuwa. Stosami aplikacji zarządza się w Cockpit (Docker Compose).
 
 - `if-server` — program, który zostaje na serwerze (`sudo if-server`): instaluje, uzupełnia
   i aktualizuje wszystkie składniki (podobnie jak KIAUH dla Klippera).
 - [`strona/`](strona/) — strona startowa serwera w przeglądarce (`http://<adres-serwera>`),
   z Zapleczem (PIN), stanem serwera, alertami i powiadomieniami, aktualizacjami, Instalatorem aplikacji,
-  kopią zapasową, Konfiguracjami (Quantum, Samba i sieć lokalna) i modułami włączanymi na kaflach
+  kopią zapasową, Konfiguracjami (IF-Pliki, Samba i sieć lokalna) i modułami włączanymi na kaflach
   (Kiosk, Tester portów, Tłumacz, Szybkie notatki).
 
 **Języki:** program `if-server` mówi po polsku albo po angielsku (wybór na pierwszym ekranie).
@@ -36,22 +37,19 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
   (`install-myhome.sh`) jest rozpoznawany bez instalowania czegokolwiek od nowa.
 - **Kopia zapasowa i przywracanie** — według ustawień ze strony startowej (dysk, jak często,
   ile kopii); kolejne kopie zajmują tylko zmiany; przywracanie wszystkich aplikacji albo jednej.
-  Od 0.7.11 także pliki osobiste z Quantum oraz nazwy dysków i udziałów.
+  Od 0.7.11 także pliki osobiste (`~/pliki`) oraz nazwy dysków i udziałów.
   Od 0.7.12 sprawdza wolne miejsce przed kopią i w trakcie, ma przyciski „Przerwij kopię” i „Wyczyść”, a plików z udziałów
   sieciowych nie kopiuje. **Ważne:** nowa pełna kopia usuwa wcześniejsze kopie pojedynczych aplikacji; potrzebną pobierz w inne miejsce.
-- **IF-Browser i użytkownicy** (od 0.7.12, moduł do włączenia) — pliki serwera na stronie startowej: podgląd, edytor tekstu, kopiowanie
-  i przenoszenie. Domownik loguje się kontem Samby; administrator zatwierdza konto i wybiera, które foldery ono widzi.
+- **IF-Pliki i użytkownicy** (od 0.7.12, moduł do włączenia) — pliki serwera na stronie startowej: podgląd dokumentów, filmy i muzyka,
+  edytor tekstu, kopiowanie, przenoszenie, kosz i udostępnianie folderu w domu (Samba). Domownik loguje się kontem Samby; administrator zatwierdza konto i wybiera, które foldery ono widzi.
 - **Aplikacje** — Instalator (compose z repozytorium aplikacji dopasowany do serwera: dane
-  w `app-data`, stała wersja, wolne porty) i aktualizacje jednym przyciskiem: kopia, nowa wersja,
+  w `app-data`, stała wersja, wolne porty; od 0.8.0 sam pobiera i uruchamia aplikację) i aktualizacje jednym przyciskiem: kopia, nowa wersja,
   sprawdzenie, a przy błędzie powrót do poprzedniej wersji razem z danymi.
-- **Konfiguracje** (od 0.7.4) — Quantum (jeśli masz zainstalowany FileBrowser Quantum): folder startowy, dyski, linki
-  z Quantum i ich zamiana w stały udział Samby, udziały sieciowe z innych urządzeń (od 0.7.11 same podłączają się ponownie);
-  od 0.7.11 podgląd dokumentów Worda, Excela i PowerPointa w przeglądarce (File Viewer; wymaga Quantum 2.2, dziś w wersji beta);
-  Samba i sieć lokalna: konta i udziały Samby tego serwera, urządzenia w sieci i Krąg domowych serwerów.
+- **Konfiguracje** (od 0.7.4) — IF-Pliki: foldery, użytkownicy i udostępnianie; Samba i sieć lokalna: konta i udziały Samby
+  tego serwera, urządzenia w sieci, Krąg domowych serwerów i udziały sieciowe z nich (Podłącz / Odłącz; po restarcie wracają same).
 - **Powiadomienia** (od 0.7.5) — samolocik obok dzwonka z liczbą powiadomień; w Zapleczu zakładki
-  Poczta i Administracyjne (nowe linki z Quantum, nowe udziały Samby), licznik z resetem ręcznym albo automatycznym.
-  Od 0.7.9 także komunikaty serwera, np. dane pierwszego logowania do Quantum po instalacji (ważne — na czerwono).
-  Od 0.7.11 ostrzeżenia o odłączonych dyskach i udziałach oraz aktywne linki z Quantum z datą wygaśnięcia.
+  Poczta i Administracyjne (nowe udziały Samby, komunikaty serwera), licznik z resetem ręcznym albo automatycznym.
+  Od 0.7.11 ostrzeżenia o odłączonych dyskach i udziałach.
 - **Serwer zawsze pod ręką** — serwer nie zasypia, a od 0.7.10 nie zasypia też karta Wi-Fi
   (gdy serwer łączy się przez Wi-Fi, Stan serwera radzi kabel: szybszy i pewniejszy).
 - **Hasło konta root** — opcjonalnie, na tryb awaryjny (przy instalacji Debiana
@@ -67,20 +65,19 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
 | Druk i skanowanie | CUPS (serwer albo klient), sane-utils |
 | Docker | Docker z oficjalnego repozytorium, Docker Compose |
 | Katalogi serwera | `~/docker/app`, `~/docker/app-data` i foldery robocze |
-| Dockge | menedżer stosów Docker Compose (port 5001) |
 | Samba | udostępnianie plików w sieci domowej; smbclient i cifs-utils (udziały z innych urządzeń) |
-| Cockpit i wtyczki | panel serwera (port 9090), moduły dysków, sosreport, 45Drives (Navigator, File Sharing, Identities), Explorer, Docker Manager, Docker Compose (od 0.7.13), CTOP |
+| Cockpit i wtyczki | panel serwera (port 9090), moduły dysków, sosreport, 45Drives (Navigator, File Sharing), Explorer, Docker Manager, Docker Compose (od 0.7.13), CTOP |
 | Wykresy w Cockpit | PCP — historia obciążenia |
 | Wyłączenie zbędnych usług | colord, nfs-blkmap |
 | Narzędzia dla IF-startpage | ShellCheck, lista aktualizacji Debiana dla strony startowej (codziennie i od razu po każdej aktualizacji) |
 | Kopia zapasowa | zadanie `if-backup`: kopie i przywracanie według ustawień ze strony (Zaplecze → Kopia zapasowa), harmonogram |
-| Instalator aplikacji | zadanie `if-aplikacje`: zakłada aplikację przygotowaną na stronie (Zaplecze → Aplikacje → Instalator) — foldery z prawami użytkownika, sprawdzenie compose; zmiany Quantum i Samby z Konfiguracji |
-| IF-startpage (strona startowa) | panel serwera w przeglądarce (`http://<adres-serwera>`), stos `if-startpage` w Dockge; przy Upgrade aktualizuje stronę starszą niż wydana z serwerem |
+| Instalator aplikacji | zadanie `if-aplikacje`: zakłada aplikację przygotowaną na stronie (Zaplecze → Aplikacje → Instalator) — foldery z prawami użytkownika, sprawdzenie compose, pobranie i uruchomienie; udziały Samby i udziały sieciowe z Konfiguracji |
+| IF-startpage (strona startowa) | panel serwera w przeglądarce (`http://<adres-serwera>`), stos `if-startpage` (`~/docker/app/if-startpage`); przy Upgrade aktualizuje stronę starszą niż wydana z serwerem |
 
 Wtyczki 45Drives i Docker Manager pochodzą spoza repozytoriów Debiana (45Drives — skrypt
 `curl | bash` z uprawnieniami roota, Docker Manager — repozytorium bez sprawdzania podpisu).
 Wtyczka Docker Compose ([cockpit-compose](https://github.com/RXTX4816/cockpit-compose), AGPL-3.0) to pakiet z GitHuba autora
-w stałej wersji, ze sprawdzeniem sumy kontrolnej. Pokazuje w Cockpit te same stosy co Dockge; Dockge zostaje.
+w stałej wersji, ze sprawdzeniem sumy kontrolnej. Zarządza w Cockpit stosami z `~/docker/app`.
 
 ## Instalacja
 
@@ -110,6 +107,8 @@ Zmiana języka: menu → Język / Language. Strona startowa: `http://<adres-serw
 | 0.6.0: aktualizacja z 0.5.0 przez `sudo if-server` → Upgrade; strona po angielsku — kopia zapasowa, Instalator aplikacji, °F, Tłumacz | Dell Wyse | zaktualizowane 3 z 3, 15 z 15, wszystko zaliczone |
 | 0.7.9: strona w przeglądarce (komputer i telefon) — logowanie PIN-em, instalacja modułów, sortowanie, widżety | serwer testowy | bez błędów |
 | 0.7.9: czysta instalacja Debiana 13 i wszystkich składników, z FileBrowser Quantum | Lenovo ThinkCentre | 16 z 16 w dwóch podejściach (raz nie pobrał się obraz; ponowny Upgrade dokończył instalację) |
+| 0.8.0: czysta instalacja Debiana 13 i restart; Instalator aplikacji | maszyna wirtualna | 14 z 14, wszystko wstaje po restarcie, aplikacja zainstalowana i uruchomiona |
+| 0.8.0: aktualizacja z 0.7.15 (z Dockge) przez „Co nowego” → Upgrade, po angielsku | maszyna wirtualna | zaktualizowane 2 z 2, Dockge i ustawienia strony nietknięte |
 
 ## Historia projektu
 
