@@ -5,6 +5,11 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.8.2 — 2026-12-26
+
+- **Upgrade aktualizuje Startpage także z obrazu próbnego** (`…-proba`): nic nie trzeba zmieniać ręcznie w compose.
+- **Wrócił przycisk aktualizacji Startpage** w Zaplecze → Aplikacje → Aktualizacje (w v0.8.1 znikał, gdy było nowe wydanie).
+
 ## v0.8.1 — 2026-12-26
 
 - **Nowa wersja instalatora i Startpage** jest widoczna w dzwonku, w Powiadomieniach → Administracyjne i jako pierwszy wiersz w Zaplecze →

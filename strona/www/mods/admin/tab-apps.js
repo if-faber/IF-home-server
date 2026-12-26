@@ -363,8 +363,6 @@ async function loadContainers({ force = false } = {}) {
         }
         latestCell = parts.join("") + whatsNew;
         const buttons = [];
-        // Startpage i zadania serwera muszą mieć ten sam numer: gdy jest nowe wydanie, aktualizuje je if-server.
-        if (programNewer && /(^|\/)if-startpage(:|$)/.test(v.image)) v.latestPatch = v.latestMajor = null;
         if (v.latestPatch) buttons.push(`<button type="button" class="button primary" style="font-size:12px;" data-update-app data-container="${escapeHtml(v.container)}" data-tag="${escapeHtml(v.latestPatch)}">${uiIcon("refresh", 14)} ${appsT("update_to", { tag: v.latestPatch })}</button>`);
         if (v.latestMajor) buttons.push(`<button type="button" class="button" style="font-size:12px;" data-update-app data-major="1" data-container="${escapeHtml(v.container)}" data-tag="${escapeHtml(v.latestMajor)}">${uiIcon("warning", 14)} ${appsT("update_to", { tag: v.latestMajor })}</button>`);
         if (v.backups) buttons.push(`<button type="button" class="button" style="font-size:12px;" data-compose-restore data-container="${escapeHtml(v.container)}" title="${appsT("undo_tip", { n: v.backups })}">${uiIcon("repeat", 14)} ${appsT("undo")}</button>`);

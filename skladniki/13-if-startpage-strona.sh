@@ -12,7 +12,7 @@ NAZWA="$(t 'IF-startpage (strona startowa)')"
 WERSJA=9
 # 9 (26.12.2026): dyski na foldery użytkowników IF-Plików (PLIKI_UZYTKOWNICY w compose strony).
 
-IFSTARTPAGE_TAG="v0.8.1"
+IFSTARTPAGE_TAG="v0.8.2"
 
 ifstartpage_compose() {
     printf '%s\n' "${USER_HOME}/docker/app/if-startpage/compose.yaml"
@@ -23,15 +23,25 @@ ifstartpage_kontener_jest() {
 }
 
 # Wersja działającej strony (z nazwy obrazu), np. v0.1.7.2; pusto, gdy nie da się odczytać.
+# Obraz próbny ma dopisek (v0.8.0-proba) — liczy się sam numer.
 ifstartpage_wersja() {
-    docker inspect -f '{{.Config.Image}}' if-startpage 2>/dev/null | sed -n 's/.*:\(v[0-9][0-9.]*\)$/\1/p'
+    docker inspect -f '{{.Config.Image}}' if-startpage 2>/dev/null | sed -nE 's/.*:(v[0-9][0-9.]*)(-[A-Za-z0-9._-]+)?$/\1/p'
 }
 
-# Prawda, gdy strona jest starsza niż porównawcza.
+# Prawda, gdy strona działa z obrazu próbnego: zbudowanego na serwerze (if-startpage:…) albo z dopiskiem po numerze.
+ifstartpage_probna() {
+    docker inspect -f '{{.Config.Image}}' if-startpage 2>/dev/null | grep -qE '^if-startpage:|:v[0-9][0-9.]*-'
+}
+
+# Prawda, gdy strona jest starsza niż porównawcza. Próbna z tym samym numerem też: wydana wersja ją zastępuje.
 ifstartpage_starsza() {
     local obecna
     obecna="$(ifstartpage_wersja)"
-    [ -n "$obecna" ] && [ "$obecna" != "$IFSTARTPAGE_TAG" ] \
+    if [ "$obecna" = "$IFSTARTPAGE_TAG" ]; then
+        ifstartpage_probna
+        return
+    fi
+    [ -n "$obecna" ] \
         && [ "$(printf '%s\n%s\n' "$obecna" "$IFSTARTPAGE_TAG" | sort -V | head -n 1)" = "$obecna" ]
 }
 
@@ -196,7 +206,9 @@ zainstaluj() {
         if ifstartpage_starsza; then
             stary="$(ifstartpage_etykieta com.docker.compose.project.config_files)"
             info "$(t 'Strona startowa: %s → %s' "$(ifstartpage_wersja)" "${IFSTARTPAGE_TAG}")"
-            sed -i "s#\(image: *ghcr.io/if-faber/if-startpage:\)v[0-9.]*#\1${IFSTARTPAGE_TAG}#" "$stary"
+            # Także z obrazu próbnego; „pull_policy: never” dotyczyło tylko obrazu z tego serwera.
+            sed -i -E -e "s#^( *image: *)(ghcr\.io/if-faber/)?if-startpage:[A-Za-z0-9._-]+#\1ghcr.io/if-faber/if-startpage:${IFSTARTPAGE_TAG}#" \
+                -e '/^ *pull_policy: *never *$/d' "$stary"
             ifstartpage_dopisz_mnt "$stary"
             ifstartpage_dopisz_dyski "$stary"
             pobierz_obrazy "$stary"
