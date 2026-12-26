@@ -236,6 +236,9 @@ T['Oficjalny dodatek: diagnostyka (sosreport)']='Official add-on: diagnostics (s
 T['Wtyczki 45Drives']='45Drives plugins'
 T['Wtyczka: Explorer']='Plugin: Explorer'
 T['Wtyczka: Docker Manager']='Plugin: Docker Manager'
+T['Wtyczka: Docker Compose — pobieranie']='Plugin: Docker Compose — download'
+T['Wtyczka: Docker Compose — suma kontrolna']='Plugin: Docker Compose — checksum'
+T['Wtyczka: Docker Compose']='Plugin: Docker Compose'
 T['Wtyczka: CTOP']='Plugin: CTOP'
 T['Restart Cockpit']='Restarting Cockpit'
 

@@ -2,18 +2,40 @@
 # Składnik: Cockpit i wtyczki (install-myhome.sh, krok „Cockpit i wtyczki”)
 #
 # Świadomie pominięte (opis w install-myhome.sh): Sensors (tylko Fahrenheity,
-# CTOP pokazuje temperatury), Compose (dubluje Dockge, wymaga Node.js 22+).
+# CTOP pokazuje temperatury).
+#
+# WERSJA 2: wtyczka Docker Compose (RXTX4816/cockpit-compose) — stosy aplikacji w Cockpit, obok Dockge.
+# Gotowy pakiet .deb z GitHuba (Node.js niepotrzebny), konkretna wersja z sumą kontrolną.
 NAZWA="$(t 'Cockpit i wtyczki')"
-WERSJA=1
+WERSJA=2
+
+COCKPIT_COMPOSE_WERSJA="1.0.1"
+COCKPIT_COMPOSE_SHA256="1d195ef2204974822f29e5346a55a9811e13f717cb6391a4cdad819821c84a08"
 
 sprawdz() {
     local p
     pakiet_jest cockpit || return 1
     brak_pakietow udisks2-lvm2 udisks2-btrfs cockpit-sosreport \
-        cockpit-navigator cockpit-file-sharing cockpit-identities dockermanager
+        cockpit-navigator cockpit-file-sharing cockpit-identities dockermanager cockpit-compose
     for p in explorer ctop; do
         [ -d "/usr/share/cockpit/$p" ] || printf '%s\n' "$(t 'wtyczka %s' "$p")"
     done
+}
+
+# Pobiera pakiet wtyczki Docker Compose, sprawdza sumę kontrolną i dopiero wtedy instaluje.
+zainstaluj_cockpit_compose() {
+    local plik="cockpit-compose_${COCKPIT_COMPOSE_WERSJA}-1_all.deb" katalog rc=0
+    katalog="$(mktemp -d)"
+    chmod 755 "$katalog"   # apt czyta pakiet jako użytkownik _apt
+    {
+        run "$(t 'Wtyczka: Docker Compose — pobieranie')" curl -fsSL --retry 3 -o "$katalog/$plik" \
+            "https://github.com/RXTX4816/cockpit-compose/releases/download/v${COCKPIT_COMPOSE_WERSJA}/$plik" \
+        && run_sh "$(t 'Wtyczka: Docker Compose — suma kontrolna')" \
+            "echo '$COCKPIT_COMPOSE_SHA256  $katalog/$plik' | sha256sum -c -" \
+        && run "$(t 'Wtyczka: Docker Compose')" apt-get install -y "$katalog/$plik"
+    } || rc=1
+    rm -rf "$katalog"
+    return "$rc"
 }
 
 zainstaluj() {
@@ -36,6 +58,8 @@ zainstaluj() {
         > /etc/apt/sources.list.d/cockpit-dockermanager.list
     run "$(t 'Aktualizacja listy pakietów')" apt-get update
     run "$(t 'Wtyczka: Docker Manager')" apt-get install -y dockermanager
+
+    zainstaluj_cockpit_compose
 
     rm -rf /usr/share/cockpit/ctop
     run "$(t 'Wtyczka: CTOP')" git clone --depth 1 https://github.com/ismetozalp/ctop.git /usr/share/cockpit/ctop

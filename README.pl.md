@@ -69,7 +69,7 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
 | Katalogi serwera | `~/docker/app`, `~/docker/app-data` i foldery robocze |
 | Dockge | menedżer stosów Docker Compose (port 5001) |
 | Samba | udostępnianie plików w sieci domowej; smbclient i cifs-utils (udziały z innych urządzeń w Quantum) |
-| Cockpit i wtyczki | panel serwera (port 9090), moduły dysków, sosreport, 45Drives (Navigator, File Sharing, Identities), Explorer, Docker Manager, CTOP |
+| Cockpit i wtyczki | panel serwera (port 9090), moduły dysków, sosreport, 45Drives (Navigator, File Sharing, Identities), Explorer, Docker Manager, Docker Compose (od 0.7.13), CTOP |
 | Wykresy w Cockpit | PCP — historia obciążenia |
 | Wyłączenie zbędnych usług | colord, nfs-blkmap |
 | Narzędzia dla IF-startpage | ShellCheck, lista aktualizacji Debiana dla strony startowej (codziennie i od razu po każdej aktualizacji) |
@@ -79,6 +79,8 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
 
 Wtyczki 45Drives i Docker Manager pochodzą spoza repozytoriów Debiana (45Drives — skrypt
 `curl | bash` z uprawnieniami roota, Docker Manager — repozytorium bez sprawdzania podpisu).
+Wtyczka Docker Compose ([cockpit-compose](https://github.com/RXTX4816/cockpit-compose), AGPL-3.0) to pakiet z GitHuba autora
+w stałej wersji, ze sprawdzeniem sumy kontrolnej. Pokazuje w Cockpit te same stosy co Dockge; Dockge zostaje.
 
 ## Instalacja
 

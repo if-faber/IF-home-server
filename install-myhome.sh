@@ -598,12 +598,8 @@ run "Wtyczka: Docker Manager" apt install -y dockermanager
 # dublowałby tę funkcję bez żadnej przewagi, a wymagał dodatkowego kroku
 # budowania (make + npm).
 
-# Wtyczka Compose (RXTX4816/cockpit-compose) ŚWIADOMIE pominięta: dubluje
-# funkcję, którą już mamy w Dockge (zarządzanie stosami Docker Compose), a
-# wymaga Node.js 22+ do zbudowania (tu mamy 20.x) — niepotrzebna złożoność
-# dla funkcji, którą i tak robi Dockge. Szablony compose.yaml dla
-# poszczególnych usług będą opisane w dokumentacji (ideaforge.pl), nie w
-# osobnej wtyczce Cockpit.
+# Wtyczka Docker Compose (RXTX4816/cockpit-compose): instaluje ją if-server od v0.7.13
+# (skladniki/09-cockpit.sh, „Upgrade”). Ten starszy skrypt jej nie dokłada.
 
 rm -rf /usr/share/cockpit/ctop
 run "Wtyczka: CTOP" git clone --depth 1 https://github.com/ismetozalp/ctop.git /usr/share/cockpit/ctop

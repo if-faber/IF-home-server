@@ -69,7 +69,7 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
 | Server folders | `~/docker/app`, `~/docker/app-data` and working folders |
 | Dockge | Docker Compose stack manager (port 5001) |
 | Samba | file sharing on the home network; smbclient and cifs-utils (shares from other devices in Quantum) |
-| Cockpit and plugins | server panel (port 9090), disk modules, sosreport, 45Drives (Navigator, File Sharing, Identities), Explorer, Docker Manager, CTOP |
+| Cockpit and plugins | server panel (port 9090), disk modules, sosreport, 45Drives (Navigator, File Sharing, Identities), Explorer, Docker Manager, Docker Compose (since 0.7.13), CTOP |
 | Charts in Cockpit | PCP — load history |
 | Unneeded services off | colord, nfs-blkmap |
 | Tools for IF-startpage | ShellCheck, the Debian update list for the start page (daily and right after every update) |
@@ -79,6 +79,8 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
 
 The 45Drives and Docker Manager plugins come from outside the Debian repositories (45Drives — a
 `curl | bash` script run as root, Docker Manager — a repository without signature checking).
+The Docker Compose plugin ([cockpit-compose](https://github.com/RXTX4816/cockpit-compose), AGPL-3.0) is a package from its author's
+GitHub in a fixed version, with a checksum check. It shows the same stacks in Cockpit as Dockge; Dockge stays.
 
 ## Installation
 

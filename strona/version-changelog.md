@@ -5,6 +5,13 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.7.13 — 2026-12-26
+
+- **Program serwera (`if-server`):** nowa wtyczka Cockpita **Docker Compose** (cockpit-compose 1.0.1) — podgląd, uruchamianie i edycja
+  stosów aplikacji w Cockpit. Dockge zostaje. Sama strona bez zmian.
+
+---
+
 ## v0.7.12 — 2026-12-26
 
 - **IF-Browser** (nowy, włącza się w Zapleczu → Moduły): pliki serwera na stronie startowej — dyski i foldery, podgląd dokumentów,
