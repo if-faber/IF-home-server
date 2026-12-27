@@ -41,6 +41,13 @@
   }
 
   // Rysuje od nowa tylko po zmianie ustawień w Zapleczu — inaczej widżety zostają z danymi (np. kursy, wpisy).
+  // Ołówek w rogu kafla (Darek 28.12.2026): od razu okienko tego widżetu w Zapleczu (za PIN-em jak całe Zaplecze).
+  function addEdit(box, wg) {
+    if (box.querySelector(":scope > .wb-edit")) return;
+    const label = escapeHtml(ifWidgetText("edit", "Edytuj widżet"));
+    box.insertAdjacentHTML("beforeend", `<a class="wb-edit" href="./mods/admin/?tab=widgets&amp;widget=${encodeURIComponent(wg.uid)}" title="${label}" aria-label="${label}">✎</a>`);
+  }
+
   function renderWidgets(board) {
     const grid = board.querySelector("#widgetBoardGrid");
     if (!grid) return;
@@ -54,6 +61,7 @@
     for (const wg of widgets) {
       const box = grid.querySelector(`[data-widget-uid="${CSS.escape(wg.uid)}"]`);
       try { IFWidgets.types[wg.type].render(box, contextFor(wg)); } catch (error) { console.error("widget", wg.type, error); }
+      addEdit(box, wg);
     }
   }
 
@@ -77,7 +85,7 @@
   function fits(box) {
     const tile = box.getBoundingClientRect();
     return [...box.querySelectorAll("*")].every((el) => {
-      if (el.tagName === "IMG") return true;
+      if (el.tagName === "IMG" || el.classList.contains("wb-edit")) return true;
       const r = el.getBoundingClientRect();
       if (!r.width || !r.height) return true;
       if (r.top < tile.top + MARGIN || r.bottom > tile.bottom - MARGIN || r.left < tile.left + MARGIN || r.right > tile.right - MARGIN) return false;
@@ -129,7 +137,7 @@
         .then(() => def.refresh(box, ctx))
         .then((result) => { st.failed = result === false; })
         .catch((error) => { st.failed = true; console.error("widget", wg.type, error); })
-        .finally(() => { st.busy = false; fitWidget(board, wg); });
+        .finally(() => { st.busy = false; addEdit(box, wg); fitWidget(board, wg); });
     }
   }
 

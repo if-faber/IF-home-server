@@ -3,7 +3,7 @@ name_native: Pogoda
 description: Current weather for a chosen place (Open-Meteo).
 description_native: Aktualna pogoda dla wybranego miejsca (Open-Meteo).
 native_language: pl
-version: 1.0.0
+version: 1.0.1
 icon: sun
 author: Idea Forge
 author_url: https://ideaforge.pl

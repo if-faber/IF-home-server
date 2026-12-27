@@ -1537,9 +1537,12 @@ app.post("/api/admin/unlock", (req, res) => {
   const provided = String(req.body?.pin || "").trim();
   // Własny PIN zalogowanej osoby: superadminowi otwiera całe Zaplecze, użytkownikowi tylko Profil. Nie zeruje licznika pomyłek —
   // inaczej między zgadywaniem PIN-u administratora wystarczyłoby podawać swój. „admin” = Profil nie wystarczy.
-  const own = kontoModule.openWithPin(req, provided, Boolean(req.body?.admin));
-  if (own) return res.set("Cache-Control", "no-store").json({ success: true, user: own === "user" });
+  // PIN administratora ma pierwszeństwo (27.12.2026): własny PIN taki sam jak on nie może zawężać wejścia do Profilu.
   const ok = Boolean(provided) && pinsEqual(provided, getDashboardPin());
+  if (!ok) {
+    const own = kontoModule.openWithPin(req, provided, Boolean(req.body?.admin));
+    if (own) return res.set("Cache-Control", "no-store").json({ success: true, user: own === "user" });
+  }
   registerPinResult(req, ok);
   if (!ok) return apiError(res, 403, "pin_invalid", "Niepoprawny PIN");
   const old = pinSession(req);
@@ -1662,13 +1665,14 @@ function loadNotes() {
 
 function saveNotes(data) {
   writeJsonFile(NOTES_FILE, { notes: data.notes, settings: data.settings });
+  notifCache.at = 0;   // prośba do administratora ma być w powiadomieniach od razu
 }
 
 // Usuwa notatki bez flagi: po czasie życia, potem najstarsze ponad limit (oprócz właśnie dodanej).
 function pruneNotes(data, keepId = null) {
   const deadline = Date.now() - data.settings.lifeDays * 24 * 60 * 60 * 1000;
-  let notes = data.notes.filter((note) => note.flag || note.id === keepId || Date.parse(note.created) >= deadline);
-  const oldestFirst = notes.filter((note) => !note.flag && note.id !== keepId).sort((a, b) => Date.parse(a.created) - Date.parse(b.created));
+  let notes = data.notes.filter((note) => note.flag || note.admin || note.id === keepId || Date.parse(note.created) >= deadline);
+  const oldestFirst = notes.filter((note) => !note.flag && !note.admin && note.id !== keepId).sort((a, b) => Date.parse(a.created) - Date.parse(b.created));
   while (notes.length > data.settings.maxNotes && oldestFirst.length) {
     const victim = oldestFirst.shift();
     notes = notes.filter((note) => note.id !== victim.id);
@@ -1690,7 +1694,7 @@ function noteFields(body, settings) {
   if (!text) return { error: ["note_empty", "Notatka jest pusta."] };
   if (text.length > settings.maxChars) return { error: ["note_too_long", `Notatka ma ${text.length} znaków — można najwyżej ${settings.maxChars}.`, { length: text.length, max: settings.maxChars }] };
   if (tag.length > NOTE_TAG_MAX) return { error: ["note_tag_too_long", `Tag może mieć najwyżej ${NOTE_TAG_MAX} znaków.`, { max: NOTE_TAG_MAX }] };
-  return { text, tag, flag: body?.flag === true };
+  return { text, tag, flag: body?.flag === true, admin: body?.admin === true };
 }
 
 app.get("/api/notes", (req, res) => {
@@ -1706,7 +1710,8 @@ app.post("/api/notes", (req, res) => {
   const data = loadNotes();
   const fields = noteFields(req.body, data.settings);
   if (fields.error) return apiError(res, 400, ...fields.error);
-  const note = { id: crypto.randomUUID(), created: new Date().toISOString(), ...fields };
+  // Podpis bierze serwer z zalogowanego konta, nigdy z przeglądarki (Darek 27.12.2026); bez logowania notatka jest bez podpisu.
+  const note = { id: crypto.randomUUID(), created: new Date().toISOString(), ...fields, author: kontoModule.login(req) };
   data.notes.push(note);
   pruneNotes(data, note.id);
   if (data.notes.length > data.settings.maxNotes) {
@@ -4799,6 +4804,7 @@ app.post("/api/samba/user/password", requirePin, (req, res) => {
 app.post("/api/samba/user/remove", requirePin, (req, res) => {
   const login = String(req.body?.login || "");
   if (!sambaScan().accounts.includes(login)) return apiError(res, 404, "samba_share_account", `Nie ma konta Samby „${login}” — odśwież stronę.`, { konto: login });
+  if (plikiModule.lastAdmin(login)) return apiError(res, 409, "files_last_admin", "Musi zostać co najmniej jeden Admin.");
   if (sambaJob(res, "samba_konto_usun", { login })) kontoModule.endLogin(login, req);
 });
 
@@ -4830,7 +4836,7 @@ const NOTIF_FILE = path.join(CONFIG_DIR, "powiadomienia.json");
 const NOTIF_KINDS = ["mail", "admin", "files"];   // files — zmiany i błędy w IF-Plikach (pliki-dziennik.js), Darek 25.12.2026
 const NOTIF_MODES = ["reczny", "auto"];
 const NOTIF_CACHE_MS = 60 * 1000;
-const NOTIF_ID = /^(udzial|komunikat|stan|plik):[^\u0000-\u001f]{1,200}$/;
+const NOTIF_ID = /^(udzial|komunikat|stan|plik|notatka):[^\u0000-\u001f]{1,200}$/;
 // Komunikaty serwera (v0.7.6, Darek 10.12.2026): koniec instalacji, koniec aktualizacji, później skanowanie zdjęć, OCR…
 // Każdy komunikat to plik config/komunikaty/<nazwa>.json, który dopisuje if-server (albo inna praca serwera):
 //   { "kod": "storage_done", "zmienne": { "nazwa": "…" }, "wazne": true, "czas": "2026-12-10T…" }
@@ -4904,6 +4910,13 @@ async function notifCollect() {
   if (program) admin.unshift({ id: `stan:wydanie-${program.latest}`, kind: "message", code: "program_new", vars: program, important: false, time: "" });
   for (const u of sambaScan().registry) {
     admin.push({ id: `udzial:${u.name.toLowerCase()}`, kind: "share", name: u.name, path: u.path, accounts: u.accounts });
+  }
+  // Szybkie notatki z flagą „Administracja” — prośby domowników (Darek 27.12.2026). X chowa powiadomienie, notatka zostaje.
+  if (loadDashboardSettings().notesEnabled === true) {
+    for (const note of loadNotes().notes.filter((n) => n.admin)) {
+      admin.unshift({ id: `notatka:${note.id}`, kind: "message", code: note.author ? "note_request" : "note_request_anon",
+        vars: { autor: note.author || "", tekst: note.text }, important: false, time: note.created });
+    }
   }
   return { admin, mail: [], errors: [] };
 }

@@ -17,6 +17,7 @@ async function unlockAdmin(e) {
     if (opened.user) {
       await accountLoad();
       if (!state.userMode) await enterUserMode();
+      else hidePinDialog();
       return;
     }
     leaveUserMode();
@@ -75,6 +76,8 @@ function leaveUserMode() {
   document.body.classList.remove("is-user-mode");
 }
 
+document.querySelector("#userModeUnlock")?.addEventListener("click", () => showPinDialog(true));
+
 // Pod polem PIN: kto jest zalogowany i czyj PIN podać, a gdy go nie ma albo nie pamięta — hasło.
 function renderPinHelp() {
   let box = document.querySelector("#pinHelp");
@@ -105,6 +108,19 @@ window.addEventListener("if-account", (event) => {
   }
 });
 
+// Serwer odrzucił zapytanie z otwartego Zaplecza: gdy nie zna już sesji (np. restart strony), wraca okienko PIN.
+// Sesję sprawdzamy, bo tym samym kodem serwer odpowiada na błędny PIN wpisany w formularzu.
+window.addEventListener("if-pin-rejected", async () => {
+  const dashboard = document.querySelector("#adminDashboard");
+  if (dashboard.style.display !== "grid" || state.userMode) return;
+  try {
+    if ((await request("/api/admin/session")).loggedIn) return setStoredAdminPin("1");
+  } catch { return; }
+  if (dashboard.style.display !== "grid") return;   // inne zapytanie już zablokowało
+  dashboard.style.display = "none";
+  showPinDialog();
+});
+
 // Okienko PIN Zaplecza (wspólne ze stroną): pokazanie i schowanie. adminOnly — liczy się tylko PIN administratora.
 async function showPinDialog(adminOnly = false) {
   pinAdminOnly = adminOnly === true;
@@ -127,7 +143,8 @@ async function autoUnlockIfStored() {
   if (!getStoredAdminPin()) {
     await accountLoad();
     // Użytkownik bez uprawnień do Zaplecza widzi od razu swój Profil; superadmin podaje PIN.
-    if (account.user?.open && !account.user.admin) return enterUserMode();
+    const tab = new URLSearchParams(window.location.search).get("tab");
+    if (account.user?.open && !account.user.admin && (tab === "users" || tab === "profile")) return enterUserMode();
     return showPinDialog();
   }
 

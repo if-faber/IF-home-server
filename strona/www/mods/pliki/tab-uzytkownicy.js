@@ -9,6 +9,7 @@ function awHtml() {
 const awSize = (bytes) => (bytes == null ? "?" : `${new Intl.NumberFormat(document.documentElement.lang || "pl", { maximumFractionDigits: 1 }).format(bytes / 1024 ** 3)} GB`);
 
 function awRow(user, data) {
+  const admin = user.admin || data.first;                                   // pierwsze konto to Admin (Darek 27.12.2026)
   const waiting = user.state === "waiting";
   const disks = data.disks.map((d) => `<option value="${escapeHtml(d.place)}"${d.place === user.place ? " selected" : ""}${d.connected || d.place === user.place ? "" : " disabled"}>${escapeHtml(d.name)} · ${d.connected ? apT("users_free", { size: awSize(d.free) }) : apT("offline")}</option>`).join("");
   return `
@@ -19,9 +20,9 @@ function awRow(user, data) {
         : `<select name="active"><option value="yes">${apT("users_active")}</option><option value="no"${user.state === "inactive" ? " selected" : ""}>${apT("users_inactive")}</option></select>`}</label>
       <label>${apT("users_disk")}<select name="place" required><option value="">${apT("users_pick_disk")}</option>${disks}</select></label>
       <button class="button primary">${apT("users_approve")}</button>
-      <details><summary>${apT("users_more")}: ${apT(user.admin ? "users_role_admin" : "users_role_user")}</summary>
-        <label>${apT("users_role")}<select name="role"><option value="user">${apT("users_role_user")}</option><option value="admin"${user.admin ? " selected" : ""}>${apT("users_role_admin")}</option></select></label>
-        <fieldset class="aw-folders" data-aw-folders${user.admin ? " hidden" : ""}><legend>${apT("users_access")}</legend>
+      <details><summary>${apT("users_more")}: ${apT(admin ? "users_role_admin" : "users_role_user")}</summary>
+        <label>${apT("users_role")}<select name="role"><option value="user">${apT("users_role_user")}</option><option value="admin"${admin ? " selected" : ""}>${apT("users_role_admin")}</option></select></label>
+        <fieldset class="aw-folders" data-aw-folders${admin ? " hidden" : ""}><legend>${apT("users_access")}</legend>
           ${data.folders.map((f) => `<label><input type="checkbox" name="access" value="${f.id}"${user.access.includes(f.id) ? " checked" : ""}> <span>${escapeHtml(f.path)}</span></label>`).join("") || `<p class="empty">${apT("adm_none")}</p>`}
         </fieldset>
       </details>

@@ -55,5 +55,6 @@
   "paste": "Wklej ze schowka",
   "paste_denied": "Przeglądarka nie daje tej stronie dostępu do schowka (działa tylko przez HTTPS) — wklej skrótem Ctrl+V.",
   "paste_empty": "Schowek jest pusty.",
-  "paste_cut": "Wklejony tekst przycięty do limitu {max} znaków."
+  "paste_cut": "Wklejony tekst przycięty do limitu {max} znaków.",
+  "flag_admin": "Administracja"
 }

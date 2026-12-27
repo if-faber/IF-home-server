@@ -5,6 +5,16 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.8.6 — 2026-12-28
+
+- **Widżety: przycisk „Zapisz” i komunikaty w okienku.** Wcześniej „Zapisano” i błędy chowały się pod okienkiem, a wpisane, niewybrane miasto przepadało.
+- **Ołówek na kaflu widżetu** otwiera od razu jego ustawienia w Zapleczu (za PIN-em).
+- **Własny widżet** (Magazyn): wklej kod ze strony, kliknij „Dostosuj”, popraw i zapisz. Działa w zamkniętej ramce, bez dostępu do strony.
+- **Radar pogodowy: przybliżenie 5–12** (domyślnie 9 dla wybranego miejsca, 5 dla całej Polski).
+- **Notatki z flagą „Administracja”** trafiają do powiadomień administratora, z podpisem zalogowanej osoby.
+- **Rola „Superadmin” nazywa się teraz „Admin”.** Pierwsze konto jest domyślnie Adminem, ostatniego Admina nie da się usunąć.
+- **Okienko PIN** pokazuje się, gdy sesja wygaśnie; konto bez roli Admin może przyciskiem przejść do całego Zaplecza po podaniu PIN-u.
+
 ## v0.8.5 — 2026-12-27
 
 - **Nowe logo MyHome na ekranie logowania Cockpita.**

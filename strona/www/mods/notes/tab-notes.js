@@ -48,6 +48,7 @@ function renderNotesTab() {
         <div class="notes-edit-row">
           <label>${anT("tag")}<input id="adminNoteTag" list="adminNoteTags" maxlength="40" autocomplete="off"><datalist id="adminNoteTags"></datalist></label>
           <label class="notes-flag-field"><span class="checkbox-row"><input id="adminNoteFlag" type="checkbox"> ${uiIcon("flag", 16)} ${anT("flag_important")}</span></label>
+          <label class="notes-flag-field"><span class="checkbox-row"><input id="adminNoteAdmin" type="checkbox"> ${uiIcon("send", 16)} ${anT("flag_admin")}</span></label>
         </div>
         <p class="form-error" id="adminNoteError" role="alert" hidden></p>
         <menu><button type="button" class="button" data-an-close>${anT("cancel")}</button><button class="button primary" type="submit">${uiIcon("save", 16)} ${anT("save")}</button></menu>
@@ -124,7 +125,7 @@ function renderAdminNoteRows() {
     <tr data-note-id="${escapeHtml(note.id)}">
       <td class="notes-no">${no}</td>
       <td class="notes-date">${escapeHtml(adminNoteDate(note.created))}</td>
-      <td class="notes-text">${escapeHtml(note.text)}</td>
+      <td class="notes-text">${escapeHtml(note.text)}${note.admin || note.author ? `<small class="notes-meta">${note.admin ? `${uiIcon("send", 12)} ${anT("flag_admin")}` : ""}${note.admin && note.author ? " · " : ""}${escapeHtml(note.author || "")}</small>` : ""}</td>
       <td class="notes-tag">${note.tag ? `<button type="button" class="notes-tag-chip" data-an-tag="${escapeHtml(note.tag)}" title="${anT("filter_tag")}">${escapeHtml(note.tag)}</button>` : ""}</td>
       <td class="notes-flag"><button type="button" class="button notes-flag-btn${note.flag ? " is-on" : ""}" data-an-op="flag" title="${anT(note.flag ? "flag_off" : "flag_on")}" aria-pressed="${note.flag}">${uiIcon("flag", 16)}</button></td>
       <td class="notes-ops">
@@ -133,7 +134,7 @@ function renderAdminNoteRows() {
         <button type="button" class="button danger" data-an-op="delete" title="${anT("delete")}" aria-label="${anT("delete")}">${uiIcon("close", 16)}</button>
       </td>
     </tr>`).join("") : `<tr><td colspan="6" class="notes-empty">${anT(adminNotes.notes.length ? "no_match" : "empty")}</td></tr>`;
-  const flagged = adminNotes.notes.filter((note) => note.flag).length;
+  const flagged = adminNotes.notes.filter((note) => note.flag || note.admin).length;
   document.querySelector("#anSummary").textContent = t("mods.notes.summary", { count: adminNotes.notes.length, max: adminNotes.settings.maxNotes, flagged, days: adminNotes.settings.lifeDays });
 }
 
@@ -146,6 +147,7 @@ function openAdminNoteEdit(id = null) {
   text.value = note?.text || "";
   document.querySelector("#adminNoteTag").value = note?.tag || "";
   document.querySelector("#adminNoteFlag").checked = Boolean(note?.flag);
+  document.querySelector("#adminNoteAdmin").checked = Boolean(note?.admin);
   const tags = [...new Set(adminNotes.notes.map((item) => item.tag).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   document.querySelector("#adminNoteTags").innerHTML = tags.map((tag) => `<option value="${escapeHtml(tag)}">`).join("");
   document.querySelector("#adminNoteError").hidden = true;
@@ -167,7 +169,8 @@ async function saveAdminNote(event) {
   const body = {
     text: document.querySelector("#adminNoteText").value,
     tag: document.querySelector("#adminNoteTag").value,
-    flag: document.querySelector("#adminNoteFlag").checked
+    flag: document.querySelector("#adminNoteFlag").checked,
+    admin: document.querySelector("#adminNoteAdmin").checked
   };
   try {
     await request(`/api/notes${id ? `/${encodeURIComponent(id)}` : ""}`, { method: id ? "PUT" : "POST", body: JSON.stringify(body) });

@@ -10,6 +10,7 @@
 let widgetsSubTab = "widgets";
 let widgetsConfig = null;          // sztuki (ifWidgetsNormalize), null = jeszcze nie wczytane
 let widgetsInfo = {};              // nagłówki install.txt rodzajów: { rodzaj: { name, version, author, … } }
+let widgetsOpenUid = new URLSearchParams(window.location.search).get("widget");   // z ołówka na tablicy
 const widgetsOptionState = {};     // stan okienka opcji sztuki (np. wyniki wyszukiwania miejsca)
 const wgT = (key, vars) => escapeHtml(t(`mods.widgets.${key}`, vars));
 
@@ -101,16 +102,37 @@ async function loadWidgetsConfig() {
     widgetsConfig = ifWidgetsNormalize(await request("/api/mods/widgets/data"));
   } catch (error) {
     widgetsConfig = ifWidgetsNormalize({});
-    showToast(error.message);
+    widgetsNotify(error.message, true);
   }
   await Promise.all(IF_WIDGET_BUILTIN.map(async (type) => {
     try { widgetsInfo[type] = parseWidgetInstallTxt(await (await fetch(`../widgets/types/${type}/install.txt`, { cache: "no-store" })).text()); } catch {}
   }));
   if (state.activeTab === "widgets") switchTab("widgets");
+  openRequestedWidget();
+}
+
+// Wejście z ołówka: okienko otwieramy dopiero po PIN-ie, żeby go nie zasłonić.
+function openRequestedWidget() {
+  if (!widgetsOpenUid) return;
+  if (document.querySelector("#pinDialog")?.open) return void setTimeout(openRequestedWidget, 500);
+  const uid = widgetsOpenUid;
+  widgetsOpenUid = null;
+  widgetsSubTab = "widgets";
+  openWidgetDialog(uid);
 }
 
 async function saveWidgetsConfig() {
   await request("/api/mods/widgets/data", { method: "PUT", body: JSON.stringify({ version: 2, widgets: widgetsConfig }) });
+}
+
+// Komunikat: przy otwartym okienku opcji — w okienku (dymek strony chowa się pod nim), inaczej zwykły dymek.
+function widgetsNotify(text, isError = false) {
+  const dialog = document.querySelector("#widgetOptionsDialog");
+  if (!dialog?.open) return showToast(text);
+  const line = dialog.querySelector('[data-wd="message"]');
+  line.textContent = text;
+  line.style.color = isError ? "var(--danger)" : "var(--accent)";
+  line.hidden = !text;
 }
 
 // Zapis zmiany sztuki; przy błędzie przywraca poprzednie wartości. Zwraca true/false.
@@ -121,11 +143,11 @@ async function updateWidget(uid, patch, message) {
   Object.assign(wg, patch);
   try {
     await saveWidgetsConfig();
-    if (message !== null) showToast(message || t("mods.widgets.saved"));
+    if (message !== null) widgetsNotify(message || t("mods.widgets.saved"));
     return true;
   } catch (error) {
     Object.assign(wg, before);
-    showToast(error.message);
+    widgetsNotify(error.message, true);
     return false;
   }
 }
@@ -142,6 +164,7 @@ function widgetDialog() {
             <button type="button" data-wd="close" aria-label="${wgT("dialog_close")}">×</button>
           </header>
           <div data-wd="body" style="display: grid; gap: 14px;"></div>
+          <p data-wd="message" role="status" style="margin: 14px 0 0; font-weight: 700;" hidden></p>
         </div>
       </dialog>`);
     dialog = document.querySelector("#widgetOptionsDialog");
@@ -157,6 +180,10 @@ function openWidgetDialog(uid) {
   if (!wg) return;
   const def = IFWidgets.types[wg.type];
   const dialog = widgetDialog();
+  if (!dialog.open) {
+    widgetsOptionState[uid] = {};
+    dialog.querySelector('[data-wd="message"]').hidden = true;
+  }
   const index = widgetsConfig.indexOf(wg);
   dialog.querySelector('[data-wd="title"]').innerHTML = `${uiIcon(def?.icon || "package", 20)} ${escapeHtml(ifWidgetName(wg.type))}`;
   const sizes = (def ? ifWidgetSizesOf(def) : IF_WIDGET_SIZES).map((size) => `<option value="${size}"${size === `${wg.w}x${wg.h}` ? " selected" : ""}>${size}</option>`).join("");
@@ -174,9 +201,24 @@ function openWidgetDialog(uid) {
     <div data-wd="options" style="display: grid; gap: 12px;"></div>
     <menu style="display: flex; justify-content: space-between; gap: 8px; padding: 0; margin: 0;">
       <button type="button" class="button danger" data-wd="remove">${uiIcon("trash", 16)} ${wgT("remove")}</button>
-      <button type="button" class="button" data-wd="done">${wgT("dialog_close")}</button>
+      <span style="display: flex; gap: 8px;">
+        <button type="button" class="button" data-wd="done">${wgT("dialog_close")}</button>
+        <button type="button" class="button active" data-wd="save">${uiIcon("check", 16)} ${wgT("dialog_save")}</button>
+      </span>
     </menu>`;
   body.querySelector('[data-wd="done"]').addEventListener("click", () => dialog.close());
+  // „Zapisz”: najpierw to, co wpisane, a jeszcze niewybrane (commit z options widżetu), potem zapis i zamknięcie.
+  body.querySelector('[data-wd="save"]').addEventListener("click", async (event) => {
+    const button = event.currentTarget;
+    button.disabled = true;
+    const commit = widgetsOptionState[uid]?.commit;
+    const ready = typeof commit === "function" ? await commit() : true;
+    if (ready && await updateWidget(uid, {}, null)) {
+      dialog.close();
+      widgetsNotify(t("mods.widgets.saved"));
+    }
+    button.disabled = false;
+  });
   body.querySelector('[data-wd="size"]').addEventListener("change", async (event) => {
     const [w, h] = event.target.value.split("x").map(Number);
     if (!(await updateWidget(uid, { w, h }))) openWidgetDialog(uid);
@@ -187,8 +229,8 @@ function openWidgetDialog(uid) {
     if (to < 0 || to >= widgetsConfig.length) return;
     widgetsConfig.splice(from, 1);
     widgetsConfig.splice(to, 0, wg);
-    try { await saveWidgetsConfig(); showToast(t("mods.widgets.order_saved")); }
-    catch (error) { widgetsConfig.splice(to, 1); widgetsConfig.splice(from, 0, wg); showToast(error.message); }
+    try { await saveWidgetsConfig(); widgetsNotify(t("mods.widgets.order_saved")); }
+    catch (error) { widgetsConfig.splice(to, 1); widgetsConfig.splice(from, 0, wg); widgetsNotify(error.message, true); }
     openWidgetDialog(uid);
   };
   body.querySelector('[data-wd="up"]').addEventListener("click", () => move(-1));
@@ -198,8 +240,8 @@ function openWidgetDialog(uid) {
     if (!ok) return;
     const at = widgetsConfig.indexOf(wg);
     widgetsConfig.splice(at, 1);
-    try { await saveWidgetsConfig(); showToast(t("mods.widgets.removed")); dialog.close(); }
-    catch (error) { widgetsConfig.splice(at, 0, wg); showToast(error.message); }
+    try { await saveWidgetsConfig(); dialog.close(); widgetsNotify(t("mods.widgets.removed")); }
+    catch (error) { widgetsConfig.splice(at, 0, wg); widgetsNotify(error.message, true); }
   });
 
   // Ustawienia widżetu — rysuje sam widget.js (options), z kontekstem do zapisu tej sztuki.
@@ -211,7 +253,7 @@ function openWidgetDialog(uid) {
       state: widgetsOptionState[uid],
       save: (patch, message) => updateWidget(uid, patch, message),
       request: (url, options) => request(url, options),
-      toast: (text) => showToast(text),
+      toast: (text, isError) => widgetsNotify(text, isError),
       rerender: () => draw()
     });
     Promise.resolve(def.options(optionsBox, ctx)).catch((error) => { console.error("widget options", wg.type, error); });
@@ -248,13 +290,13 @@ function bindWidgetsTabEvents() {
       widgetsConfig.push(wg);
       try {
         await saveWidgetsConfig();
-        showToast(t("mods.widgets.added", { name: ifWidgetName(wg.type) }));
+        widgetsNotify(t("mods.widgets.added", { name: ifWidgetName(wg.type) }));
         widgetsSubTab = "widgets";
         switchTab("widgets");
         openWidgetDialog(wg.uid);
       } catch (error) {
         widgetsConfig.pop();
-        showToast(error.message);
+        widgetsNotify(error.message, true);
       }
     });
   });

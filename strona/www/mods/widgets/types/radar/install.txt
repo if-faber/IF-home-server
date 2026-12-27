@@ -3,7 +3,7 @@ name_native: Radar pogodowy
 description: Windy precipitation radar; a click opens the full map.
 description_native: Radar opadów Windy; kliknięcie otwiera pełną mapę.
 native_language: pl
-version: 1.0.0
+version: 1.5.0
 icon: compass
 author: Idea Forge
 author_url: https://ideaforge.pl

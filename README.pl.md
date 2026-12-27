@@ -44,6 +44,7 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
   edytor tekstu, kopiowanie, przenoszenie, kosz i udostępnianie folderu w domu (Samba). Od 0.8.5: wgrywanie plików i folderów, szukanie, rozmiary i duplikaty,
   drukowanie, dziennik aktywności z eksportem, zasady dostępu do folderów i plików, podgląd po polsku; superadmin zmienia pliki na dyskach serwera. Domownik loguje się kontem Samby; administrator zatwierdza konto i wybiera, które foldery ono widzi.
 - **Proxy** (od 0.8.5, moduł włączany w Zapleczu → Moduły) — aplikacje pod nazwą zamiast numerów, przez Guarda na osobnym urządzeniu.
+- **Tablica widżetów** — zegar, pogoda, kursy, radio i radar; od 0.8.6 ołówek na kaflu otwiera ustawienia, a „Własny widżet” przyjmuje kod ze strony internetowej i uruchamia go w zamkniętej ramce.
 - **Aplikacje** — Instalator (compose z repozytorium aplikacji dopasowany do serwera: dane
   w `app-data`, stała wersja, wolne porty; od 0.8.0 sam pobiera i uruchamia aplikację) i aktualizacje jednym przyciskiem: kopia, nowa wersja,
   sprawdzenie, a przy błędzie powrót do poprzedniej wersji razem z danymi.
@@ -111,6 +112,7 @@ Zmiana języka: menu → Język / Language. Strona startowa: `http://<adres-serw
 | 0.7.9: czysta instalacja Debiana 13 i wszystkich składników, z FileBrowser Quantum | Lenovo ThinkCentre | 16 z 16 w dwóch podejściach (raz nie pobrał się obraz; ponowny Upgrade dokończył instalację) |
 | 0.8.0: czysta instalacja Debiana 13 i restart; Instalator aplikacji | maszyna wirtualna | 14 z 14, wszystko wstaje po restarcie, aplikacja zainstalowana i uruchomiona |
 | 0.8.0: aktualizacja z 0.7.15 (z Dockge) przez „Co nowego” → Upgrade, po angielsku | maszyna wirtualna | zaktualizowane 2 z 2, Dockge i ustawienia strony nietknięte |
+| 0.8.6: Upgrade z 0.8.5, widżety po aktualizacji zostają | serwer testowy | Upgrade bez błędów, widżety na miejscu |
 
 ## Historia projektu
 

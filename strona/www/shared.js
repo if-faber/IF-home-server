@@ -75,7 +75,10 @@ async function request(url, options = {}) {
   }
   if (!response.ok) {
     // Serwer nie zna już tej sesji (wygasła, restart strony, zmiana PIN-u) — przeglądarka też przestaje uważać się za zalogowaną.
-    if (response.status === 403 && data.code === "pin_invalid") clearStoredAdminPin(true);
+    if (response.status === 403 && data.code === "pin_invalid") {
+      clearStoredAdminPin(true);
+      window.dispatchEvent(new Event("if-pin-rejected"));   // Zaplecze sprawdza sesję i pokazuje okienko PIN (secure.js)
+    }
     const error = new Error(serverErrorText(data, "admin.messages", data.error || data.message || t("admin.messages.err_http", { status: response.status })));
     error.code = data.code;
     error.vars = data.vars;

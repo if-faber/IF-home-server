@@ -9,7 +9,7 @@
 // Dane modułu /api/mods/widgets/data → { version: 2, widgets: [ { uid, type, w, h, on, …ustawienia sztuki } ] };
 // kolejność na tablicy = kolejność listy.
 
-const IF_WIDGET_BUILTIN = ["clock", "weather", "rates", "radio", "radar"];
+const IF_WIDGET_BUILTIN = ["clock", "weather", "rates", "radio", "radar", "custom"];
 // Usunięte rodzaje (Darek 24.12.2026: Kamera i Strona WordPress) — sztuki z zapisanych ustawień są pomijane.
 const IF_WIDGET_REMOVED = ["camera", "wpsite"];
 
@@ -68,7 +68,7 @@ function ifWidgetNewInstance(type, list) {
 function ifWidgetsNormalize(data) {
   let list = Array.isArray(data?.widgets) ? data.widgets : [];
   if (data?.version !== 2) {
-    list = IF_WIDGET_BUILTIN.map((type) => {
+    list = IF_WIDGET_BUILTIN.filter((type) => type !== "custom").map((type) => {   // „Własny” dodaje się z Magazynu
       const saved = list.find((wg) => wg && wg.id === type) || {};
       const { id, ...rest } = saved;
       return { ...rest, uid: type, type, on: true };

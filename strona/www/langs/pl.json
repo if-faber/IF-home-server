@@ -627,7 +627,7 @@
       "pin_help": "Podaj PIN administratora albo zaloguj się na swoje konto.",
       "pin_own_user": "Otwiera Twój Profil bez wpisywania hasła. Gdy go zapomnisz, zaloguj się hasłem i ustaw nowy.",
       "pin_password": "Wejdź hasłem",
-      "pin_help_user": "Zalogowany: {name}. Podaj swój PIN.",
+      "pin_help_user": "Zalogowany: {name}. Podaj PIN administratora albo swój.",
       "pin_help_none": "Zalogowany: {name}. Nie masz jeszcze własnego PIN-u: wejdź hasłem i ustaw go, albo podaj PIN administratora.",
       "pin_help_admin": "Podaj PIN administratora.",
       "pin_login": "Zaloguj się jako użytkownik",
@@ -635,7 +635,7 @@
       "err_user_pin_needed": "Podaj swój PIN albo zaloguj się hasłem.",
       "users": "Użytkownicy",
       "edit": "Edytuj",
-      "role_admin": "superadmin",
+      "role_admin": "admin",
       "role_user": "użytkownik",
       "state_active": "aktywny",
       "state_inactive": "nieaktywny",
@@ -685,7 +685,8 @@
       "logout_tip": "Wyloguj z Zaplecza — przy następnym wejściu zapyta o PIN",
       "title_language": "Tłumacz",
       "nav_configs": "Konfiguracje",
-      "title_configs": "Konfiguracje"
+      "title_configs": "Konfiguracje",
+      "unlock_admin": "Całe Zaplecze (PIN)"
     },
     "pages": {
       "_desc": "Strony i sekcje — karta Zaplecza: strony w menu, sekcje, linki, ikony aplikacji.",
@@ -1827,6 +1828,14 @@
         "net_share_offline": {
           "title": "Udział „{nazwa}” nie odpowiada",
           "text": "Urządzenie z udziałem {miejsce} jest wyłączone albo poza siecią. Gdy wróci, ten komunikat zniknie sam."
+        },
+        "note_request": {
+          "title": "Prośba od: {autor}",
+          "text": "{tekst}"
+        },
+        "note_request_anon": {
+          "title": "Prośba bez podpisu",
+          "text": "{tekst}"
         }
       },
       "tab_files": "Pliki",

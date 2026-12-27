@@ -187,7 +187,7 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
     try { req.kto = rights.current(req); } catch (error) { return fail(res, error); }
     if (!req.kto) return apiError(res, 401, "user_logged_out", "Zaloguj się, żeby zobaczyć pliki.");
     if (req.kto.state === "inactive") return apiError(res, 403, "files_inactive", "To konto jest nieaktywne.");
-    return req.kto.approved ? next() : apiError(res, 403, "files_not_approved", "To konto czeka na zatwierdzenie przez superadmina.");
+    return req.kto.approved ? next() : apiError(res, 403, "files_not_approved", "To konto czeka na zatwierdzenie przez Admina.");
   };
   const route = (work) => (req, res) => { res.set("Cache-Control", "no-store"); Promise.resolve(work(req, res)).catch((error) => fail(res, error)); };
 
@@ -455,7 +455,7 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
   // ─── Zaplecze → Użytkownicy: zatwierdzanie kont, rola, dysk i dostęp do folderów z listy ───
   app.get("/api/pliki/uzytkownicy", requirePin, route(async (req, res) => {
     const users = rights.read(), mounts = mountPoints(), q = disks(), me = rights.current(req), first = !rights.admins(users).length, names = [...new Set([...accounts(), ...Object.keys(users)])].filter((login) => rights.validLogin(login) && login !== shares.HOME).sort();
-    if (!first && !me?.admin) throw new PlikiError(403, "files_only_admin", "Listę użytkowników widzi tylko zalogowany superadmin.");
+    if (!first && !me?.admin) throw new PlikiError(403, "files_only_admin", "Listę użytkowników widzi tylko zalogowany Admin.");
     res.json({ first,
       disks: await Promise.all(rights.USERS.map(async (root) => {
         const disk = path.dirname(root), connected = mounts.has(disk), space = connected ? await limited(fs.promises.statfs(root)).catch(() => null) : null;
@@ -468,10 +468,10 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
   // Zmienia tylko zalogowany superadmin z PIN-em administratora. Dopóki nie ma żadnego superadmina, wystarczy PIN (pierwsze ustawienie).
   app.post("/api/pliki/uzytkownicy", requirePin, route(async (req, res) => {
     const users = rights.read(), login = String(req.body?.login || ""), admins = rights.admins(users);
-    if (admins.length && !rights.current(req)?.admin) throw new PlikiError(403, "files_only_admin", "Uprawnienia zmienia tylko zalogowany superadmin.");
+    if (admins.length && !rights.current(req)?.admin) throw new PlikiError(403, "files_only_admin", "Uprawnienia zmienia tylko zalogowany Admin.");
     if (!rights.validLogin(login) || login === shares.HOME || !(accounts().includes(login) || Object.hasOwn(users, login))) throw new PlikiError(404, "files_no_user", "Nie ma takiego konta.");
     const admin = req.body.admin === true, active = req.body.active !== false, known = folders().map((f) => f.id);
-    if (!(admin && active) && (!admins.length || (admins.length === 1 && admins[0] === login))) throw new PlikiError(409, "files_last_admin", "Musi zostać co najmniej jeden superadmin.");
+    if (!(admin && active) && (!admins.length || (admins.length === 1 && admins[0] === login))) throw new PlikiError(409, "files_last_admin", "Musi zostać co najmniej jeden Admin.");
     const access = (Array.isArray(req.body.access) ? req.body.access : []).filter((id) => known.includes(id));
     const before = rights.person(login), place = String(req.body.place || ""), mounts = mountPoints();
     const root = rights.USERS.find((r) => toHost(r) === place);
@@ -520,5 +520,7 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
     save([...list, { id: crypto.randomBytes(6).toString("hex"), sciezka: hostPath }]);
   }
   const hideFolder = (hostPath) => save(folders().filter((f) => !inside(f.sciezka, hostPath)));
-  return { notifications: log.notifications, newAccount, status, diskHealth, usesDisk, isShown, showFolder, hideFolder };
+  // Konto jedynego aktywnego Admina: nie wolno go usunąć (Darek 27.12.2026).
+  const lastAdmin = (login) => { const admins = rights.admins(rights.read()); return admins.length === 1 && admins[0] === login; };
+  return { notifications: log.notifications, newAccount, status, diskHealth, usesDisk, isShown, showFolder, hideFolder, lastAdmin };
 };

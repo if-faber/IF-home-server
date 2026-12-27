@@ -13,7 +13,7 @@ WERSJA=10
 # 10 (27.12.2026): superadmin IF-Plików zmienia pliki na całych dyskach (PLIKI_ZAPIS_ADMIN).
 # 9 (26.12.2026): dyski na foldery użytkowników IF-Plików (PLIKI_UZYTKOWNICY w compose strony).
 
-IFSTARTPAGE_TAG="v0.8.5"
+IFSTARTPAGE_TAG="v0.8.6"
 
 ifstartpage_compose() {
     printf '%s\n' "${USER_HOME}/docker/app/if-startpage/compose.yaml"

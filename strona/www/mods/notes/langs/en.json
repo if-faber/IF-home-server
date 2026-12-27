@@ -55,5 +55,6 @@
   "paste": "Paste from clipboard",
   "paste_denied": "The browser does not give this page clipboard access (only over HTTPS) — paste with Ctrl+V.",
   "paste_empty": "The clipboard is empty.",
-  "paste_cut": "Pasted text cut to the {max}-character limit."
+  "paste_cut": "Pasted text cut to the {max}-character limit.",
+  "flag_admin": "Administration"
 }

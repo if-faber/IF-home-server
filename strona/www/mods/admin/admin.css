@@ -964,7 +964,8 @@ input[role="switch"]:checked + .module-switch-track { background: var(--module-o
 .module-tile-ghost { position: fixed; z-index: 1000; margin: 0; pointer-events: none; opacity: .92; transform: scale(1.03); }
 
 /* Zaplecze użytkownika: własny PIN otwiera tylko Profil (secure.js). */
-.is-user-mode .admin-nav > :not(#tab-users) { display: none; }
+.is-user-mode .admin-nav > :not(#tab-users):not(#userModeUnlock) { display: none; }
+body:not(.is-user-mode) #userModeUnlock { display: none; }
 #pinHelp p { margin: 0 0 8px; }
 
 /* Zakładki poziome Powiadomień: wybrana ma kreskę pod napisem. */

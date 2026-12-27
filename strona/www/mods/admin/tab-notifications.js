@@ -166,20 +166,21 @@ function notifStorage(n) {
 }
 
 function renderNotifMessage(n) {
+  const request = n.code.startsWith("note_request");   // prośba z szybkich notatek: treść z enterami, bez ramek na kopiowanie
   const vars = Object.fromEntries(Object.entries(n.vars || {}).map(([k, v]) => [k, `\u0000${k}\u0001`]));
   vars.address = `\u0000address\u0001`;
   const vals = { ...n.vars, address: `${location.hostname}${n.vars?.port ? `:${n.vars.port}` : ""}` };
   const fillAll = (text) => escapeHtml(text).replace(/\u0000([a-z0-9_]+)\u0001/gi, (m, k) => `<code>${escapeHtml(vals[k] ?? "")}</code>`);
   const title = t(`admin.notifications.msg.${n.code}.title`, vars);
   const storage = n.code.startsWith("storage_") ? notifStorage(n) : null;
-  const lines = storage ? [storage.text] : String(t(`admin.notifications.msg.${n.code}.text`, vars)).split("\n").filter(Boolean);
+  const lines = storage ? [storage.text] : request ? [] : String(t(`admin.notifications.msg.${n.code}.text`, vars)).split("\n").filter(Boolean);
   const go = storage ? storage.go : NOTIF_MSG_GO[n.code];
   return `<div class="notif-item notif-message${n.important ? " is-important" : ""}${n.isNew ? " is-new" : ""}">
     <div class="notif-item-text">
       <span class="notif-item-icon">${uiIcon(n.important ? "warning" : "info", 22)}</span>
       <div>
         <strong>${fillAll(title)}</strong>${n.important ? ` <span class="notif-important-tag">${nT("important_tag")}</span>` : ""}${n.isNew ? ` <span class="notif-new-tag">${nT("new_tag")}</span>` : ""}
-        ${lines.map((line) => `<p>${fillAll(line)}</p>`).join("")}
+        ${request ? `<p style="white-space:pre-wrap;overflow-wrap:anywhere;">${escapeHtml(n.vars?.tekst || "")}</p>` : lines.map((line) => `<p>${fillAll(line)}</p>`).join("")}
         <small>${escapeHtml(notifSince(n.since))}</small>
       </div>
     </div>

@@ -143,3 +143,12 @@
 .wb-widget.wb-radar { position: relative; padding: 0; overflow: hidden; }
 .wbw-map { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; pointer-events: none; }
 .wbw-link { position: absolute; inset: 0; }
+
+/* Własny widżet: zamknięta ramka na cały kafel. */
+.wb-widget.wb-custom { position: relative; padding: 0; overflow: hidden; }
+.wbc-frame { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+
+/* Ołówek „Edytuj widżet” w rogu kafla. */
+.wb-widget { position: relative; }
+.wb-edit { position: absolute; z-index: 2; left: 7px; top: 7px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 8px; background: rgba(0, 0, 0, .55); color: #fff; text-decoration: none; opacity: .55; }
+.wb-edit:hover, .wb-edit:focus-visible { opacity: 1; }

@@ -37,6 +37,7 @@ function notesDialogsHtml() {
         <div class="notes-edit-row">
           <label>${notesT("tag")}<input id="noteTag" list="noteTagList" maxlength="40" autocomplete="off"><datalist id="noteTagList"></datalist></label>
           <label class="notes-flag-field"><span class="checkbox-row"><input id="noteFlag" type="checkbox"> ${uiIcon("flag", 16)} ${notesT("flag_important")}</span></label>
+          <label class="notes-flag-field"><span class="checkbox-row"><input id="noteAdmin" type="checkbox"> ${uiIcon("send", 16)} ${notesT("flag_admin")}</span></label>
         </div>
         <p class="form-error" id="noteEditError" role="alert" hidden></p>
         <menu><button type="button" data-close>${notesT("cancel")}</button><button class="primary" type="submit">${uiIcon("save", 16)} ${notesT("save")}</button></menu>
@@ -81,6 +82,7 @@ async function openNoteEdit(id = null) {
   text.value = note?.text || "";
   document.querySelector("#noteTag").value = note?.tag || "";
   document.querySelector("#noteFlag").checked = Boolean(note?.flag);
+  document.querySelector("#noteAdmin").checked = Boolean(note?.admin);
   const tags = [...new Set(notesState.notes.map((item) => item.tag).filter(Boolean))].sort((a, b) => a.localeCompare(b));
   document.querySelector("#noteTagList").innerHTML = tags.map((tag) => `<option value="${escapeHtml(tag)}">`).join("");
   document.querySelector("#noteEditError").hidden = true;
@@ -101,7 +103,8 @@ async function saveNoteEdit(event) {
   const body = {
     text: document.querySelector("#noteText").value,
     tag: document.querySelector("#noteTag").value,
-    flag: document.querySelector("#noteFlag").checked
+    flag: document.querySelector("#noteFlag").checked,
+    admin: document.querySelector("#noteAdmin").checked
   };
   const id = notesState.editId;
   try {
@@ -156,7 +159,7 @@ function renderNotesRows() {
     <tr data-note-id="${escapeHtml(note.id)}">
       <td class="notes-no">${no}</td>
       <td class="notes-date">${escapeHtml(noteDate(note.created))}</td>
-      <td class="notes-text">${escapeHtml(note.text)}</td>
+      <td class="notes-text">${escapeHtml(note.text)}${note.admin || note.author ? `<small class="notes-meta">${note.admin ? `${uiIcon("send", 12)} ${notesT("flag_admin")}` : ""}${note.admin && note.author ? " · " : ""}${escapeHtml(note.author || "")}</small>` : ""}</td>
       <td class="notes-tag">${note.tag ? `<button type="button" class="notes-tag-chip" data-note-tag="${escapeHtml(note.tag)}" title="${notesT("filter_tag")}">${escapeHtml(note.tag)}</button>` : ""}</td>
       <td class="notes-flag"><button type="button" class="button notes-flag-btn${note.flag ? " is-on" : ""}" data-note-op="flag" title="${notesT(note.flag ? "flag_off" : "flag_on")}" aria-pressed="${note.flag}">${uiIcon("flag", 16)}</button></td>
       <td class="notes-ops">
@@ -165,7 +168,7 @@ function renderNotesRows() {
         <button type="button" class="button danger" data-note-op="delete" title="${notesT("delete")}" aria-label="${notesT("delete")}">${uiIcon("close", 16)}</button>
       </td>
     </tr>`).join("") : `<tr><td colspan="6" class="notes-empty">${notesT(notesState.notes.length ? "no_match" : "empty")}</td></tr>`;
-  const flagged = notesState.notes.filter((note) => note.flag).length;
+  const flagged = notesState.notes.filter((note) => note.flag || note.admin).length;
   document.querySelector("#notesSummary").textContent = t("mods.notes.summary", { count: notesState.notes.length, max: notesState.settings.maxNotes, flagged, days: notesState.settings.lifeDays });
 }
 

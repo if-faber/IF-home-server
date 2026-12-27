@@ -612,7 +612,7 @@
       "pin_help": "Enter the administrator PIN or log in to your account.",
       "pin_own_user": "Opens your Profile without typing the password. If you forget it, log in with your password and set a new one.",
       "pin_password": "Use my password",
-      "pin_help_user": "Logged in: {name}. Enter your PIN.",
+      "pin_help_user": "Logged in: {name}. Enter the administrator PIN or your own.",
       "pin_help_none": "Logged in: {name}. You don't have your own PIN yet: use your password and set one, or enter the administrator PIN.",
       "pin_help_admin": "Enter the administrator PIN.",
       "pin_login": "Log in as a user",
@@ -620,7 +620,7 @@
       "err_user_pin_needed": "Enter your PIN or log in with your password.",
       "users": "Users",
       "edit": "Edit",
-      "role_admin": "superadmin",
+      "role_admin": "admin",
       "role_user": "user",
       "state_active": "active",
       "state_inactive": "inactive",
@@ -670,7 +670,8 @@
       "logout_tip": "Log out of the Admin panel — it will ask for the PIN the next time you enter",
       "title_language": "Translator",
       "nav_configs": "Configurations",
-      "title_configs": "Configurations"
+      "title_configs": "Configurations",
+      "unlock_admin": "Full admin panel (PIN)"
     },
     "pages": {
       "_desc": "Pages and sections — Admin panel card: pages in the menu, sections, links, app icons.",
@@ -1790,6 +1791,14 @@
         "net_share_offline": {
           "title": "The share “{nazwa}” does not answer",
           "text": "The device with the share {miejsce} is off or outside the network. This message disappears by itself when it is back."
+        },
+        "note_request": {
+          "title": "Request from: {autor}",
+          "text": "{tekst}"
+        },
+        "note_request_anon": {
+          "title": "Unsigned request",
+          "text": "{tekst}"
         }
       },
       "tab_files": "Files",

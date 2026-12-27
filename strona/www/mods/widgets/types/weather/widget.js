@@ -38,7 +38,7 @@ IFWidgets.add("weather", {
     box.innerHTML = `
       <label>${ctx.esc(ctx.t("weather_place"))}
         <span style="display: flex; gap: 8px; flex-wrap: wrap;">
-          <input type="text" data-wo="query" style="flex: 1 1 200px;" placeholder="${ctx.esc(ctx.t("weather_place_hint"))}">
+          <input type="text" data-wo="query" style="flex: 1 1 200px;" value="${ctx.esc(ctx.state.query || "")}" placeholder="${ctx.esc(ctx.t("weather_place_hint"))}">
           <button type="button" class="button" data-wo="search">${ctx.icon("search", 16)} ${ctx.esc(ctx.t("weather_search"))}</button>
         </span>
       </label>
@@ -48,23 +48,32 @@ IFWidgets.add("weather", {
     const search = async () => {
       const query = box.querySelector('[data-wo="query"]').value.trim();
       if (!query) return;
+      ctx.state.query = query;
       try {
         const res = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=6&language=${encodeURIComponent(String(ctx.lang || "en").slice(0, 2))}&format=json`);
         const data = await res.json();
         ctx.state.results = (Array.isArray(data.results) ? data.results : []).map((r) => ({ name: r.name, admin1: r.admin1 || "", country: r.country || "", lat: r.latitude, lon: r.longitude }));
-        if (!ctx.state.results.length) ctx.toast(ctx.t("weather_not_found"));
+        ctx.toast(ctx.t(ctx.state.results.length ? "weather_pick" : "weather_not_found"), !ctx.state.results.length);
       } catch {
         ctx.state.results = [];
-        ctx.toast(ctx.t("weather_no_internet"));
+        ctx.toast(ctx.t("weather_no_internet"), true);
       }
       ctx.rerender();
     };
+    const pick = async (place) => {
+      const ok = await ctx.save({ place }, ctx.t("weather_place_saved", "", { place: label(place) }));
+      if (ok) { ctx.state.results = []; ctx.state.query = ""; }
+      ctx.rerender();
+      return ok;
+    };
+    // „Zapisz” w okienku: wpisane, a niewybrane miejsce — szukamy; jeden wynik bierzemy od razu, z kilku wybiera człowiek.
+    ctx.state.commit = async () => {
+      if (!box.querySelector('[data-wo="query"]').value.trim()) return true;
+      await search();
+      return ctx.state.results.length === 1 ? pick(ctx.state.results[0]) : false;
+    };
     box.querySelector('[data-wo="search"]').addEventListener("click", search);
     box.querySelector('[data-wo="query"]').addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); search(); } });
-    box.querySelectorAll("[data-wo-place]").forEach((button) => button.addEventListener("click", async () => {
-      const place = results[Number(button.dataset.woPlace)];
-      if (await ctx.save({ place }, ctx.t("weather_place_saved", "", { place: label(place) }))) ctx.state.results = [];
-      ctx.rerender();
-    }));
+    box.querySelectorAll("[data-wo-place]").forEach((button) => button.addEventListener("click", () => pick(results[Number(button.dataset.woPlace)])));
   }
 });

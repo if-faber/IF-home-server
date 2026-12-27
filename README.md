@@ -44,6 +44,7 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
   text editor, copying, moving, a bin and sharing a folder at home (Samba). Since 0.8.5: file and folder upload, search, sizes and duplicates,
   printing, an activity log with export, access rules for folders and files; the superadmin can change files on the server's disks. A household member logs in with a Samba account; the administrator approves it and picks the folders it can see.
 - **Proxy** (since 0.8.5, a module switched on in Admin panel → Modules) — apps by name instead of port numbers, through a Guard on a separate device.
+- **Widget board** — clock, weather, exchange rates, radio and radar; since 0.8.6 a pencil on a tile opens its settings, and a “Custom widget” takes embed code from a website and runs it in a closed frame.
 - **Apps** — an installer (the compose file from the app's repository, adjusted to the server:
   data in `app-data`, a fixed version, free ports; since 0.8.0 it also downloads and starts the app) and one-click updates: a copy, the new version,
   a check, and if something goes wrong, a return to the previous version together with its data.
@@ -111,6 +112,7 @@ Change the language: menu → Język / Language. Start page: `http://<server-add
 | 0.7.9: clean Debian 13 installation of all components, with FileBrowser Quantum | Lenovo ThinkCentre | 16 of 16 in two runs (an image download failed once; running Upgrade again finished the job) |
 | 0.8.0: clean Debian 13 installation and restart; app installer | virtual machine | 14 of 14, everything comes back after the restart, an app installed and started |
 | 0.8.0: update from 0.7.15 (with Dockge) via “What is new” → Upgrade, in English | virtual machine | 2 of 2 updated, Dockge and the page settings untouched |
+| 0.8.6: Upgrade from 0.8.5, widgets kept after the update | test server | Upgrade without errors, widgets in place |
 
 ## Project history
 
