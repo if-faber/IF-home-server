@@ -57,5 +57,14 @@
   "remove_confirm": "Usunąć widżet „{name}” z tablicy razem z jego ustawieniami? Rodzaj zostaje w Magazynie.",
   "removed": "Widżet usunięty z tablicy.",
   "on_board": "Widżet jest na tablicy.",
-  "off_board": "Widżet schowany."
+  "off_board": "Widżet schowany.",
+  "widget_radio": "Radio",
+  "radio_pick": "Wybierz stację",
+  "radio_wait": "Łączę…",
+  "radio_error": "Stacja nie odpowiada",
+  "radio_stop": "Stop",
+  "radio_live": "Na żywo",
+  "radio_volume": "Głośność",
+  "widget_radar": "Radar pogodowy",
+  "radar_open": "Otwórz radar na windy.com"
 }

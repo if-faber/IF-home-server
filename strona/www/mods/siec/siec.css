@@ -31,11 +31,30 @@
 .smb-switch { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 /* Udziały z innych serwerów (Darek 25.12.2026) */
 .smb-bad { display: inline-flex; align-items: center; gap: 4px; color: var(--danger); font-size: 13px; }
-.smb-net-device { border-top: 1px solid var(--line); padding: 4px 0 12px; }
-.smb-net-device .smb-add { border-top: 0; }
-.smb-net-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 6px 16px; }
 #smbNet[hidden] { display: none; }
 #smbNet { margin-top: 16px; }
 .smb-net-sub { margin: 12px 0 6px; font-size: 14px; }
-.smb-net-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.smb-net-list + .button { margin-top: 10px; }
+
+/* Foldery z innych urządzeń: ramka na urządzenie, wiersz na folder, przełącznik zawsze po prawej (Darek 26.12.2026) */
+.net-device { border: 1px solid var(--line); border-radius: 12px; margin: 12px 0 0; overflow: hidden; }
+.net-head { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.net-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.net-head b { font-size: 16px; }
+.net-head small { color: var(--muted); font-size: 13px; font-weight: 400; }
+.net-as { display: block; }
+.net-rows { list-style: none; margin: 0; padding: 0; }
+.net-row { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 16px 6px 48px; border-top: 1px solid var(--line); }
+.net-state { color: var(--muted); font-size: 13px; text-align: right; }
+.net-state.is-on { color: var(--text); }
+.net-state.is-bad { color: var(--danger); }
+.net-switch { display: inline-flex; position: relative; cursor: pointer; }
+.net-switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.net-problem { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin: 0; padding: 0 16px 12px; }
+.siec-card > .net-problem { padding: 0; }
+.net-device .smb-add { padding: 12px 16px; }
+.net-none { margin: 0; padding: 0 16px 12px 48px; }
+.net-locked + .net-locked { border-top: 1px solid var(--line); }
+.siec-card > .smb-net-sub { margin-top: 20px; }
+@media (max-width: 560px) { .net-row { padding-left: 16px; } .net-none { padding-left: 16px; } }
+#smbNet .hp-card-subtitle { margin-top: 0; padding-top: 0; border-top: 0; }
+#smbNet .hp-card-subtitle + .settings-note { margin: 6px 0 0; }

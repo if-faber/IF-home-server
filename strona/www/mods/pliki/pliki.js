@@ -112,7 +112,9 @@ function plShell() {
         <header class="pl-bar">
           <nav id="plPath" class="pl-path"></nav>
           <div class="pl-tools">
+            <button type="button" class="pl-icon-btn" data-pl="upload" id="plUpload" title="${plT("upload")}" aria-label="${plT("upload")}" aria-haspopup="menu" hidden>${uiIcon("upload", 20)}</button>
             <button type="button" class="pl-icon-btn" data-pl="new" id="plNew" title="${plT("add")}" aria-label="${plT("add")}" aria-haspopup="menu" hidden>${uiIcon("plus", 20)}</button>
+            <button type="button" class="pl-icon-btn" data-pl="tools" title="${plT("tools")}" aria-label="${plT("tools")}" aria-haspopup="dialog">${uiIcon("search", 20)}</button>
             <button type="button" class="pl-icon-btn" data-pl="refresh" title="${plT("refresh")}" aria-label="${plT("refresh")}">${plButtonIcon("odswiez")}</button>
             <button type="button" class="pl-icon-btn" data-pl="view" id="plView"></button>
           </div>
@@ -143,6 +145,8 @@ function plShell() {
 
 const plMessage = (text, extra = "") => { document.querySelector("#plBody").innerHTML = `<div class="pl-message"><p>${text}</p>${extra}</div>`; };
 
+// Spis osób w „Folderach użytkowników”: to nie jest folder na dysku, więc nie da się w nim nic założyć ani go udostępnić.
+const plAtUsers = () => plState.folder?.users === true && !plState.rel;
 const plPlaceName = (f) => (f.own ? plT("my_folder") : f.users ? plT("user_folders") : escapeHtml(f.name));
 
 function plDrawPlaces() {
@@ -203,13 +207,15 @@ function plAskLogin() {
   plDrawPlaces();
   plDrawPath();
   document.querySelector("#plNew").hidden = true;
+  document.querySelector("#plUpload").hidden = true;
+  plState.writable = false;
   document.querySelector("#plFoot").textContent = "";
   plMessage(plT("login_info"), `<button type="button" class="button primary" data-pl="login">${uiIcon("user", 16)} ${escapeHtml(t("page.account.button_login"))}</button>`);
 }
 
 function plFail(error) {
   if (plLoggedOut(error)) return plAskLogin();
-  if (error.code === "files_off") return plMessage(plT("off"), `<a class="button primary" href="/mods/admin/?tab=pliki">${plT("turn_on")}</a>`);
+  if (error.code === "files_off") return plMessage(plT("off"), `<a class="button primary" href="/mods/admin/?tab=if-pliki">${plT("turn_on")}</a>`);
   plMessage(escapeHtml(plError(error)));
 }
 
@@ -225,7 +231,8 @@ function plTakeList(data) {
   plState.more = data.more;
   plState.writable = data.writable === true;
   plState.sharing = data.sharing === true;
-  document.querySelector("#plNew").hidden = !plState.writable && !plState.sharing;
+  document.querySelector("#plNew").hidden = !plState.writable && (!plState.sharing || plAtUsers());
+  document.querySelector("#plUpload").hidden = !plState.writable;
   plDrawItems();
   document.querySelector("#plFoot").textContent = `${t("mods.pliki.count", { count: data.items.length })}${data.more ? ` ${t("mods.pliki.more", { count: data.more })}` : ""}`;
   plMarkPicked();
@@ -240,10 +247,11 @@ async function plShow() {
   plState.sharing = false;
   plPick.names.clear();
   document.querySelector("#plNew").hidden = true;
+  document.querySelector("#plUpload").hidden = true;
   if (!plState.folders.length) {
     plDrawPlaces(); plDrawPath();
     if (!plState.admin) return plMessage(plT("no_access"));
-    return plMessage(plT("no_folders"), `<a class="button primary" href="/mods/admin/?tab=pliki">${plT("choose_folders")}</a>`);
+    return plMessage(plT("no_folders"), `<a class="button primary" href="/mods/admin/?tab=if-pliki">${plT("choose_folders")}</a>`);
   }
   plState.folder = plState.folders.find((f) => f.id === id) || null;
   try { plState.rel = plState.folder ? rest.split("/").filter(Boolean).map(decodeURIComponent).join("/") : ""; } catch { plState.rel = ""; }
@@ -306,7 +314,8 @@ async function plOpenFile(index, edit = false) {
     frame.allow = "fullscreen";
     // Bez allow-same-origin: otwierany plik i program podglądu nie widzą strony ani logowania.
     frame.sandbox = "allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox allow-forms allow-modals";
-    const ask = new URLSearchParams({ lang, theme, url: location.origin + data.path });
+    const ui = /^(de|en)/.test(String(window.IF_LANG?.code || "")) ? lang : "pl";
+    const ask = new URLSearchParams({ lang, ui, theme, url: location.origin + data.path });
     const book = /\.epub$/i.test(item.name);
     if (book) { ask.set("toc", t("mods.pliki.book_toc")); ask.set("fail", t("mods.pliki.no_preview")); }
     frame.src = `/viewer/${book ? "epub.html" : ""}?${ask}`;
@@ -374,6 +383,7 @@ document.addEventListener("click", async (event) => {
     const button = document.querySelector("#plNew"), spot = button.getBoundingClientRect();
     plMenuOpen(button, spot.left, spot.bottom + 6);
   }
+  if (action === "upload") plUploadMenu(document.querySelector("#plUpload"));
   if (action === "rename") plRename();
   if (action === "edit") plOpenFile(plState.current, true);
   if (action === "login") accountOpen(PL_PROFILE, true);

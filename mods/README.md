@@ -5,7 +5,8 @@ Moduły do **IF-startpage** — instalujesz je w *Zaplecze → Moduły → Insta
 
 | Module / Moduł | Package / Paczka | Description / Opis |
 |---|---|---|
-| Server kiosk / Kiosk Serwera | `paczki/kiosk.zip` | Tablet with server status, container view and internet radio / Tablet ze statusem serwera, podglądem kontenerów i radiem |
+| Server kiosk / Kiosk Serwera | `paczki/kiosk.zip` | Tablet with server status, container view / Tablet ze statusem serwera i podglądem kontenerów |
+| Radio | `paczki/radio.zip` | Internet radio on its own page / Radio internetowe na własnej stronie |
 | Port tester / Tester portów | `paczki/ports.zip` | Port ranges by app type and a port check / Pule portów według rodzaju aplikacji i sprawdzenie portu |
 | My module (sample) / Mój moduł (wzór) | `paczki/if-module-sample.zip` | Empty sample to build your own module — read `install.txt` and `AGENTS.md` / Pusty wzór do budowy własnego modułu |
 

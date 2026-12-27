@@ -315,8 +315,10 @@ function sanitizeDashboardSettings(input) {
   if (typeof input?.translatorEnabled === "boolean") output.translatorEnabled = input.translatorEnabled;
   // Moduł „Szybkie notatki” (Darek 7.12.2026): włącznik w kaflu „Moduły”; brak wpisu = wyłączony.
   if (typeof input?.notesEnabled === "boolean") output.notesEnabled = input.notesEnabled;
-  // Moduł „Pliki” (Darek 25.12.2026): włącznik na kaflu; brak wpisu = wyłączony.
+  // IF-Pliki (Darek 25.12.2026): włącznik w Konfiguracje → IF-Pliki; brak wpisu = wyłączony.
   if (typeof input?.filesEnabled === "boolean") output.filesEnabled = input.filesEnabled;
+  // Moduł „Proxy” (Darek 26.12.2026): włącznik na kaflu; brak wpisu = wyłączony.
+  if (typeof input?.proxyEnabled === "boolean") output.proxyEnabled = input.proxyEnabled;
   // Moduł „Tablica widżetów” (Darek 9.12.2026): włącznik na kaflu i w Ustawieniach modułu; brak wpisu = włączony.
   if (typeof input?.widgetsEnabled === "boolean") output.widgetsEnabled = input.widgetsEnabled;
   // Włącznik „+menu” na kaflu modułu (Darek 9.12.2026): lista modułów pokazanych w menu strony pod przyciskiem „Moduły”.
@@ -4586,7 +4588,9 @@ function sambaDevices() {
   for (const u of [...krag, ...(skan?.urzadzenia || [])]) {
     if (Array.isArray(u?.co) && u.co.includes("smb") && siecValidIp(String(u.ip || "")) && !own.includes(u.ip) && !all.has(u.ip)) all.set(u.ip, u);
   }
-  return [...all.values()].map((u) => {
+  // Bez zapisanego hasła i włączonych folderów pokazujemy tylko to, co odpowiedziało przy ostatnim przeszukaniu sieci.
+  const alive = skan ? new Set((skan.urzadzenia || []).map((u) => u.ip)) : null, used = new Set(serverDisks().map((d) => d.net?.ip).filter(Boolean));
+  return [...all.values()].filter((u) => !alive || alive.has(u.ip) || known[u.ip]?.login || used.has(u.ip)).map((u) => {
     const k = known[u.ip] && typeof known[u.ip] === "object" ? known[u.ip] : {};
     return { ip: u.ip, name: String(u.nazwa || u.ip), login: String(k.login || ""), circle: krag.some((m) => m.ip === u.ip),
       errorCode: String(k.blad_kod || ""), checkedAt: Date.parse(k.sprawdzono) || null,
@@ -4630,20 +4634,50 @@ app.post("/api/siec/udzialy/connect", requirePin, (req, res) => {
   sambaJob(res, "siec_polacz", { ip });
 });
 
-// „Podłącz”: udział z listy urządzenia → /mnt/siec/<id> na serwerze. Potem wybiera się go w IF-Pliki → Foldery.
+// Jeden krok zamiast dwóch (Darek 26.12.2026): gdy serwer skończy podłączać albo odłączać udział, lista folderów IF-Plików
+// zmienia się od razu, także przy zamkniętej stronie. Nieudane zlecenie niczego na liście nie zmienia.
+let netPending = null;
+function netSettle() {
+  if (!netPending) return;
+  const state = readJsonFile(APPS_STATE_FILE) || {};
+  const { job, done, until, timer } = netPending;
+  if (state.stan === "trwa" && state.rodzaj === job && Date.now() < until) return;
+  clearInterval(timer);
+  netPending = null;
+  if (state.stan !== "gotowe" || state.rodzaj !== job) return;
+  try { done(); } catch (error) { console.error("Udziały sieciowe, lista folderów:", error.message); }
+}
+function netAfterJob(job, done) {
+  if (netPending) clearInterval(netPending.timer);
+  netPending = { job, done, until: Date.now() + 5 * 60 * 1000, timer: setInterval(netSettle, 1000) };
+}
+
+// Włączenie folderu: udział z listy urządzenia → /mnt/siec/<id> na serwerze i na listę folderów IF-Plików.
 app.post("/api/siec/udzialy/add", requirePin, (req, res) => {
   const ip = String(req.body?.ip || ""), share = String(req.body?.share || "");
   if (!netDevices().find((d) => d.ip === ip)?.shares?.includes(share)) {
     return apiError(res, 400, "net_share_unknown", "Tego udziału nie ma na liście urządzenia — połącz się jeszcze raz.");
   }
   if (serverDisks().some((d) => d.net?.ip === ip && d.net?.share === share)) return apiError(res, 409, "net_share_exists", "Ten udział jest już podłączony.");
-  sambaJob(res, "siec_dodaj", { ip, udzial: share });
+  if (sambaJob(res, "siec_dodaj", { ip, udzial: share })) netAfterJob("siec_dodaj", () => {
+    const disk = serverDisks().find((d) => d.net?.ip === ip && d.net?.share === share);
+    if (disk) plikiModule.showFolder(disk.path);
+  });
 });
 
 app.post("/api/siec/udzialy/remove", requirePin, (req, res) => {
   const id = String(req.body?.id || "");
-  if (!serverDisks().some((d) => d.net && d.id === id)) return apiError(res, 404, "net_share_missing", "Tego udziału nie ma już na liście — odśwież stronę.");
-  sambaJob(res, "siec_usun", { id });
+  const disk = serverDisks().find((d) => d.net && d.id === id);
+  if (!disk) return apiError(res, 404, "net_share_missing", "Tego udziału nie ma już na liście — odśwież stronę.");
+  if (sambaJob(res, "siec_usun", { id })) netAfterJob("siec_usun", () => plikiModule.hideFolder(disk.path));
+});
+
+// Udział podłączony wcześniej, którego nie ma w „Pliki”: sam wpis na listę, bez pracy serwera.
+app.post("/api/siec/udzialy/show", requirePin, (req, res) => {
+  const disk = serverDisks().find((d) => d.net && d.id === String(req.body?.id || ""));
+  if (!disk) return apiError(res, 404, "net_share_missing", "Tego udziału nie ma już na liście — odśwież stronę.");
+  plikiModule.showFolder(disk.path);
+  res.json({ ok: true });
 });
 
 app.post("/api/siec/udzialy/retry", requirePin, (req, res) => { sambaJob(res, "siec_ponow", {}); });
@@ -4681,11 +4715,13 @@ function sambaWhere(home, full) {
 app.get("/api/samba", requirePin, async (req, res) => {
   try {
     res.set("cache-control", "no-store");
+    netSettle();
     const samba = sambaScan();
     const home = await hostDockerDir().then((dir) => path.join(path.dirname(dir), "pliki")).catch(() => "");
     samba.registry = samba.registry.map((u) => ({ ...u, where: sambaWhere(home, u.path) }));
     const attached = serverDisks().filter((d) => d.net), health = await plikiModule.diskHealth(attached);
-    res.json({ ok: true, samba, devices: sambaDevices(), attached: attached.map((d) => ({ id: d.id, name: d.name, ...d.net, health: health[d.id] || "" })) });
+    res.json({ ok: true, samba, devices: sambaDevices(), filesOn: loadDashboardSettings().filesEnabled === true, attached: attached.map((d) => ({ id: d.id, name: d.name, ...d.net, health: health[d.id] || "",
+      shown: plikiModule.isShown(d.path), used: samba.registry.filter((u) => u.path === d.path || u.path.startsWith(`${d.path}/`)).map((u) => u.name) })) });
   } catch (error) {
     res.status(500).json({ ok: false, message: error.message });
   }
@@ -5361,6 +5397,21 @@ function siecNetbiosNames(ips, waitMs = 2500) {
   });
 }
 
+// Router potrafi dać urządzeniu nowy adres (Darek 26.12.2026: na liście zostawały martwe adresy). Urządzenie, które zamilkło pod starym,
+// a jest w sieci pod nowym z tą samą nazwą, przechodzi na nowy. Gdy ma zapisane hasło albo włączone foldery, robi to zadanie serwera
+// (if-aplikacje, siec_przenies), bo ono rozpoznaje urządzenie po karcie sieciowej — sama nazwa to za mało, żeby wysłać tam hasło.
+function siecFollow(krag, found) {
+  const known = readJsonFile(SIEC_SHARES_FILE)?.urzadzenia || {}, used = new Set(serverDisks().map((d) => d.net?.ip).filter(Boolean));
+  const out = [];
+  for (const member of krag) {
+    const same = found.some((u) => u.ip === member.ip) || !member.nazwa ? [] : found.filter((u) => !u.ten && u.nazwa === member.nazwa);
+    const move = same.length === 1 && !used.has(member.ip) && (!known[member.ip]?.login || known[same[0].ip]?.login);
+    const next = move ? { ...member, ip: same[0].ip } : member;
+    if (!out.some((u) => u.ip === next.ip)) out.push(next);
+  }
+  return out;
+}
+
 async function siecRunScan(serverIp) {
   const prefix = serverIp.split(".").slice(0, 3).join(".");
   const ips = Array.from({ length: 254 }, (_, i) => `${prefix}.${i + 1}`);
@@ -5385,6 +5436,7 @@ async function siecRunScan(serverIp) {
     ten: ip === serverIp
   }));
   const data = siecRead();
+  data.krag = siecFollow(data.krag, urzadzenia);
   // Krąg: odśwież nazwę i „co ma” urządzeń, które znowu odpowiedziały.
   for (const member of data.krag) {
     const found = urzadzenia.find((u) => u.ip === member.ip);
@@ -5431,6 +5483,7 @@ app.post("/api/siec/krag/remove", requirePin, (req, res) => {
 
 // ─── IF-Pliki: pliki według praw zalogowanej osoby (pliki.js, pliki-prawa.js) ───
 // ─── Logowanie domownika kontem Samby i profil (konto.js); jego login trafia do dziennika IF-Plików ───
+require("./radio.js")(app);
 const kontoModule = require("./konto.js")(app, { status: (login) => plikiModule.status(login),
   // Konta nie ma już w Sambie (np. usunięte w Cockpicie). Odczyt starszy niż zalogowanie o niczym nie świadczy.
   gone: (login, since) => { const scan = sambaScan(); return scan.checkedAt > since && scan.accounts.length > 0 && !scan.accounts.includes(login); },
@@ -5439,6 +5492,9 @@ const kontoModule = require("./konto.js")(app, { status: (login) => plikiModule.
   changePassword: (res, login, haslo) => sambaJob(res, "samba_konto_haslo", { login, haslo }) });
 const plikiModule = require("./pliki.js")(app, { who: kontoModule.login, accounts: () => sambaScan().accounts, profile: kontoModule.profile, configDir: CONFIG_DIR, disks: readDiskList, requirePin, apiError, settings: loadDashboardSettings,
   samba: { scan: sambaScan, rescan: sambaRescan, job: sambaJob, status: appsJobStatus } });
+
+// Moduł „Proxy”: nazwy aplikacji zamiast numerów (proxy.js).
+require("./proxy.js")(app, { requirePin, apiError, configDir: CONFIG_DIR });
 
 // Na końcu tras: nieznany adres strony → strona 404 (API zostaje przy odpowiedzi JSON).
 app.use((req, res) => {

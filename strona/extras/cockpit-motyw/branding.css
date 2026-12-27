@@ -1,0 +1,165 @@
+/* Idea Forge / MyHome — wygląd Cockpita jak na stronie startowej (paleta Graphite / Amber, dzień i noc).
+   Zastępuje /usr/share/cockpit/branding/debian/branding.css. Czytają go: rama Cockpita, okno logowania,
+   Docker Compose (cockpit-compose). Kolory: strona/www/palettes/graphite-amber. */
+
+/* ── Dzień ── */
+html:root {
+  color-scheme: light;
+  --pf-t--global--background--color--primary--default: #ffffff;
+  --pf-t--global--background--color--primary--hover: #eceef1;
+  --pf-t--global--background--color--primary--clicked: #eceef1;
+  --pf-t--global--background--color--secondary--default: #f4f5f7;
+  --pf-t--global--background--color--secondary--hover: #eceef1;
+  --pf-t--global--background--color--secondary--clicked: #eceef1;
+  --pf-t--global--background--color--floating--default: #ffffff;
+  --pf-t--global--background--color--floating--hover: #eceef1;
+  --pf-t--global--background--color--floating--clicked: #eceef1;
+  --pf-t--global--background--color--control--default: #ffffff;
+  --pf-t--global--background--color--action--plain--hover: #eceef1;
+  --pf-t--global--background--color--action--plain--clicked: #eceef1;
+  --pf-t--global--color--brand--default: #b45309;
+  --pf-t--global--color--brand--hover: #92400e;
+  --pf-t--global--color--brand--clicked: #78350f;
+  --pf-t--global--color--brand--subtle--default: rgb(245 158 11 / 0.16);
+  --pf-t--global--color--brand--subtle--hover: rgb(245 158 11 / 0.16);
+  --pf-t--global--color--brand--subtle--clicked: rgb(245 158 11 / 0.16);
+  --pf-t--global--color--brand--accent--default: #b45309;
+  --pf-t--global--color--brand--accent--hover: #92400e;
+  --pf-t--global--color--brand--accent--clicked: #78350f;
+  --pf-t--global--text--color--regular: #20242c;
+  --pf-t--global--text--color--subtle: #5b6472;
+  --pf-t--global--text--color--placeholder: #5b6472;
+  --pf-t--global--text--color--brand--default: #b45309;
+  --pf-t--global--text--color--brand--hover: #92400e;
+  --pf-t--global--text--color--brand--clicked: #78350f;
+  --pf-t--global--text--color--link--default: #b45309;
+  --pf-t--global--text--color--link--hover: #92400e;
+  --pf-t--global--text--color--link--visited: #b45309;
+  --pf-t--global--text--color--on-brand--default: #ffffff;
+  --pf-t--global--text--color--on-brand--hover: #ffffff;
+  --pf-t--global--text--color--on-brand--clicked: #ffffff;
+  --pf-t--global--icon--color--regular: #20242c;
+  --pf-t--global--icon--color--subtle: #5b6472;
+  --pf-t--global--icon--color--on-brand--default: #ffffff;
+  --pf-t--global--icon--color--on-brand--hover: #ffffff;
+  --pf-t--global--icon--color--on-brand--clicked: #ffffff;
+  --pf-t--global--icon--color--brand--default: #b45309;
+  --pf-t--global--icon--color--brand--hover: #92400e;
+  --pf-t--global--border--color--default: rgb(32 36 44 / 0.14);
+  --pf-t--global--border--color--subtle: rgb(32 36 44 / 0.14);
+  --pf-t--global--border--color--control--default: rgb(32 36 44 / 0.34);
+  --pf-t--global--border--color--hover: #b45309;
+  --pf-t--global--border--color--clicked: #b45309;
+  --pf-t--global--border--color--brand--default: #b45309;
+  --pf-t--global--border--color--brand--hover: #92400e;
+  --pf-t--global--border--color--brand--clicked: #78350f;
+  --pf-t--global--border--color--brand--subtle--default: #b45309;
+  --pf-t--global--border--color--brand--subtle--hover: #92400e;
+  --pf-t--global--border--color--brand--subtle--clicked: #b45309;
+  --pf-t--global--text--color--on-brand--subtle--default: #20242c;
+  --pf-t--global--text--color--on-brand--subtle--hover: #20242c;
+  --pf-t--global--text--color--on-brand--subtle--clicked: #20242c;
+  --if-bg: #f4f5f7;
+  --if-card: #ffffff;
+  --if-text: #20242c;
+  --if-muted: #5b6472;
+  --if-line: rgb(32 36 44 / 0.14);
+  --if-line2: rgb(32 36 44 / 0.34);
+  --if-ctl: #ffffff;
+  --if-acc: #b45309;
+  --if-acch: #92400e;
+  --if-on: #ffffff;
+  --if-soft: rgb(245 158 11 / 0.16);
+  --if-glow: rgb(245 158 11 / 0.08);
+}
+/* ── Noc ── */
+html:root.pf-v6-theme-dark {
+  color-scheme: dark;
+  --pf-t--global--background--color--primary--default: #1c2025;
+  --pf-t--global--background--color--primary--hover: #2a3037;
+  --pf-t--global--background--color--primary--clicked: #2a3037;
+  --pf-t--global--background--color--secondary--default: #121417;
+  --pf-t--global--background--color--secondary--hover: #2a3037;
+  --pf-t--global--background--color--secondary--clicked: #2a3037;
+  --pf-t--global--background--color--floating--default: #23282e;
+  --pf-t--global--background--color--floating--hover: #2a3037;
+  --pf-t--global--background--color--floating--clicked: #2a3037;
+  --pf-t--global--background--color--control--default: #23282e;
+  --pf-t--global--background--color--action--plain--hover: #2a3037;
+  --pf-t--global--background--color--action--plain--clicked: #2a3037;
+  --pf-t--global--color--brand--default: #f59e0b;
+  --pf-t--global--color--brand--hover: #fbb42f;
+  --pf-t--global--color--brand--clicked: #d98a06;
+  --pf-t--global--color--brand--subtle--default: rgb(245 158 11 / 0.14);
+  --pf-t--global--color--brand--subtle--hover: rgb(245 158 11 / 0.14);
+  --pf-t--global--color--brand--subtle--clicked: rgb(245 158 11 / 0.14);
+  --pf-t--global--color--brand--accent--default: #f59e0b;
+  --pf-t--global--color--brand--accent--hover: #fbb42f;
+  --pf-t--global--color--brand--accent--clicked: #d98a06;
+  --pf-t--global--text--color--regular: #e5e7eb;
+  --pf-t--global--text--color--subtle: #9ca3af;
+  --pf-t--global--text--color--placeholder: #9ca3af;
+  --pf-t--global--text--color--brand--default: #f59e0b;
+  --pf-t--global--text--color--brand--hover: #fbb42f;
+  --pf-t--global--text--color--brand--clicked: #d98a06;
+  --pf-t--global--text--color--link--default: #f59e0b;
+  --pf-t--global--text--color--link--hover: #fbb42f;
+  --pf-t--global--text--color--link--visited: #f59e0b;
+  --pf-t--global--text--color--on-brand--default: #1c1206;
+  --pf-t--global--text--color--on-brand--hover: #1c1206;
+  --pf-t--global--text--color--on-brand--clicked: #1c1206;
+  --pf-t--global--icon--color--regular: #e5e7eb;
+  --pf-t--global--icon--color--subtle: #9ca3af;
+  --pf-t--global--icon--color--on-brand--default: #1c1206;
+  --pf-t--global--icon--color--on-brand--hover: #1c1206;
+  --pf-t--global--icon--color--on-brand--clicked: #1c1206;
+  --pf-t--global--icon--color--brand--default: #f59e0b;
+  --pf-t--global--icon--color--brand--hover: #fbb42f;
+  --pf-t--global--border--color--default: rgb(229 231 235 / 0.12);
+  --pf-t--global--border--color--subtle: rgb(229 231 235 / 0.12);
+  --pf-t--global--border--color--control--default: rgb(229 231 235 / 0.28);
+  --pf-t--global--border--color--hover: #f59e0b;
+  --pf-t--global--border--color--clicked: #f59e0b;
+  --pf-t--global--border--color--brand--default: #f59e0b;
+  --pf-t--global--border--color--brand--hover: #fbb42f;
+  --pf-t--global--border--color--brand--clicked: #d98a06;
+  --pf-t--global--border--color--brand--subtle--default: #f59e0b;
+  --pf-t--global--border--color--brand--subtle--hover: #fbb42f;
+  --pf-t--global--border--color--brand--subtle--clicked: #f59e0b;
+  --pf-t--global--text--color--on-brand--subtle--default: #e5e7eb;
+  --pf-t--global--text--color--on-brand--subtle--hover: #e5e7eb;
+  --pf-t--global--text--color--on-brand--subtle--clicked: #e5e7eb;
+  --if-bg: #121417;
+  --if-card: #1c2025;
+  --if-text: #e5e7eb;
+  --if-muted: #9ca3af;
+  --if-line: rgb(229 231 235 / 0.12);
+  --if-line2: rgb(229 231 235 / 0.28);
+  --if-ctl: #23282e;
+  --if-acc: #f59e0b;
+  --if-acch: #fbb42f;
+  --if-on: #1c1206;
+  --if-soft: rgb(245 158 11 / 0.14);
+  --if-glow: rgb(245 158 11 / 0.08);
+}
+/* Zaokrąglenia i czcionka jak na stronie (Inter, jeśli jest na komputerze) */
+html:root {
+  --pf-t--global--border--radius--medium: 14px;
+  --pf-t--global--border--radius--large: 18px;
+  --pf-t--global--border--radius--pill: 12px;
+  --pf-t--global--font--family--body: Inter, "Red Hat Text", system-ui, sans-serif;
+  --pf-t--global--font--family--heading: Inter, "Red Hat Display", system-ui, sans-serif;
+}
+/* Menu po lewej: wybrana pozycja bursztynowa, jak w Zapleczu */
+.pf-v6-c-nav .pf-v6-c-nav__link.pf-m-current { background-color: var(--if-soft); color: var(--if-acc); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--if-acc) 55%, transparent); border-radius: 12px; }
+/* Linki z kolorem wpisanym na stałe we wtyczce Docker Compose */
+[style*="rgb(0, 113, 193)"] { color: var(--if-acc) !important; }
+/* Okno logowania */
+html:root, html:root.pf-v6-theme-dark {
+  --color-background: var(--if-card); --color-body-background: var(--if-bg); --color-text: var(--if-text); --color-text-light: var(--if-muted);
+  --color-text-lighter: var(--if-muted); --color-secondary-text: var(--if-text); --color-primary: var(--if-acc); --color-primary-active: var(--if-acch);
+  --color-link: var(--if-acc); --color-link-active: var(--if-acch); --color-border: var(--if-line2); --color-input-background: var(--if-ctl);
+  --color-input: var(--if-text); --color-text-white: var(--if-on);
+}
+#badge { inline-size: 180px; block-size: 180px; background-image: url("logo.png"); background-size: contain; background-repeat: no-repeat; }
+#brand::before { content: "MyHome"; }

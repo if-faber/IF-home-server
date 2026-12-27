@@ -25,13 +25,6 @@
       icon: "",
       url: "",
       type: "docker-status"
-    },
-    {
-      id: "radio",
-      title: "Radio Internetowe",
-      icon: "radio.png",
-      url: "pages/radio/index.html",
-      type: "iframe"
     }
   ];
 
@@ -45,7 +38,8 @@
           applyKioskTheme(kioskConfig.theme);
         }
         if (Array.isArray(kioskConfig.menuItems) && kioskConfig.menuItems.length > 0) {
-          itemsToRender = kioskConfig.menuItems;
+          // Radio jest osobnym modułem (27.12.2026) — zapisane wpisy radia w menu kiosku pomijamy.
+          itemsToRender = kioskConfig.menuItems.filter((item) => !/(^|\/)radio\/index\.html$/.test(item.url || ""));
         }
       }
     } catch (e) {
@@ -141,8 +135,7 @@
     btn.classList.add("is-active");
 
     const type = btn.dataset.type;
-    // Radio przeniesione do pages/radio/ (paczka modułu, 9.12.2026) — stare wpisy menu prowadzą tam samo.
-    const url = btn.dataset.url === "radio/index.html" ? "pages/radio/index.html" : btn.dataset.url;
+    const url = btn.dataset.url;
     const frame = document.querySelector("#viewerFrame");
 
     if (type === "link") {

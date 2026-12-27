@@ -9,10 +9,11 @@
 #     właściwe miejsce (stare dane i stary stos zostają w kopii, nic nie kasujemy).
 # Wersja porównawcza = najnowsza wersja strony w chwili wydania serwera (USTALENIA home-server).
 NAZWA="$(t 'IF-startpage (strona startowa)')"
-WERSJA=9
+WERSJA=10
+# 10 (27.12.2026): superadmin IF-Plików zmienia pliki na całych dyskach (PLIKI_ZAPIS_ADMIN).
 # 9 (26.12.2026): dyski na foldery użytkowników IF-Plików (PLIKI_UZYTKOWNICY w compose strony).
 
-IFSTARTPAGE_TAG="v0.8.2"
+IFSTARTPAGE_TAG="v0.8.5"
 
 ifstartpage_compose() {
     printf '%s\n' "${USER_HOME}/docker/app/if-startpage/compose.yaml"
@@ -68,6 +69,8 @@ sprawdz() {
     fi
     if ifstartpage_bez_dyskow; then
         printf '%s\n' "$(t 'dysk na foldery użytkowników (IF-Pliki)')"
+    elif ifstartpage_bez_zapisu; then
+        printf '%s\n' "$(t 'zapis superadmina na dyskach (IF-Pliki)')"
     fi
     [ "$(docker inspect -f '{{.State.Running}}' if-startpage 2>/dev/null)" = "true" ] \
         || printf '%s\n' "$(t 'działający kontener if-startpage')"
@@ -150,6 +153,34 @@ ifstartpage_bez_dyskow() {
     [ -f "$plik" ] && grep -qE '^ *- HOST_APPS_DIR=' "$plik" && ! grep -q 'PLIKI_UZYTKOWNICY=' "$plik"
 }
 
+# Prawda, gdy strona ma dyski użytkowników, ale superadmin nie może jeszcze zmieniać plików poza ich folderami.
+ifstartpage_bez_zapisu() {
+    local plik
+    plik="$(ifstartpage_etykieta com.docker.compose.project.config_files)"
+    [ -f "$plik" ] && grep -qE '^ *- PLIKI_UZYTKOWNICY=/mnt/' "$plik" && ! grep -q 'PLIKI_ZAPIS_ADMIN=' "$plik"
+}
+
+# Całe dyski zamiast samych folderów „pliki”: jedno podłączenie, żeby kosz i przenoszenie działały na całym dysku.
+# Dyski bierze z PLIKI_UZYTKOWNICY. Linie zmienione ręcznie (inne niż wpisane przez instalator) zostają.
+ifstartpage_dopisz_zapis() {
+    local plik="$1" wpis dysk cel lista="" wciecie
+    grep -q 'PLIKI_ZAPIS_ADMIN=' "$plik" && return 0
+    wpis="$(sed -n 's#^ *- PLIKI_UZYTKOWNICY=##p' "$plik" | head -n 1)"
+    wciecie="$(sed -n 's#^\( *\)- /mnt:/host/mnt.*#\1#p' "$plik" | head -n 1)"
+    [ -n "$wpis" ] || return 0
+    while IFS= read -r dysk; do
+        dysk="${dysk%/pliki}"
+        [[ "$dysk" =~ ^/mnt/[A-Za-z0-9._-]+$ ]] || continue
+        cel="/host/mnt${dysk#/mnt}"
+        grep -qE "^ *- ${dysk}/pliki:${cel}/pliki *\$" "$plik" || continue
+        sed -i -e "\#^ *- ${dysk}:${cel}:ro *\$#d" -e "s#^ *- ${dysk}/pliki:${cel}/pliki *\$#${wciecie}- ${dysk}:${cel}:rslave#" "$plik"
+        lista="${lista:+${lista},}${dysk}"
+    done < <(tr ',' '\n' <<< "$wpis")
+    [ -n "$lista" ] || { warn "$(t 'Nie dopisałem zapisu superadmina na dyskach: compose strony był zmieniony ręcznie')"; return 0; }
+    sed -i "s#^\( *\)- PLIKI_UZYTKOWNICY=.*#&\n\1\# Całe dyski, na których zmienia superadmin IF-Plików (każdy także w volumes, bez ro).\n\1- PLIKI_ZAPIS_ADMIN=${lista}#" "$plik"
+    info "$(t 'Superadmin IF-Plików zmienia pliki na: %s' "$lista")"
+}
+
 # Dyski na foldery użytkowników: wewnętrzne, podłączone wprost w /mnt. USB nie wybieramy sami — bywa odłączany
 # (można go dopisać w compose). Gdy innego dysku nie ma: /mnt/system na dysku systemowym.
 ifstartpage_dyski() {
@@ -211,12 +242,14 @@ zainstaluj() {
                 -e '/^ *pull_policy: *never *$/d' "$stary"
             ifstartpage_dopisz_mnt "$stary"
             ifstartpage_dopisz_dyski "$stary"
+            ifstartpage_dopisz_zapis "$stary"
             pobierz_obrazy "$stary"
             run "$(t 'Aktualizacja strony startowej')" docker compose -f "$stary" up -d
-        elif ifstartpage_bez_dyskow; then
+        elif ifstartpage_bez_dyskow || ifstartpage_bez_zapisu; then
             stary="$(ifstartpage_etykieta com.docker.compose.project.config_files)"
             ifstartpage_dopisz_mnt "$stary"
             ifstartpage_dopisz_dyski "$stary"
+            ifstartpage_dopisz_zapis "$stary"
             run "$(t 'Uruchomienie strony startowej')" docker compose -f "$stary" up -d
         else
             info "$(t 'Strona startowa %s — aktualna, zostawiam bez zmian' "$(ifstartpage_wersja)")"
@@ -234,6 +267,7 @@ zainstaluj() {
                 -e "s#\(image: *ghcr.io/if-faber/if-startpage:\)v[0-9.]*#\1${IFSTARTPAGE_TAG}#" \
                 "$APP_DIR/strona/compose.yaml" > "$compose"
             ifstartpage_dopisz_dyski "$compose"
+            ifstartpage_dopisz_zapis "$compose"
             chmod 600 "$compose"
             info "$(t 'Utworzono compose.yaml dla strony startowej %s' "${IFSTARTPAGE_TAG}")"
         fi

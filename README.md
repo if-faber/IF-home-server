@@ -40,8 +40,10 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
   Since 0.7.11 also personal files (`~/pliki`) and the names of disks and shares.
   Since 0.7.12 it checks free space before and during a backup, has “Stop backup” and “Clean up” buttons, and does not copy files from
   network shares. **Important:** a new full backup deletes earlier backups of single apps; download one you need to another place.
-- **IF-Files and users** (since 0.7.12, a module you switch on) — the server's files on the start page: document preview, video and music,
-  text editor, copying, moving, a bin and sharing a folder at home (Samba). A household member logs in with a Samba account; the administrator approves it and picks the folders it can see.
+- **IF-Files and users** (since 0.7.12, switched on in Admin panel → Configurations → IF-Files) — the server's files on the start page: document preview, video and music,
+  text editor, copying, moving, a bin and sharing a folder at home (Samba). Since 0.8.5: file and folder upload, search, sizes and duplicates,
+  printing, an activity log with export, access rules for folders and files; the superadmin can change files on the server's disks. A household member logs in with a Samba account; the administrator approves it and picks the folders it can see.
+- **Proxy** (since 0.8.5, a module switched on in Admin panel → Modules) — apps by name instead of port numbers, through a Guard on a separate device.
 - **Apps** — an installer (the compose file from the app's repository, adjusted to the server:
   data in `app-data`, a fixed version, free ports; since 0.8.0 it also downloads and starts the app) and one-click updates: a copy, the new version,
   a check, and if something goes wrong, a return to the previous version together with its data.

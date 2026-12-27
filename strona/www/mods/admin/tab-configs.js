@@ -4,17 +4,20 @@
 // Nowa aplikacja: wpis w CONFIG_APPS + jej zakładka w admin.js (TAB_IDS, CONFIG_SUBTAB_IDS, switchTab).
 
 const CONFIG_APPS = [
-  { id: "if-pliki", icon: "folder-open", name: "mods.pliki.title", desc: "mods.pliki.config_desc" },
+  { id: "if-pliki", icon: "folder-open", name: "mods.pliki.title", desc: "mods.pliki.config_desc", settingKey: "filesEnabled" },
   { id: "siec", icon: "monitor", name: "mods.siec.title", desc: "mods.siec.config_desc" }
 ];
 
 function renderConfigsTab() {
+  // settingKey — aplikacja z włącznikiem w swoim panelu; wyłączona ma na kaflu dopisek „Wyłączony”.
+  const isOff = (app) => Boolean(app.settingKey) && !moduleIsOn(app.settingKey);
   const tiles = CONFIG_APPS.map((app) => `
-    <div class="module-tile-wrap is-on">
+    <div class="module-tile-wrap ${isOff(app) ? "is-off" : "is-on"}">
       <button type="button" class="module-tile" data-config-app="${escapeHtml(app.id)}">
         <span class="module-tile-icon">${uiIcon(app.icon, 28)}</span>
         <span class="module-tile-name">${escapeHtml(t(app.name))}</span>
         <span class="module-tile-desc">${escapeHtml(t(app.desc))}</span>
+        ${isOff(app) ? `<span class="backup-badge">${escapeHtml(t("admin.modules.off"))}</span>` : ""}
       </button>
     </div>`).join("");
   return `

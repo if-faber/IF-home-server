@@ -234,6 +234,8 @@ T['Wtyczka: Docker Compose — suma kontrolna']='Plugin: Docker Compose — chec
 T['Wtyczka: Docker Compose']='Plugin: Docker Compose'
 T['Wtyczka: CTOP']='Plugin: CTOP'
 T['Restart Cockpit']='Restarting Cockpit'
+T['wygląd Cockpita (motyw MyHome)']='Cockpit look (MyHome theme)'
+T['Wygląd Cockpita: motyw MyHome']='Cockpit look: MyHome theme'
 
 # --- skladniki/10-pcp.sh ---
 T['Wykresy w Cockpit (PCP)']='Charts in Cockpit (PCP)'
@@ -323,3 +325,6 @@ T['Instalator: strona startowa → Zaplecze → Aplikacje → Instalator']='Inst
 T['dysk na foldery użytkowników (IF-Pliki)']='disk for user folders (IF-Files)'
 T['Nie dopisałem dysków na foldery użytkowników: compose strony był zmieniony ręcznie']='Disks for user folders not added: the start page compose was changed by hand'
 T['Foldery użytkowników IF-Plików: %s']='IF-Files user folders: %s'
+T['zapis superadmina na dyskach (IF-Pliki)']='superadmin write access on disks (IF-Files)'
+T['Nie dopisałem zapisu superadmina na dyskach: compose strony był zmieniony ręcznie']='Superadmin write access on disks not added: the start page compose was changed by hand'
+T['Superadmin IF-Plików zmienia pliki na: %s']='The IF-Files superadmin can change files on: %s'

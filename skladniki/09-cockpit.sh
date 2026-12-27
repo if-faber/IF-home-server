@@ -9,11 +9,25 @@
 #
 # WERSJA 2: wtyczka Docker Compose (RXTX4816/cockpit-compose) — stosy aplikacji w Cockpit (od v0.8.0 zamiast Dockge).
 # Gotowy pakiet .deb z GitHuba (Node.js niepotrzebny), konkretna wersja z sumą kontrolną.
+# WERSJA 3: wygląd Cockpita jak na stronie startowej (logowanie, menu, Docker Compose). Pliki: strona/extras/cockpit-motyw/.
+# WERSJA 4: logo MyHome (IF, dom i serwery) na ekranie logowania.
+# Oryginał Debiana zostaje obok (*.oryginal); powrót: cockpit-motyw.sh cofnij.
 NAZWA="$(t 'Cockpit i wtyczki')"
-WERSJA=2
+WERSJA=4
 
 COCKPIT_COMPOSE_WERSJA="1.0.1"
 COCKPIT_COMPOSE_SHA256="1d195ef2204974822f29e5346a55a9811e13f717cb6391a4cdad819821c84a08"
+
+COCKPIT_WYGLAD="/usr/share/cockpit/branding/debian"
+
+# Prawda, gdy Cockpit ma nasz wygląd albo nie ma folderu Debiana, w którym się go zakłada.
+cockpit_ma_wyglad() {
+    local p
+    [ -d "$COCKPIT_WYGLAD" ] || return 0
+    for p in branding.css logo.png; do
+        cmp -s "$APP_DIR/strona/extras/cockpit-motyw/$p" "$COCKPIT_WYGLAD/$p" || return 1
+    done
+}
 
 sprawdz() {
     local p
@@ -23,6 +37,7 @@ sprawdz() {
     for p in explorer ctop; do
         [ -d "/usr/share/cockpit/$p" ] || printf '%s\n' "$(t 'wtyczka %s' "$p")"
     done
+    cockpit_ma_wyglad || printf '%s\n' "$(t 'wygląd Cockpita (motyw MyHome)')"
 }
 
 # Pobiera pakiet wtyczki Docker Compose, sprawdza sumę kontrolną i dopiero wtedy instaluje.
@@ -69,6 +84,10 @@ zainstaluj() {
 
     find /usr/share/cockpit/ -type d -name ".git" -exec rm -rf {} +
     chmod -R 755 /usr/share/cockpit/
+
+    if ! cockpit_ma_wyglad; then
+        run "$(t 'Wygląd Cockpita: motyw MyHome')" bash "$APP_DIR/strona/extras/cockpit-motyw/cockpit-motyw.sh" zaloz
+    fi
 
     run "$(t 'Restart Cockpit')" systemctl restart cockpit
 }

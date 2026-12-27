@@ -1,9 +1,9 @@
 name: Server kiosk
 name_native: Kiosk Serwera
-description: A tablet showing server status — temperatures, disks, alerts, a live view of containers, container status and internet radio.
-description_native: Tablet ze statusem serwera — temperatury, dyski, alerty, żywy podgląd kontenerów, status kontenerów i radio internetowe.
+description: A tablet showing server status — temperatures, disks, alerts, a live view of containers and container status.
+description_native: Tablet ze statusem serwera — temperatury, dyski, alerty, żywy podgląd kontenerów, status kontenerów.
 native_language: pl
-version: 1.0.2
+version: 1.0.3
 icon: monitor
 author: Idea Forge
 author_url: https://ideaforge.pl

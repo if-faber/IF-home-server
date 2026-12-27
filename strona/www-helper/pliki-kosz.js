@@ -7,7 +7,7 @@ const crypto = require("crypto");
 
 const ID = /^\d{13}-[0-9a-f]{8}$/;
 
-module.exports = function kosz(app, { requireUser, on, route, resolve, place, canWrite, rootOf, withDir, inTurn, moveItem, moveVersions, versionsOf, freeName, notShared, inside, failed, readOnly, notFound, text, VERSIONS_DIR }) {
+module.exports = function kosz(app, { fixed, requireUser, on, route, resolve, place, canWrite, rootOf, withDir, inTurn, moveItem, moveVersions, versionsOf, freeName, notShared, inside, failed, readOnly, notFound, text, VERSIONS_DIR }) {
   // Kosz folderu z zapisem, w którym jest teraz osoba. create = załóż, jeśli go nie ma.
   async function trashOf(req, from, create = false) {
     const { target } = await resolve(req.kto, text(from.f), text(from.p));
@@ -38,26 +38,34 @@ module.exports = function kosz(app, { requireUser, on, route, resolve, place, ca
     return item;
   };
 
+  // Przenosi do kosza pozycję „name” z otwartego folderu „from” (withDir). Używa też „Zastąp” przy wgrywaniu.
+  async function toTrash(req, root, target, from, name) {
+    const trash = path.join(root, VERSIONS_DIR, ".kosz");
+    await fs.promises.mkdir(trash, { recursive: true, mode: 0o700 });
+    if (await fs.promises.realpath(trash) !== trash) throw readOnly();   // dowiązanie zamiast kosza
+    const box = path.join(trash, `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`);
+    await fs.promises.mkdir(box, { mode: 0o700 });
+    try {
+      await fs.promises.writeFile(path.join(box, "opis.json"), JSON.stringify({ skad: path.relative(root, target), kto: req.kto.login }), { flag: "wx", mode: 0o600, flush: true });
+      await fs.promises.rename(from.at(name), path.join(box, "rzecz"));
+    } catch (error) {
+      // Do środka nic nie trafiło, więc znika tylko puste pudełko.
+      await fs.promises.unlink(path.join(box, "opis.json")).catch(() => {});
+      await fs.promises.rmdir(box).catch(() => {});
+      throw error;
+    }
+    await from.sync();
+    await moveVersions(versionsOf(from.real, name), path.join(box, "wersje")).catch((error) => console.error("IF-Pliki, kosz, historia:", error.message));
+  }
+
   app.post("/api/pliki/usun", requireUser, on, route(async (req, res) => {
     const { target, dir, name } = await place(req.kto, req.body || {});
-    if (!canWrite(req.kto, target) || target === rootOf(target)) throw readOnly();
+    if (target === rootOf(target)) throw fixed();
+    if (!canWrite(req.kto, target)) throw readOnly();
     notShared(target);
     await inTurn(async () => {
-      const trash = await trashOf(req, req.body, true), box = path.join(trash.dir, `${Date.now()}-${crypto.randomBytes(4).toString("hex")}`);
-      await withDir(req.kto, dir, async (from) => {
-        await fs.promises.mkdir(box, { mode: 0o700 });
-        try {
-          await fs.promises.writeFile(path.join(box, "opis.json"), JSON.stringify({ skad: path.relative(trash.root, target), kto: req.kto.login }), { flag: "wx", mode: 0o600, flush: true });
-          await fs.promises.rename(from.at(name), path.join(box, "rzecz"));
-        } catch (error) {
-          // Do środka nic nie trafiło, więc znika tylko puste pudełko.
-          await fs.promises.unlink(path.join(box, "opis.json")).catch(() => {});
-          await fs.promises.rmdir(box).catch(() => {});
-          throw error;
-        }
-        await from.sync();
-        await moveVersions(versionsOf(from.real, name), path.join(box, "wersje")).catch((error) => console.error("IF-Pliki, kosz, historia:", error.message));
-      });
+      const root = (await trashOf(req, req.body, true)).root;
+      await withDir(req.kto, dir, (from) => toTrash(req, root, target, from, name));
     }).catch((error) => { throw failed(error); });
     res.json({ ok: true, name });
   }));
@@ -107,4 +115,5 @@ module.exports = function kosz(app, { requireUser, on, route, resolve, place, ca
     }).catch((error) => { throw failed(error); });
     res.json({ ok: true, count: gone.length, path: gone.length === 1 ? gone[0].path : `(${gone.length})` });
   }));
+  return { toTrash };
 };

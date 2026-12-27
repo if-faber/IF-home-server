@@ -182,7 +182,7 @@ async function loadSamba(scanIfOld) {
   }
   renderSiecBody();
   const checked = adminSiec.samba?.checkedAt;
-  if (scanIfOld && (!checked || Date.now() - checked > SIEC_SAMBA_MAX_AGE)) scanSamba();
+  if (scanIfOld && (!checked || Date.now() - checked > SIEC_SAMBA_MAX_AGE)) scanSamba(true);
 }
 
 // Odświeżenie listy kont robi zadanie serwera (pdbedit) — czekamy na nowy odczyt do 30 s.

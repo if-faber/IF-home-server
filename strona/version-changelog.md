@@ -5,6 +5,38 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.8.5 — 2026-12-27
+
+- **Nowe logo MyHome na ekranie logowania Cockpita.**
+- **Radar pogodowy na tablicy widżetów** (Windy), obok radia; kliknięcie otwiera pełną mapę.
+- **Radio na tablicy widżetów** (RMF FM, Eska, Radio ZET). Gra dopiero po naciśnięciu stacji. Dodajesz je w Zapleczu → Moduły → Tablica widżetów.
+- **Radio jest osobnym modułem** (`mods/radio`) i zniknęło z Kiosku Serwera.
+- **IF-Pliki: podgląd po polsku** (napisy w `viewer/napisy-pl.js`).
+- **IF-Pliki: „Drukuj” w menu pliku**, obok „Edytuj”.
+- **IF-Pliki: Aktywność** (filtry i plik CSV), **zasady dostępu** do folderów i plików (superadmin) oraz przeglądarka ikon Lucide.
+- **IF-Pliki: Szukaj, Rozmiary i Duplikaty** (lupa u góry, Ctrl+F). Spis plików buduje się sam co 6 godzin, bez dysków sieciowych.
+- **IF-Pliki: menu pod prawym przyciskiem** ma u góry „+” (Nowy folder, Nowy plik, Wgraj) z licznikiem zaznaczonych, a niżej m.in. Informacje i Zaznacz wszystko.
+- **IF-Pliki: foldery po usuniętych kontach** w „pliki” superadmin może usunąć sam. Foldery istniejących kont są chronione.
+- **IF-Pliki: superadmin zmienia pliki na całych dyskach** wpisanych w `PLIKI_ZAPIS_ADMIN` (compose). Usunięte idzie do kosza na tym dysku.
+  Kopie zapasowe, foldery użytkowników jako całość i dyski sieciowe zostają jak były.
+- **IF-Pliki: wgrywanie plików i folderów.** Przycisk „Wgraj” albo przeciągnięcie na listę, tam gdzie masz prawo zapisu. Pasek postępu, „Przerwij” i „Ponów”,
+  po zerwaniu sieci ciąg dalszy od ostatniego kawałka. Gdy nazwa jest zajęta: Zastąp (stary plik idzie do kosza), Zostaw oba albo Pomiń.
+- **IF-Pliki: drugie otwarcie tego samego pliku w podglądzie** nie musi go pobierać od nowa.
+- **Moduł Proxy: aplikacje pod nazwą zamiast numerów** (np. `trilium.serwer.lan`). Zaplecze → Moduły → Proxy. Działa Guard na osobnym
+  urządzeniu oraz „bez proxy”; Guard na tym samym serwerze jest w przygotowaniu.
+- **IF-Pliki są częścią Startpage, a nie modułem.** Kafelek zniknął z Modułów. Foldery, Udostępnianie, Dziennik i włącznik są w jednym miejscu:
+  Zaplecze → Konfiguracje → IF-Pliki. Włączone zostają włączone, a foldery i prawa się nie zmieniają. Stary adres prowadzi w nowe miejsce.
+- **Cockpit wygląda jak Startpage.** Logowanie, menu i Docker Compose mają kolory i logo MyHome, w dzień i w nocy. Zakłada to `sudo if-server`
+  (Instalacja albo Upgrade). Oryginalne pliki Debiana zostają obok.
+- **IF-Pliki: „Foldery użytkowników” tylko wtedy, gdy jest ich dla kogo pokazać.** Superadmin widzi tę pozycję, gdy oprócz niego jest inna
+  zatwierdzona i aktywna osoba. Jest jedna dla wszystkich dysków, a w środku są same osoby, bez niego samego. Folderów po dawnych kontach tam nie ma.
+- **IF-Pliki → Foldery: wybór dysku** nie pokazuje już miejsca na foldery osób (`<dysk>/pliki`). Nie da się go wybrać, a kliknięcie kończyło się
+  komunikatem „Nie ma takiego pliku ani folderu”.
+- **Foldery z innych urządzeń: nowy układ i jeden krok.** Jedna ramka na urządzenie, jeden wiersz na folder i przełącznik po prawej. Włączenie
+  podłącza folder i od razu dodaje go do „Pliki”, wyłączenie zabiera go stamtąd i odłącza. Urządzenia bez podanego hasła są na dole, pod „Wymagają zalogowania”.
+- **Lista urządzeń nadąża za adresami z routera.** „Sprawdź ponownie” usuwa martwe adresy i przenosi urządzenie na nowy. Hasło i włączone foldery
+  przechodzą same, gdy serwer rozpozna tę samą kartę sieciową; w innym razie trzeba zalogować się do urządzenia jeszcze raz.
+
 ## v0.8.2 — 2026-12-26
 
 - **Upgrade aktualizuje Startpage także z obrazu próbnego** (`…-proba`): nic nie trzeba zmieniać ręcznie w compose.

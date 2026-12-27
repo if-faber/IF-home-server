@@ -1073,6 +1073,67 @@ def siec_odczytaj(ip, plik):
         return {"udzialy": udzialy, "stany": dict(zip(udzialy, praca.map(lambda u: siec_udzial_stan(ip, u, plik), udzialy)))}
 
 
+def siec_mac(ip):
+    """Adres karty sieciowej urządzenia; pusty, gdy serwer go nie zna (np. inna sieć)."""
+    try:
+        wynik = subprocess.run(["ip", "neigh", "show", ip], capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    m = re.search(r"lladdr ([0-9a-f:]{17})", wynik.stdout or "")
+    return m.group(1) if m else ""
+
+
+def siec_nowy_adres(config, ip, mac):
+    """Urządzenie zamilkło pod starym adresem: szukamy tej samej karty sieciowej wśród znalezionych w sieci. Nazwa nie
+    wystarcza — każdy komputer może się nią przedstawić, a dostałby zapisane hasło."""
+    if not mac:
+        return ""
+    znalezione = ((czytaj_json(os.path.join(config, SIEC_KRAG)) or {}).get("skan") or {}).get("urzadzenia") or []
+    for u in znalezione:
+        nowy = str(u.get("ip") or "") if isinstance(u, dict) and not u.get("ten") else ""
+        if nowy != ip and SIEC_IP.match(nowy) and siec_odpowiada(nowy) and siec_mac(nowy) == mac:
+            return nowy
+    return ""
+
+
+def siec_przenies(config, stary, nowy, urzadzenia):
+    """Router dał urządzeniu nowy adres (Darek 26.12.2026): hasło, włączone foldery i krąg przechodzą na niego same."""
+    if not os.path.isfile(siec_plik_hasla(nowy)):
+        shutil.copy2(siec_plik_hasla(stary), siec_plik_hasla(nowy))
+    adres = re.compile(rf"(?<![\d.]){re.escape(stary)}(?=[/.](?!\d))")
+    dyski, kolory = dyski_czytaj(config)
+    moje = [d for d in dyski if (d.get("siec") or {}).get("ip") == stary]
+    for d in moje:
+        punkt = os.path.join(SIEC_MNT, d["id"])
+        plik = os.path.join(SIEC_JEDNOSTKI, siec_jednostka(punkt))
+        if os.path.isfile(plik):
+            with open(plik, encoding="utf-8") as f:
+                tresc = f.read()
+            with open(plik, "w", encoding="utf-8") as f:
+                f.write(adres.sub(nowy, tresc))
+        if os.path.ismount(punkt):
+            subprocess.run(["umount", "-l", punkt], capture_output=True, text=True, timeout=30)
+        d["siec"]["ip"] = nowy
+    if moje:
+        subprocess.run(["systemctl", "daemon-reload"], capture_output=True, text=True, timeout=60)
+        dyski_zapisz(config, dyski, kolory)
+    dane = czytaj_json(os.path.join(config, SIEC_KRAG)) or {}
+    krag = {}
+    for u in dane.get("krag") or []:
+        if u.get("ip") == stary:
+            u = {**u, "ip": nowy}
+        krag.setdefault(u.get("ip"), u)
+    zapisz_json(os.path.join(config, SIEC_KRAG), {**dane, "krag": list(krag.values())})
+    wpis = urzadzenia.pop(stary, {})
+    if not (urzadzenia.get(nowy) or {}).get("login"):
+        urzadzenia[nowy] = wpis
+    zapisz_json(os.path.join(config, SIEC_UDZIALY), {"urzadzenia": urzadzenia})
+    os.remove(siec_plik_hasla(stary))
+    for d in moje:
+        siec_podlacz(d["id"])   # gdy się nie uda, if-udzialy.timer próbuje dalej
+    print(f"if-aplikacje: urządzenie {stary} ma teraz adres {nowy}")
+
+
 def siec_sprawdz(config):
     """Wszystkie urządzenia z kręgu z zapamiętanym loginem, naraz (Darek 25.12.2026). Odrzuconego loginu nie powtarzamy —
     mogłoby to zablokować konto na urządzeniu; czeka na nowe hasło („Zmień login”)."""
@@ -1082,13 +1143,20 @@ def siec_sprawdz(config):
     urzadzenia = dane.get("urzadzenia") if isinstance(dane.get("urzadzenia"), dict) else {}
     adresy = [u["ip"] for u in krag if isinstance(u, dict) and SIEC_IP.match(str(u.get("ip") or "")) and os.path.isfile(siec_plik_hasla(u["ip"]))
               and (urzadzenia.get(u["ip"]) or {}).get("blad_kod") != "net_logon_failed"]
+    for i, ip in enumerate(adresy):
+        nowy = "" if siec_odpowiada(ip) else siec_nowy_adres(config, ip, (urzadzenia.get(ip) or {}).get("mac"))
+        if nowy:
+            siec_przenies(config, ip, nowy, urzadzenia)
+            adresy[i] = nowy
+    adresy = list(dict.fromkeys(adresy))
 
     def jedno(ip):
         stary = urzadzenia.get(ip) or {}
         try:
             if not siec_odpowiada(ip):
                 raise Blad(f"Urządzenie {ip} nie odpowiada.", "net_unreachable", ip=ip)
-            return ip, {"login": stary.get("login", ""), **siec_odczytaj(ip, siec_plik_hasla(ip)), "sprawdzono": teraz(), "blad_kod": ""}
+            return ip, {"login": stary.get("login", ""), **siec_odczytaj(ip, siec_plik_hasla(ip)), "sprawdzono": teraz(), "blad_kod": "",
+                        "mac": siec_mac(ip) or stary.get("mac", "")}
         except Blad as e:
             return ip, {**stary, "blad_kod": e.kod or "net_list_failed"}
 
@@ -1128,7 +1196,7 @@ def siec_polacz(config, zlecenie):
     sciezka = os.path.join(config, SIEC_UDZIALY)
     dane = czytaj_json(sciezka) or {}
     urzadzenia = dane.get("urzadzenia") if isinstance(dane.get("urzadzenia"), dict) else {}
-    urzadzenia[ip] = {"login": login, **odczyt, "sprawdzono": teraz(), "blad_kod": ""}
+    urzadzenia[ip] = {"login": login, **odczyt, "sprawdzono": teraz(), "blad_kod": "", "mac": siec_mac(ip)}
     zapisz_json(sciezka, {"urzadzenia": urzadzenia})
     return {"ip": ip, "nazwa": str(urz.get("nazwa") or ip), "login": login, "n": len(odczyt["udzialy"])}
 

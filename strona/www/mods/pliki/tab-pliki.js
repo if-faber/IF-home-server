@@ -1,4 +1,4 @@
-// mods/pliki/tab-pliki.js — Zaplecze → Konfiguracje → IF-Pliki (także z Modułów), Darek 25.12.2026. Zastąpił panel Quantum.
+// mods/pliki/tab-pliki.js — Zaplecze → Konfiguracje → IF-Pliki, Darek 25.12.2026. Zastąpił panel Quantum.
 // Zakładki: Foldery (włącznik i foldery widoczne w IF-Plikach), Udostępnianie (tab-udostepnianie.js), Dziennik (tab-dziennik.js).
 
 const apT = (key, vars) => escapeHtml(t(`mods.pliki.${key}`, vars));
@@ -7,11 +7,11 @@ const AP_ICONS = { disk: "hard-drive", usb: "usb", network: "globe" };
 let apPath = "";
 let apTab = "folders";
 
-function renderPlikiTab(fromConfigs = false) {
+function renderPlikiTab() {
   const tabs = [["folders", "tab_folders"], ["sharing", "tab_sharing"], ["log", "tab_log"]].map(([id, label]) =>
     `<button type="button" class="ap-tab${apTab === id ? " active" : ""}" role="tab" aria-selected="${apTab === id}" data-ap-tab="${id}">${apT(label)}</button>`).join("");
   return `<div class="admin-tab-container">
-    ${fromConfigs ? configsBackLinkHtml() : `<a href="#" class="button module-back-link" data-modules-back>${escapeHtml(t("mods.language.back"))}</a>`}
+    ${configsBackLinkHtml()}
     <nav class="ap-tabs" role="tablist">${tabs}</nav>
     ${apTab === "sharing" ? auHtml() : apTab === "log" ? alHtml() : apFoldersHtml()}
   </div>`;
@@ -20,7 +20,7 @@ function renderPlikiTab(fromConfigs = false) {
 function apFoldersHtml() {
   const on = moduleIsOn("filesEnabled");
   return `<div id="plikiAdmin">
-    ${moduleSwitchHtml("filesEnabled", t("mods.pliki.switch_tip"))}
+    ${moduleSwitchHtml("filesEnabled", t("mods.pliki.switch_tip"), false, "mods.pliki")}
     <section class="admin-section-card">
       <h2>${uiIcon("folder-open", 22)} ${apT("adm_chosen")}</h2>
       <p class="settings-note">${apT("adm_intro")}</p>
@@ -67,11 +67,11 @@ async function apLoad(path = apPath) {
   }
 }
 
-function bindPlikiTabEvents(fromConfigs = false) {
-  if (fromConfigs) bindConfigsBackLink(); else bindModulesBackLink();
+function bindPlikiTabEvents() {
+  bindConfigsBackLink();
   document.querySelectorAll("[data-ap-tab]").forEach((button) => button.addEventListener("click", () => {
     apTab = button.dataset.apTab;
-    switchTab(fromConfigs ? "if-pliki" : "pliki");
+    switchTab("if-pliki");
   }));
   if (apTab === "sharing") return auBind();
   if (apTab === "log") return alBind();

@@ -13,10 +13,11 @@ const NOTIFY_DAYS = 30;
 const ACTIONS = {
   "POST /otworz": "open", "GET /tekst": "edit", "GET /pobierz": "download", "POST /zapisz": "save", "POST /nowy": "new_file",
   "POST /nazwa": "rename", "POST /przenies": "move", "POST /kopiuj": "copy", "POST /wybor": "folder_add",
-  "POST /udostepnij": "share", "POST /udostepnij/koniec": "unshare",
-  "POST /usun": "delete", "POST /kosz/przywroc": "restore", "POST /kosz/usun": "purge"
+  "POST /zasady": "access_rules", "POST /uzytkownicy": "user_rights", "POST /udostepnij": "share", "POST /udostepnij/koniec": "unshare",
+  "POST /usun": "delete", "POST /wgraj/start": "upload", "PUT /wgraj/kawalek": "upload", "POST /wgraj/koniec": "upload", "POST /kosz/przywroc": "restore", "POST /kosz/usun": "purge"
 };
 const READS = ["open", "edit", "download"];
+const QUIET = ["files_exists", "files_exists_folder", "files_upload_again", "files_upload_busy"];   // zwykłe pytania w trakcie wgrywania
 
 module.exports = function dziennik({ configDir, folderPath, who = () => "" }) {
   const DIR = path.join(configDir, "pliki-dziennik");
@@ -61,8 +62,8 @@ module.exports = function dziennik({ configDir, folderPath, who = () => "" }) {
 
   const short = (value) => String(value ?? "").slice(0, 1000);
   const place = (req, folder, rel) => {
-    const base = folderPath(short(folder), req);
-    return base ? path.posix.join(base, path.posix.normalize(`/${short(rel)}`)) : short(rel);
+    const found = folderPath(short(folder), req, short(rel));
+    return found ? path.posix.join(found.base, path.posix.normalize(`/${found.rel}`)).replace(/\/$/, "") : short(rel);
   };
 
   // Przed trasami /api/pliki: po odpowiedzi zapisuje, co się stało. Odmowa bez logowania albo PIN-u nie trafia do dziennika.
@@ -71,17 +72,20 @@ module.exports = function dziennik({ configDir, folderPath, who = () => "" }) {
     if (!action) return next();
     // Ciąg dalszy tego samego pobierania (wznowienie) to nie nowa operacja.
     if (action === "download" && /^bytes=(?!0-)/.test(req.get("range") || "")) return next();
-    const from = req.method === "GET" ? req.query : req.body || {};
+    const from = ["GET", "PUT"].includes(req.method) ? req.query : req.body || {};
+    const step = action === "upload" && req.path !== "/wgraj/koniec";   // z kroków pośrednich w dzienniku zostają tylko błędy
     // Ścieżki zapamiętane od razu: przy usuwaniu folderu z listy po odpowiedzi już go nie ma.
     const file = place(req, from.f, from.p);
     let target = "";
     let item = file;
     if (action === "folder_add") {
-      if (from.remove) { action = "folder_remove"; item = folderPath(short(from.remove), req) || short(from.remove); } else item = short(from.add);
+      if (from.remove) { action = "folder_remove"; item = folderPath(short(from.remove), req, "")?.base || short(from.remove); } else item = short(from.add);
     } else if (action === "new_file") {
       if (from.dir === true) action = "new_folder";
       item = path.posix.join(file, short(from.name));
-    } else if (action === "rename") target = path.posix.join(path.posix.dirname(file), short(from.name));
+    } else if (action === "user_rights") item = short(from.login);
+    else if (action === "upload") item = path.posix.join(file, short(from.rel));
+    else if (action === "rename") target = path.posix.join(path.posix.dirname(file), short(from.name));
     else if (action === "move" || action === "copy") target = place(req, from.tf, from.tp);
     let answer = null;
     const person = who(req);           // zalogowany domownik (konto.js); przy wyborze folderów w Zapleczu może go nie być
@@ -91,8 +95,10 @@ module.exports = function dziennik({ configDir, folderPath, who = () => "" }) {
       const code = String(answer?.code || "");
       if (res.statusCode >= 400 && !code.startsWith("files_")) return;
       const failed = res.statusCode >= 400;
+      if ((step && (!failed || QUIET.includes(code))) || answer?.skipped || QUIET.includes(code)) return;
+      if (action === "upload" && answer?.name) item = path.posix.join(path.posix.dirname(item), answer.name);
       if ((action === "move" || action === "copy") && target) target = path.posix.join(target, answer?.name || path.posix.basename(file));
-      if (answer?.path) item = path.posix.join(place(req, from.f, ""), answer.path);   // kosz: dawne miejsce rzeczy
+      if (answer?.path && (action === "restore" || action === "purge")) item = path.posix.join(folderPath(short(from.f), req, short(from.p))?.base || "", answer.path);   // kosz: dawne miejsce rzeczy
       add({ akcja: action, plik: item, ...(target ? { cel: target } : {}), wynik: failed ? "blad" : res.writableFinished ? "ok" : "przerwane",
         ...(failed ? { kod: code } : {}), ...(person ? { kto: person } : {}), adres: String(req.socket.remoteAddress || "").replace(/^::ffff:/, "") });
     });
@@ -105,14 +111,26 @@ module.exports = function dziennik({ configDir, folderPath, who = () => "" }) {
     return recent.filter(keep).reverse();
   }
 
+  // Cały zapisany dziennik (12 miesięcy), od najnowszego.
+  function all() {
+    const out = [];
+    for (const file of files()) {
+      let text = "";
+      try { text = fs.readFileSync(path.join(DIR, file), "utf8"); } catch { continue; }
+      for (const line of text.split("\n")) { try { const e = JSON.parse(line); if (typeof e.id === "string") out.push(e); } catch { /* pusta albo ucięta linia */ } }
+    }
+    return out.reverse();
+  }
+
   // Powiadomienia: zmiany i błędy z 30 dni. Kolejne zapisy tego samego pliku to jeden wpis (z numerem ostatniego).
   function notifications() {
     const since = new Date(Date.now() - NOTIFY_DAYS * 86400000).toISOString();
     const seen = new Set(), out = [];
     for (const e of list("all")) {
       if (e.czas < since || (READS.includes(e.akcja) && e.wynik !== "blad")) continue;
-      const key = `${e.akcja}|${e.plik}|${e.kod || ""}`;
-      if (e.akcja === "save" || e.wynik === "blad") { if (seen.has(key)) continue; seen.add(key); }
+      // Wgranie całego folderu to jedno powiadomienie, nie setki.
+      const key = `${e.akcja}|${e.akcja === "upload" ? `${path.posix.dirname(e.plik)}|${e.kto || ""}` : e.plik}|${e.kod || ""}`;
+      if (e.akcja === "save" || e.akcja === "upload" || e.wynik === "blad") { if (seen.has(key)) continue; seen.add(key); }
       out.push({ id: `plik:${e.id}`, kind: "files", action: e.akcja, path: e.plik, target: e.cel || "", code: e.kod || "",
         important: e.wynik === "blad" && ["files_write_error", "files_no_space", "files_error"].includes(e.kod), failed: e.wynik !== "ok", time: e.czas });
     }
@@ -120,5 +138,5 @@ module.exports = function dziennik({ configDir, folderPath, who = () => "" }) {
     return out;
   }
 
-  return { watch, list, notifications };
+  return { watch, list, all, notifications };
 };

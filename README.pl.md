@@ -40,8 +40,10 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
   Od 0.7.11 także pliki osobiste (`~/pliki`) oraz nazwy dysków i udziałów.
   Od 0.7.12 sprawdza wolne miejsce przed kopią i w trakcie, ma przyciski „Przerwij kopię” i „Wyczyść”, a plików z udziałów
   sieciowych nie kopiuje. **Ważne:** nowa pełna kopia usuwa wcześniejsze kopie pojedynczych aplikacji; potrzebną pobierz w inne miejsce.
-- **IF-Pliki i użytkownicy** (od 0.7.12, moduł do włączenia) — pliki serwera na stronie startowej: podgląd dokumentów, filmy i muzyka,
-  edytor tekstu, kopiowanie, przenoszenie, kosz i udostępnianie folderu w domu (Samba). Domownik loguje się kontem Samby; administrator zatwierdza konto i wybiera, które foldery ono widzi.
+- **IF-Pliki i użytkownicy** (od 0.7.12, włączane w Zaplecze → Konfiguracje → IF-Pliki) — pliki serwera na stronie startowej: podgląd dokumentów, filmy i muzyka,
+  edytor tekstu, kopiowanie, przenoszenie, kosz i udostępnianie folderu w domu (Samba). Od 0.8.5: wgrywanie plików i folderów, szukanie, rozmiary i duplikaty,
+  drukowanie, dziennik aktywności z eksportem, zasady dostępu do folderów i plików, podgląd po polsku; superadmin zmienia pliki na dyskach serwera. Domownik loguje się kontem Samby; administrator zatwierdza konto i wybiera, które foldery ono widzi.
+- **Proxy** (od 0.8.5, moduł włączany w Zapleczu → Moduły) — aplikacje pod nazwą zamiast numerów, przez Guarda na osobnym urządzeniu.
 - **Aplikacje** — Instalator (compose z repozytorium aplikacji dopasowany do serwera: dane
   w `app-data`, stała wersja, wolne porty; od 0.8.0 sam pobiera i uruchamia aplikację) i aktualizacje jednym przyciskiem: kopia, nowa wersja,
   sprawdzenie, a przy błędzie powrót do poprzedniej wersji razem z danymi.

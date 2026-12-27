@@ -57,5 +57,14 @@
   "remove_confirm": "Remove the widget “{name}” from the board together with its settings? The type stays in the Store.",
   "removed": "Widget removed from the board.",
   "on_board": "The widget is on the board.",
-  "off_board": "Widget hidden."
+  "off_board": "Widget hidden.",
+  "widget_radio": "Radio",
+  "radio_pick": "Pick a station",
+  "radio_wait": "Connecting…",
+  "radio_error": "Station not responding",
+  "radio_stop": "Stop",
+  "radio_live": "Live",
+  "radio_volume": "Volume",
+  "widget_radar": "Weather radar",
+  "radar_open": "Open the radar on windy.com"
 }

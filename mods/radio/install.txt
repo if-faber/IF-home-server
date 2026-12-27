@@ -1,0 +1,17 @@
+name: Radio
+name_native: Radio
+description: Internet radio on its own page — RMF FM, Eska and Radio ZET. Plays only after you press a station.
+description_native: Radio internetowe na własnej stronie — RMF FM, Eska i Radio ZET. Gra dopiero po naciśnięciu stacji.
+native_language: pl
+version: 1.0.0
+icon: radio
+author: Idea Forge
+author_url: https://ideaforge.pl
+license: MIT
+requires_startpage: 0.8.5
+modal: true
+access: pub
+
+==============================================================================
+Radio wydzielone z Kiosku Serwera (27.12.2026). Strona radia: /mods/radio/
+Gadżet na tablicę widżetów jest wbudowany w stronę startową (Tablica widżetów → Radio).

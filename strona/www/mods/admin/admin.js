@@ -12,11 +12,11 @@ const state = {
 
 window.state = state;
 
-const TAB_IDS = ["helper", "alerts", "notifications", "live", "homepage", "modules", "widgets", "language", "notes", "pliki", "apps", "backup", "configs", "if-pliki", "siec", "users", "admin-theme"];
+const TAB_IDS = ["helper", "alerts", "notifications", "live", "homepage", "modules", "widgets", "language", "notes", "proxy", "apps", "backup", "configs", "if-pliki", "siec", "users", "admin-theme"];
 
 // Zakładki-moduły dostępne wyłącznie przez hub "Moduły" (tab-modules.js) —
 // nie mają własnego przycisku w sidebarze, więc podświetlają przycisk "tab-modules".
-const MODULE_SUBTAB_IDS = ["widgets", "language", "notes", "pliki"];
+const MODULE_SUBTAB_IDS = ["widgets", "language", "notes", "proxy"];
 
 // Moduł „Tłumacz” (mods/language) — skrypt wczytywany dopiero przy otwarciu karty i tylko gdy moduł jest włączony.
 const TRANSLATOR_SCRIPT = "../language/language.js?v=0.7-m1";
@@ -52,6 +52,7 @@ function renderLanguageDisabled() {
 function switchTab(tabId) {
   // Dawna zakładka „Aktualizacje” → Aplikacje (Darek 9.11.2026).
   if (tabId === "updates") tabId = "apps";
+  if (tabId === "pliki") tabId = "if-pliki";   // dawny moduł IF-Pliki (Darek 27.12.2026)
   if (tabId === "profile" || state.userMode) tabId = "users";   // dawny Profil; własny PIN otwiera tylko tę zakładkę (secure.js)
   // Zakładki mogą uruchamiać własne odpytywanie na żywo (np. Statystyki Live);
   // sprzątamy po poprzedniej zakładce, zanim podmienimy #tabContent.
@@ -125,11 +126,17 @@ function switchTab(tabId) {
       bindNotesTabEvents();
     }
     bindModuleSwitches();
-  } else if (tabId === "pliki") {
-    // Pliki (Darek 25.12.2026): włącznik i wybór folderów (mods/pliki/tab-pliki.js).
-    setTabTitle("folder-open", t("mods.pliki.title"));
-    content.innerHTML = renderPlikiTab();
-    bindPlikiTabEvents();
+  } else if (tabId === "proxy") {
+    // Proxy (Darek 26.12.2026): nazwy aplikacji zamiast numerów (mods/proxy/tab-proxy.js).
+    setTabTitle("route", t("mods.proxy.title"));
+    if (!state.settings?.proxyEnabled) {
+      content.innerHTML = renderModuleDisabled("route", t("mods.proxy.title"), "proxyEnabled", t("mods.proxy.module_desc"), t("mods.proxy.disabled"));
+      if (typeof bindModulesBackLink === "function") bindModulesBackLink();
+      bindModuleSwitches();
+    } else {
+      content.innerHTML = renderProxyTab();
+      bindProxyTabEvents();
+    }
   } else if (tabId === "language") {
     setTabTitle("languages", t("admin.sidebar.title_language"));
     if (!state.settings?.translatorEnabled) {
@@ -162,8 +169,8 @@ function switchTab(tabId) {
   } else if (tabId === "if-pliki") {
     // Konfiguracje → kafelek IF-Pliki: foldery i udostępnianie (mods/pliki), w miejscu dawnego panelu Quantum.
     setTabTitle("folder-open", t("mods.pliki.title"));
-    content.innerHTML = renderPlikiTab(true);
-    bindPlikiTabEvents(true);
+    content.innerHTML = renderPlikiTab();
+    bindPlikiTabEvents();
   } else if (tabId === "siec") {
     // Konfiguracje → kafelek Sieć domowa: krąg domowych serwerów (mods/siec).
     setTabTitle("monitor", t("mods.siec.title"));
@@ -266,7 +273,7 @@ function init() {
   const urlParams = new URLSearchParams(window.location.search);
   let requestedTab = urlParams.get("tab") || window.location.hash.replace("#", "");
   if (requestedTab === "profile") requestedTab = "users";   // dawny adres Profilu
-  if (requestedTab && (TAB_IDS.includes(requestedTab) || requestedTab === "updates")) {
+  if (requestedTab && (TAB_IDS.includes(requestedTab) || ["updates", "pliki"].includes(requestedTab))) {
     state.activeTab = requestedTab;
     sessionStorage.setItem("homedash.admin.activeTab", requestedTab);
   }

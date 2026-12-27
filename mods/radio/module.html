@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pl">
 <head>
   <meta charset="UTF-8">
@@ -6,19 +6,17 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <title>Radio kiosk</title>
-  <link rel="stylesheet" href="style.css?v=pc-20260510-3">
+  <title>Radio</title>
+  <link rel="stylesheet" href="css/radio.css?v=1">
 </head>
 <body>
   <main class="radio-view" aria-label="Radio">
     <section class="radio-panel">
       <header class="radio-display" aria-live="polite">
         <span id="radioSignal">STANDBY</span>
-        <strong id="radioTitle">Wybierz stacje</strong>
+        <strong id="radioTitle">Wybierz stację</strong>
         <small id="radioSubtitle">RMF FM, Eska albo Radio ZET</small>
       </header>
-
-      <audio id="radioPlayer" preload="none"></audio>
 
       <div class="spectrum" id="radioSpectrum" aria-hidden="true">
         <span></span><span></span><span></span><span></span>
@@ -30,12 +28,13 @@
       <div class="station-grid" id="stationGrid" aria-label="Stacje radiowe"></div>
 
       <div class="radio-controls">
-        <button class="primary-action" id="radioToggle" type="button">Odtworz</button>
+        <button class="primary-action" id="radioToggle" type="button">Odtwórz</button>
         <button class="ghost-action" id="radioStop" type="button">Stop</button>
       </div>
     </section>
   </main>
 
-  <script src="script.js?v=pc-20260510-3"></script>
+  <script src="/mods/widgets/radio-player.js"></script>
+  <script src="js/radio.js?v=1"></script>
 </body>
 </html>

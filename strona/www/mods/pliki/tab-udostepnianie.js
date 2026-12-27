@@ -63,7 +63,7 @@ async function auLoad(scanIfOld) {
   } catch (error) { auState.error = error.message; }
   auRender();
   const checked = auState.samba?.checkedAt;
-  if (scanIfOld && (!checked || Date.now() - checked > AU_MAX_AGE)) auScan();
+  if (scanIfOld && (!checked || Date.now() - checked > AU_MAX_AGE)) auScan(true);   // z przeszukaniem sieci: adresy mogły się zmienić
 }
 
 // Świeżą listę robi zadanie serwera — czekamy na nowy odczyt do 30 s.

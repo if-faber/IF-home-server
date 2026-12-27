@@ -571,7 +571,7 @@ function renderNavigation() {
     nav.appendChild(button);
   });
 
-  // Moduł „Pliki” (Darek 25.12.2026: „Jedna zakładka otwierałaby widok pliki”) — własny przycisk w menu, osobna strona mods/pliki.
+  // IF-Pliki (Darek 25.12.2026: „Jedna zakładka otwierałaby widok pliki”) — własny przycisk w menu, osobna strona mods/pliki.
   if (dashboardConfig.filesEnabled) {
     const button = lollipopButton({ icon: "folder-open", label: t("mods.pliki.menu"), active: false });
     button.addEventListener("click", () => { window.location.href = "./mods/pliki/"; });
@@ -588,7 +588,8 @@ function renderNavigation() {
 const PAGE_MODULES = [
   { id: "language", icon: "languages", on: () => dashboardConfig.translatorEnabled === true, href: "./mods/admin/?tab=language" },
   { id: "notes", icon: "sticky-note", on: () => dashboardConfig.notesEnabled === true, href: "./mods/admin/?tab=notes",
-    open: () => (typeof openNotesDialog === "function" ? (openNotesDialog(), true) : false) }
+    open: () => (typeof openNotesDialog === "function" ? (openNotesDialog(), true) : false) },
+  { id: "proxy", icon: "route", on: () => dashboardConfig.proxyEnabled === true, href: "./mods/admin/?tab=proxy" }
   // Tester portów od 9.12.2026 jest paczką (ports.zip) — przychodzi z listą zainstalowanych modułów.
 ];
 let modulesMenuOpen = false;
@@ -991,6 +992,7 @@ function applyDashboardSettings(settings) {
   dashboardConfig.translatorEnabled = settings.translatorEnabled === true;
   // Moduł „Szybkie notatki” (mods/notes/notes.js) włączony → ikonka z menu Dodaj / Notatki / Ustawienia.
   dashboardConfig.notesEnabled = settings.notesEnabled === true;
+  dashboardConfig.proxyEnabled = settings.proxyEnabled === true;
   dashboardConfig.filesEnabled = settings.filesEnabled === true;
   // Moduł „Tablica widżetów” (mods/widgets, Darek 9.12.2026): brak wpisu = włączony; wyłączony chowa chwytak.
   window.widgetBoardEnabled = settings.widgetsEnabled !== false;

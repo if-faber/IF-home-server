@@ -56,19 +56,32 @@ function decode(data, guess) {
   return { text, ...form, exact: Boolean(encoding) && Boolean(encode(text, form)?.equals(data)) };
 }
 
-module.exports = function registerEdycja(app, { requireUser, on, route, resolve, openFile, blocked, inside, limited, toUtf8, MNT, usersRoot, PlikiError, notFound, shared }) {
+module.exports = function registerEdycja(app, { requireUser, on, route, resolve, openFile, blocked, inside, limited, toUtf8, MNT, usersRoot, userRoots, hasAccount, PlikiError, notFound, ruled, shared }) {
   const setting = String(process.env.PLIKI_EDYCJA || "");
   const ROOT = setting.startsWith("/mnt/") && path.normalize(setting) === setting && !setting.endsWith("/") ? setting.replace(/^\/mnt/, MNT) : "";
-  // Folder z zapisem, w którym leży target: próbny albo <login> w folderach użytkowników. Pusto = tylko do czytania.
+  // Całe dyski, na których zmienia superadmin (Darek 27.12.2026; ustalenie z 25.12: superadmin ma wszystko).
+  const DISKS = String(process.env.PLIKI_ZAPIS_ADMIN || "").split(",").map((s) => s.trim())
+    .filter((s) => s.startsWith("/mnt/") && path.normalize(s) === s && !s.endsWith("/")).map((s) => s.replace(/^\/mnt/, MNT));
+  // Folder z zapisem, w którym leży target: próbny, <login> w folderach użytkowników albo cały dysk. Pusto = tylko do czytania.
   function rootOf(target) {
     if (ROOT && inside(target, ROOT)) return ROOT;
-    const users = usersRoot(target);
-    if (users && target !== users) return path.join(users, path.relative(users, target).split(path.sep)[0]);
-    return "";
+    const users = usersRoot(target), disk = DISKS.find((d) => inside(target, d)) || "";
+    if (!users) return disk;
+    // Samo „pliki” i foldery bez konta należą do dysku: superadmin może je sprzątnąć. Folder konta jest osobnym miejscem.
+    if (target === users) return disk;
+    const login = path.relative(users, target).split(path.sep)[0];
+    return disk && !hasAccount(login) ? disk : path.join(users, login);
   }
   const canWrite = (who, target) => Boolean(who && rootOf(target)) && (who.admin || Boolean(who.home && inside(target, who.home)));
   // Udział Samby pamięta ścieżkę: po zmianie nazwy albo miejsca przestałby działać.
-  const notShared = (target) => { if (shared(target)) throw new PlikiError(409, "files_shared", "Ten folder jest udostępniony. Najpierw przestań go udostępniać."); };
+  const fixed = () => new PlikiError(409, "files_fixed", "Tego folderu potrzebuje program (folder konta, „pliki” albo cały dysk). Nie da się go przenieść, przemianować ani usunąć.");
+  const notShared = (target) => {
+    if (usersRoot(target) === target) throw fixed();
+    if (shared(target)) throw new PlikiError(409, "files_shared", "Ten folder jest udostępniony. Najpierw przestań go udostępniać.");
+    if (ruled(target)) throw new PlikiError(409, "files_has_rules", "To ma zasady dostępu. Najpierw je usuń, potem przenieś, przemianuj albo usuń.");
+    // Kopie zapasowe są niewidoczne, więc nie mogą znikać razem z folderem, w którym leżą.
+    if (fs.existsSync(path.join(target, "IF-kopie"))) throw new PlikiError(409, "files_has_backup", "W tym folderze są kopie zapasowe. Nie da się go przenieść, przemianować ani usunąć.");
+  };
   const readOnly = () => new PlikiError(403, "files_readonly", "Ten folder jest tylko do czytania.");
 
   // Jeden zapis naraz: dwa okna nie wejdą sobie w środek pracy.
@@ -233,11 +246,14 @@ module.exports = function registerEdycja(app, { requireUser, on, route, resolve,
   const text = (value) => (typeof value === "string" ? value : "");
 
   async function place(who, query) {
-    const { target, base } = await resolve(who, text(query.f), text(query.p));
-    return { target, base, dir: path.dirname(target), name: path.basename(target) };
+    const { target, base, person } = await resolve(who, text(query.f), text(query.p));
+    return { target, base, person, dir: path.dirname(target), name: path.basename(target) };
   }
 
-  require("./pliki-kosz.js")(app, { requireUser, on, route, resolve, place, canWrite, rootOf, withDir, inTurn, moveItem, moveVersions, versionsOf, freeName, notShared, inside, failed, readOnly, notFound, text, VERSIONS_DIR });
+  const { toTrash } = require("./pliki-kosz.js")(app, { fixed, requireUser, on, route, resolve, place, canWrite, rootOf, withDir, inTurn, moveItem, moveVersions, versionsOf, freeName, notShared, inside, failed, readOnly, notFound, text, VERSIONS_DIR });
+  // Foldery z zapisem: próbny i foldery osób. Potrzebne do sprzątania porzuconych części.
+  const writeRoots = async () => [ROOT, ...DISKS, ...(await Promise.all(userRoots.map(async (users) => (await fs.promises.readdir(users).catch(() => [])).map((login) => path.join(users, login))))).flat()].filter(Boolean);
+  require("./pliki-wgrywanie.js")(app, { requireUser, on, route, resolve, canWrite, rootOf, withDir, inTurn, moveItem, freeName, checkName, toTrash, inside, failed, readOnly, notFound, text, PlikiError, VERSIONS_DIR, DISK_LEFT, writeRoots });
 
   app.get("/api/pliki/tekst", requireUser, on, route(async (req, res) => {
     const { target } = await place(req.kto, req.query);
@@ -275,7 +291,7 @@ module.exports = function registerEdycja(app, { requireUser, on, route, resolve,
     const from = await place(req.kto, req.body || {}), { target: to } = await resolve(req.kto, text(req.body?.tf), text(req.body?.tp));
     if (!canWrite(req.kto, to)) throw readOnly();
     const name = from.name;
-    if (from.target === from.base) throw notFound();
+    if (from.target === from.base && !from.person) throw notFound();      // cały folder innej osoby superadmin może skopiować
     if (inside(to, from.target)) throw new PlikiError(409, "files_into_itself", "Folderu nie da się włożyć do niego samego.");
     const next = await withDir(req.kto, to, async (d) => {
       const list = await plan(req.kto, text(req.body.f), text(req.body.p), rootOf(to));
@@ -301,7 +317,8 @@ module.exports = function registerEdycja(app, { requireUser, on, route, resolve,
 
   app.post("/api/pliki/przenies", requireUser, on, route(async (req, res) => {
     const { target, dir, name } = await place(req.kto, req.body || {}), { target: to } = await resolve(req.kto, text(req.body?.tf), text(req.body?.tp));
-    if (!canWrite(req.kto, target) || target === rootOf(target) || !canWrite(req.kto, to)) throw readOnly();
+    if (target === rootOf(target)) throw fixed();
+    if (!canWrite(req.kto, target) || !canWrite(req.kto, to)) throw readOnly();
     if (rootOf(target) !== rootOf(to)) throw new PlikiError(409, "files_other_root", "Między tymi folderami użyj „Kopiuj” i „Wklej”.");
     if (inside(to, target)) throw new PlikiError(409, "files_into_itself", "Folderu nie da się włożyć do niego samego.");
     notShared(target);
@@ -326,7 +343,8 @@ module.exports = function registerEdycja(app, { requireUser, on, route, resolve,
 
   app.post("/api/pliki/nazwa", requireUser, on, route(async (req, res) => {
     const { target, dir, name } = await place(req.kto, req.body || {});
-    if (!canWrite(req.kto, target) || target === rootOf(target)) throw readOnly();
+    if (target === rootOf(target)) throw fixed();
+    if (!canWrite(req.kto, target)) throw readOnly();
     const next = checkName(req.body.name);
     if (next !== name) notShared(target);
     await inTurn(() => withDir(req.kto, dir, async (d) => {

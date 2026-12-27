@@ -9,7 +9,7 @@
 // Dane modułu /api/mods/widgets/data → { version: 2, widgets: [ { uid, type, w, h, on, …ustawienia sztuki } ] };
 // kolejność na tablicy = kolejność listy.
 
-const IF_WIDGET_BUILTIN = ["clock", "weather", "rates"];
+const IF_WIDGET_BUILTIN = ["clock", "weather", "rates", "radio", "radar"];
 // Usunięte rodzaje (Darek 24.12.2026: Kamera i Strona WordPress) — sztuki z zapisanych ustawień są pomijane.
 const IF_WIDGET_REMOVED = ["camera", "wpsite"];
 

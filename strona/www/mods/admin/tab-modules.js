@@ -37,15 +37,15 @@ const MODULES_REGISTRY = [
     isOff: () => !state.settings?.notesEnabled
   },
   {
-    // Pliki (Darek 25.12.2026): własny przycisk w menu strony i zawsze za PIN-em, więc bez „PIN” i „+menu”.
-    id: "pliki",
-    icon: "folder-open",
-    name: "IF-Pliki",
-    desc: "Przeglądanie wybranych folderów z dysków i udziałów. Zmiany tylko w folderze do edycji.",
-    settingKey: "filesEnabled",
-    isOff: () => !state.settings?.filesEnabled,
-    noMenu: true
+    // Proxy (Darek 26.12.2026): nazwy aplikacji zamiast numerów, przez Guarda.
+    id: "proxy",
+    icon: "route",
+    name: "Proxy",
+    desc: "Otwieraj aplikacje po nazwie zamiast po numerach.",
+    settingKey: "proxyEnabled",
+    isOff: () => !state.settings?.proxyEnabled
   }
+  // IF-Pliki nie są modułem (Darek 27.12.2026): część strony, ustawienia w Konfiguracjach (tab-configs.js).
   // Tester portów od 9.12.2026 jest paczką (ports.zip) — instaluje się Instalatorem Modułów.
 ];
 
@@ -328,7 +328,8 @@ function bindModulesBackLink() {
 
 // Włącznik modułu u góry jego karty (Darek 7.12.2026: „wszystko, co dotyczy modułów, będzie w modułach”).
 // settingKey — pole w ustawieniach strony (np. notesEnabled), tip — opis modułu w podpowiedzi „i”,
-// inBox — włącznik w zakładce Ustawienia modułu (ramka zamiast osobnej karty).
+// inBox — włącznik w zakładce Ustawienia modułu (ramka zamiast osobnej karty),
+// texts — skąd napisy włącznika (IF-Pliki mają własne, bo nie są modułem).
 // Moduły, u których brak wpisu w ustawieniach = włączony: Tablica widżetów (od 9.12.2026). Był tu Tester portów (teraz paczka ports.zip).
 const MODULES_DEFAULT_ON = new Set(["widgetsEnabled"]);
 function moduleIsOn(settingKey) {
@@ -349,16 +350,16 @@ function renderModuleDisabled(icon, title, settingKey, tip, note) {
     </div>`;
 }
 
-function moduleSwitchHtml(settingKey, tip, inBox = false) {
+function moduleSwitchHtml(settingKey, tip, inBox = false, texts = "admin.modules") {
   const on = moduleIsOn(settingKey);
   return `
     <section class="${inBox ? "hp-box" : "admin-section-card"} module-switch-card${on ? " is-on" : ""}">
       <label class="module-switch">
         <span class="module-switch-text">
-          <strong>${escapeHtml(t(on ? "admin.modules.switch_on" : "admin.modules.switch_off"))} ${tip ? infoTip(tip) : ""}</strong>
-          <small>${escapeHtml(t(on ? "admin.modules.switch_on_hint" : "admin.modules.switch_off_hint"))}</small>
+          <strong>${escapeHtml(t(`${texts}.${on ? "switch_on" : "switch_off"}`))} ${tip ? infoTip(tip) : ""}</strong>
+          <small>${escapeHtml(t(`${texts}.${on ? "switch_on_hint" : "switch_off_hint"}`))}</small>
         </span>
-        <input type="checkbox" role="switch" data-module-switch="${escapeHtml(settingKey)}"${on ? " checked" : ""}>
+        <input type="checkbox" role="switch" data-module-switch="${escapeHtml(settingKey)}" data-switch-texts="${escapeHtml(texts)}"${on ? " checked" : ""}>
         <span class="module-switch-track" aria-hidden="true"></span>
       </label>
     </section>`;
@@ -372,7 +373,7 @@ function bindModuleSwitches() {
       input.disabled = true;
       try {
         await putSettings({ [key]: input.checked });
-        showToast(t(input.checked ? "admin.modules.switched_on" : "admin.modules.switched_off"));
+        showToast(t(`${input.dataset.switchTexts || "admin.modules"}.${input.checked ? "switched_on" : "switched_off"}`));
         if (typeof switchTab === "function") switchTab(state.activeTab);
       } catch (error) {
         input.checked = !input.checked;

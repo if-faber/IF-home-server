@@ -40,5 +40,21 @@
       requestAnimationFrame: requestAnimationFrame.bind(window), cancelAnimationFrame: cancelAnimationFrame.bind(window),
       addEventListener: events.addEventListener.bind(events), removeEventListener: events.removeEventListener.bind(events), focus() {} } });
   }
+  // „Drukuj” z menu IF-Plików: strona nie ma wglądu do tej ramki, więc prosi, a my naciskamy przycisk drukowania programu podglądu,
+  // gdy plik się już wczyta. Przycisku nie ma = tego rodzaju pliku nie drukujemy.
+  const deep = (root, selector) => root.querySelector(selector)
+    || [...root.querySelectorAll("*")].reduce((found, el) => found || (el.shadowRoot ? deep(el.shadowRoot, selector) : null), null);
+  addEventListener("message", (event) => {
+    if (event.source !== parent || event.data !== "if-print") return;
+    let tries = 0;
+    const press = () => {
+      const button = deep(document, '[part~="print-direct-button"]');
+      if (button && !button.disabled) return button.click();
+      if (++tries < 120) setTimeout(press, 500);
+      else parent.postMessage("if-print-none", "*");
+    };
+    press();
+  });
+  if (new URLSearchParams(location.search).get("ui") === "pl") window.IF_MESSAGES = window.IF_PL;
   if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.style.background = "#1b1e23";
 })();
