@@ -5,6 +5,15 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.8.8 — 2026-12-28
+
+- **Menu strony:** na górze imię zalogowanej osoby.
+- **IF-Pliki: dyski w działach** — Mój serwer, Moje dyski USB, Dyski sieciowe, Udziały sieciowe, każdy w ramce; udziały jednej maszyny razem.
+- **IF-Pliki: podłączone dyski pokazują się same**, po odłączeniu zostają wyszarzone.
+- **IF-Pliki: dodawanie folderów w drzewie**, bez dodawania drugi raz tego samego.
+- **IF-Pliki: superadmin zmienia pliki także na dyskach USB i udziałach sieciowych** (o ile udział pozwala na zapis).
+- **Upgrade:** resztki po Quantum przenoszone do `~/backups/usuniete`.
+
 ## v0.8.7 — 2026-12-28
 
 - **Proxy: jedno logowanie do Guarda.** Ten sam e-mail i hasło dla Nginx Proxy Managera i AdGuarda; gdy AdGuard ma inne konto, strona zapyta o nie osobno.

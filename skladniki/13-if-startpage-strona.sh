@@ -9,11 +9,11 @@
 #     właściwe miejsce (stare dane i stary stos zostają w kopii, nic nie kasujemy).
 # Wersja porównawcza = najnowsza wersja strony w chwili wydania serwera (USTALENIA home-server).
 NAZWA="$(t 'IF-startpage (strona startowa)')"
-WERSJA=10
+WERSJA=11
 # 10 (27.12.2026): superadmin IF-Plików zmienia pliki na całych dyskach (PLIKI_ZAPIS_ADMIN).
 # 9 (26.12.2026): dyski na foldery użytkowników IF-Plików (PLIKI_UZYTKOWNICY w compose strony).
 
-IFSTARTPAGE_TAG="v0.8.7"
+IFSTARTPAGE_TAG="v0.8.8"
 
 ifstartpage_compose() {
     printf '%s\n' "${USER_HOME}/docker/app/if-startpage/compose.yaml"
@@ -55,11 +55,39 @@ ifstartpage_etykieta() {
     docker inspect -f "{{index .Config.Labels \"$1\"}}" if-startpage 2>/dev/null
 }
 
+# Resztki po odinstalowanym Quantum (i jego dawnym podglądzie na 5003): foldery zostały w docker/app, więc kopia
+# zapasowa dalej je zabierała. Gdy kontener FileBrowser Quantum jest (także zatrzymany), nic nie ruszamy.
+ifstartpage_resztki_quantum() {
+    local compose="${USER_HOME}/docker/app/quantum/compose.yaml" obrazy
+    [ -f "$compose" ] && grep -qE '^ *image: *["'"'"']?(gtstef/filebrowser|flyfishdev/file-viewer)' "$compose" || return 1
+    obrazy="$(docker ps -a --format '{{.Image}}' 2>/dev/null)" || return 1
+    ! grep -q 'gtstef/filebrowser' <<< "$obrazy"
+}
+
+# Przenosi, nie kasuje. Stary podgląd (kontener quantum-podglad) najpierw zdejmuje: strona ma podgląd w sobie.
+ifstartpage_przenies_quantum() {
+    ifstartpage_resztki_quantum || return 0
+    local cel folder
+    if docker ps -a --format '{{.Names}}' | grep -qx quantum-podglad; then
+        run "$(t 'Zdejmuję stary podgląd plików')" docker compose -f "${USER_HOME}/docker/app/quantum/compose.yaml" down || return 0
+    fi
+    cel="${USER_HOME}/backups/usuniete/quantum-$(date +%Y-%m-%d-%H%M%S)"
+    mkdir -p "$cel"
+    for folder in app app-data; do
+        [ ! -d "${USER_HOME}/docker/${folder}/quantum" ] || mv "${USER_HOME}/docker/${folder}/quantum" "${cel}/${folder}"
+    done
+    chown "${TARGET_USER}:${TARGET_USER}" "${USER_HOME}/backups" "${USER_HOME}/backups/usuniete" "$cel"
+    info "$(t 'Resztki po Quantum przeniesione do %s' "$cel")"
+}
+
 sprawdz() {
     if ! ifstartpage_kontener_jest; then
         [ -f "$(ifstartpage_compose)" ] || return 1
         printf '%s\n' "$(t 'działający kontener if-startpage')"
         return 0
+    fi
+    if ifstartpage_resztki_quantum; then
+        printf '%s\n' "$(t 'resztki po Quantum do przeniesienia')"
     fi
     if ifstartpage_zle_sciezki; then
         printf '%s\n' "$(t 'strona zapisuje dane w złym folderze (/home/{user}) — przeniesienie')"
@@ -71,6 +99,8 @@ sprawdz() {
         printf '%s\n' "$(t 'dysk na foldery użytkowników (IF-Pliki)')"
     elif ifstartpage_bez_zapisu; then
         printf '%s\n' "$(t 'zapis superadmina na dyskach (IF-Pliki)')"
+    elif ifstartpage_bez_zapisu_sieci; then
+        printf '%s\n' "$(t 'zapis superadmina na dyskach USB i udziałach (IF-Pliki)')"
     fi
     [ "$(docker inspect -f '{{.State.Running}}' if-startpage 2>/dev/null)" = "true" ] \
         || printf '%s\n' "$(t 'działający kontener if-startpage')"
@@ -181,6 +211,38 @@ ifstartpage_dopisz_zapis() {
     info "$(t 'Superadmin IF-Plików zmienia pliki na: %s' "$lista")"
 }
 
+# Prawda, gdy superadmin nie ma jeszcze zapisu na udziałach sieciowych (a więc i na dyskach USB).
+ifstartpage_bez_zapisu_sieci() {
+    local plik
+    plik="$(ifstartpage_etykieta com.docker.compose.project.config_files)"
+    [ -f "$plik" ] && grep -q 'PLIKI_ZAPIS_ADMIN=' "$plik" && ! grep -q 'PLIKI_ZAPIS_ADMIN=.*/mnt/siec/\*' "$plik"
+}
+
+# Superadmin zmienia też pliki na dyskach USB i udziałach sieciowych: dopisuje brakujące dyski i /mnt/siec/*.
+ifstartpage_dopisz_zapis_wszedzie() {
+    local plik="$1" cel zrodlo typ lista wciecie
+    grep -qE '^ *- PLIKI_ZAPIS_ADMIN=' "$plik" || return 0
+    lista="$(sed -n 's#^ *- PLIKI_ZAPIS_ADMIN=##p' "$plik" | head -n 1)"
+    wciecie="$(sed -n 's#^\( *\)- /mnt:/host/mnt.*#\1#p' "$plik" | head -n 1)"
+    grep -qE '^ *- /mnt:/host/mnt(:|$)' "$plik" || return 0
+    while read -r cel zrodlo typ; do
+        [[ "$cel" =~ ^/mnt/[A-Za-z0-9._-]+$ ]] || continue
+        case "$typ" in ext4 | xfs | btrfs) ;; *) continue ;; esac
+        # Linia dysku wpisana ręcznie (np. z „ro”) zostaje, jak jest.
+        if ! grep -qE "^ *- ${cel//./\\.}:" "$plik"; then
+            sed -i "s#^ *- /mnt:/host/mnt.*#&\n${wciecie}- ${cel}:/host/mnt${cel#/mnt}:rslave#" "$plik"
+        fi
+        [[ ",${lista}," == *",${cel},"* ]] || lista="${lista},${cel}"
+    done < <(findmnt -rn -o TARGET,SOURCE,FSTYPE)
+    if ! grep -qE '^ *- /mnt/siec:' "$plik"; then
+        mkdir -p /mnt/siec
+        sed -i "s#^ *- /mnt:/host/mnt.*#&\n${wciecie}- /mnt/siec:/host/mnt/siec:rslave#" "$plik"
+    fi
+    [[ ",${lista}," == *",/mnt/siec/*,"* ]] || lista="${lista},/mnt/siec/*"
+    sed -i "s#^\( *\)- PLIKI_ZAPIS_ADMIN=.*#\1- PLIKI_ZAPIS_ADMIN=${lista}#" "$plik"
+    info "$(t 'Superadmin IF-Plików zmienia pliki na: %s' "$lista")"
+}
+
 # Dyski na foldery użytkowników: wewnętrzne, podłączone wprost w /mnt. USB nie wybieramy sami — bywa odłączany
 # (można go dopisać w compose). Gdy innego dysku nie ma: /mnt/system na dysku systemowym.
 ifstartpage_dyski() {
@@ -227,6 +289,7 @@ zainstaluj() {
     compose="$(ifstartpage_compose)"
     dir="$(dirname "$compose")"
     data="${USER_HOME}/docker/app-data/if-startpage"
+    ifstartpage_przenies_quantum
 
     if ifstartpage_kontener_jest && ifstartpage_zle_sciezki; then
         ifstartpage_przenies
@@ -243,13 +306,15 @@ zainstaluj() {
             ifstartpage_dopisz_mnt "$stary"
             ifstartpage_dopisz_dyski "$stary"
             ifstartpage_dopisz_zapis "$stary"
+            ifstartpage_dopisz_zapis_wszedzie "$stary"
             pobierz_obrazy "$stary"
             run "$(t 'Aktualizacja strony startowej')" docker compose -f "$stary" up -d
-        elif ifstartpage_bez_dyskow || ifstartpage_bez_zapisu; then
+        elif ifstartpage_bez_dyskow || ifstartpage_bez_zapisu || ifstartpage_bez_zapisu_sieci; then
             stary="$(ifstartpage_etykieta com.docker.compose.project.config_files)"
             ifstartpage_dopisz_mnt "$stary"
             ifstartpage_dopisz_dyski "$stary"
             ifstartpage_dopisz_zapis "$stary"
+            ifstartpage_dopisz_zapis_wszedzie "$stary"
             run "$(t 'Uruchomienie strony startowej')" docker compose -f "$stary" up -d
         else
             info "$(t 'Strona startowa %s — aktualna, zostawiam bez zmian' "$(ifstartpage_wersja)")"
@@ -268,6 +333,7 @@ zainstaluj() {
                 "$APP_DIR/strona/compose.yaml" > "$compose"
             ifstartpage_dopisz_dyski "$compose"
             ifstartpage_dopisz_zapis "$compose"
+            ifstartpage_dopisz_zapis_wszedzie "$compose"
             chmod 600 "$compose"
             info "$(t 'Utworzono compose.yaml dla strony startowej %s' "${IFSTARTPAGE_TAG}")"
         fi

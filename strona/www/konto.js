@@ -17,6 +17,9 @@ function accountButtonHtml() {
 }
 
 function accountPaint() {
+  // Góra menu: imię zalogowanej osoby, bez logowania nazwa serwera (Darek 28.12.2026).
+  const brand = document.querySelector(".shell .brand strong");
+  if (brand) brand.textContent = account.user?.name || state.data.title;
   const button = document.querySelector("#accountButton");
   if (!button) return;
   const user = account.user;

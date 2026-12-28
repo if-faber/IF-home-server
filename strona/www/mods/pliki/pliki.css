@@ -7,6 +7,10 @@
 .pl-icon-btn { display: inline-grid; flex: none; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: transparent; color: var(--text); text-decoration: none; }
 .pl-icon-btn:hover { border-color: var(--accent); color: var(--accent); }
 .pl-places { display: grid; align-content: start; gap: 6px; overflow: auto; }
+.pl-section { margin: 12px 4px 2px; color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.pl-disk { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.pl-disk { padding: 4px; border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent); border-radius: 14px; }
+.pl-disk.is-machine { border-color: var(--accent); }
 .pl-place { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 9px 12px; border: 1px solid transparent; border-left: 4px solid var(--pl-color); border-radius: 10px; color: var(--text); text-decoration: none; }
 .pl-place:hover { background: var(--accent-soft); }
 .pl-place.is-active { border-color: var(--accent); border-left-color: var(--pl-color); background: var(--accent-soft); }
@@ -299,3 +303,13 @@ button.pl-adm-row:hover { border-color: var(--accent); }
 .pl-icons button { display: grid; justify-items: center; gap: 6px; padding: 10px 4px; border: 1px solid var(--line); border-radius: 10px; background: none; color: inherit; cursor: pointer; }
 .pl-icons button:hover, .pl-icons button:focus-visible { background: var(--accent-soft); }
 .pl-icons small { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; color: var(--muted); }
+
+/* Wąski ekran: lista miejsc idzie w poziomie. */
+@media (max-width: 760px) { .pl-disk { flex-direction: row; } .pl-section { align-self: center; flex: none; margin: 0 4px; } }
+/* Zaplecze: drzewo dodawania folderów. */
+.pl-tree-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; }
+.pl-tree-row input { width: 18px; height: 18px; flex: none; }
+.pl-tree-toggle { display: inline-flex; padding: 2px; border: 0; background: none; color: var(--text); cursor: pointer; }
+.pl-tree-children { margin-left: 22px; border-left: 1px solid var(--line); padding-left: 6px; }
+.pl-tree-row small { color: var(--muted); }
+.pl-tree-disk { margin: 6px 0; padding: 4px; border: 1px solid color-mix(in srgb, var(--muted) 55%, transparent); border-left: 4px solid var(--pl-color); border-radius: 12px; }

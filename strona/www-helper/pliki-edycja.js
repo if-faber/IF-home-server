@@ -60,12 +60,18 @@ module.exports = function registerEdycja(app, { requireUser, on, route, resolve,
   const setting = String(process.env.PLIKI_EDYCJA || "");
   const ROOT = setting.startsWith("/mnt/") && path.normalize(setting) === setting && !setting.endsWith("/") ? setting.replace(/^\/mnt/, MNT) : "";
   // Całe dyski, na których zmienia superadmin (Darek 27.12.2026; ustalenie z 25.12: superadmin ma wszystko).
-  const DISKS = String(process.env.PLIKI_ZAPIS_ADMIN || "").split(",").map((s) => s.trim())
+  // Wpis „/mnt/siec/*” = każdy udział w tym folderze jest osobnym dyskiem, także dodany później (Darek 28.12.2026).
+  const listed = String(process.env.PLIKI_ZAPIS_ADMIN || "").split(",").map((s) => s.trim())
     .filter((s) => s.startsWith("/mnt/") && path.normalize(s) === s && !s.endsWith("/")).map((s) => s.replace(/^\/mnt/, MNT));
+  const DISKS = listed.filter((s) => !s.endsWith("/*")), GROUPS = listed.filter((s) => s.endsWith("/*")).map((s) => s.slice(0, -2));
+  const diskOf = (target) => {
+    const group = GROUPS.find((g) => target.startsWith(`${g}/`));
+    return group ? path.join(group, path.relative(group, target).split(path.sep)[0]) : DISKS.find((d) => inside(target, d)) || "";
+  };
   // Folder z zapisem, w którym leży target: próbny, <login> w folderach użytkowników albo cały dysk. Pusto = tylko do czytania.
   function rootOf(target) {
     if (ROOT && inside(target, ROOT)) return ROOT;
-    const users = usersRoot(target), disk = DISKS.find((d) => inside(target, d)) || "";
+    const users = usersRoot(target), disk = diskOf(target);
     if (!users) return disk;
     // Samo „pliki” i foldery bez konta należą do dysku: superadmin może je sprzątnąć. Folder konta jest osobnym miejscem.
     if (target === users) return disk;
@@ -252,7 +258,8 @@ module.exports = function registerEdycja(app, { requireUser, on, route, resolve,
 
   const { toTrash } = require("./pliki-kosz.js")(app, { fixed, requireUser, on, route, resolve, place, canWrite, rootOf, withDir, inTurn, moveItem, moveVersions, versionsOf, freeName, notShared, inside, failed, readOnly, notFound, text, VERSIONS_DIR });
   // Foldery z zapisem: próbny i foldery osób. Potrzebne do sprzątania porzuconych części.
-  const writeRoots = async () => [ROOT, ...DISKS, ...(await Promise.all(userRoots.map(async (users) => (await fs.promises.readdir(users).catch(() => [])).map((login) => path.join(users, login))))).flat()].filter(Boolean);
+  const inGroups = async () => (await Promise.all(GROUPS.map(async (g) => (await fs.promises.readdir(g).catch(() => [])).map((name) => path.join(g, name))))).flat();
+  const writeRoots = async () => [ROOT, ...DISKS, ...(await inGroups()), ...(await Promise.all(userRoots.map(async (users) => (await fs.promises.readdir(users).catch(() => [])).map((login) => path.join(users, login))))).flat()].filter(Boolean);
   require("./pliki-wgrywanie.js")(app, { requireUser, on, route, resolve, canWrite, rootOf, withDir, inTurn, moveItem, freeName, checkName, toTrash, inside, failed, readOnly, notFound, text, PlikiError, VERSIONS_DIR, DISK_LEFT, writeRoots });
 
   app.get("/api/pliki/tekst", requireUser, on, route(async (req, res) => {

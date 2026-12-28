@@ -149,12 +149,26 @@ const plMessage = (text, extra = "") => { document.querySelector("#plBody").inne
 const plAtUsers = () => plState.folder?.users === true && !plState.rel;
 const plPlaceName = (f) => (f.own ? plT("my_folder") : f.users ? plT("user_folders") : escapeHtml(f.name));
 
-function plDrawPlaces() {
-  document.querySelector("#plPlaces").innerHTML = plState.folders.map((f) => `
+const plPlaceHtml = (f) => `
     <a class="pl-place${plState.folder?.id === f.id ? " is-active" : ""}${f.connected ? "" : " is-offline"}" href="${plHash(f.id, "")}" style="--pl-color:${f.color || "var(--line)"}" title="${escapeHtml(f.path)}">
       <span class="pl-place-icon"><img src="${plImage("miejsca", f.connected ? PL_PLACE_ICONS[f.kind] || "serwer" : "odlaczony")}" alt="" width="160" height="160" draggable="false"></span>
       <span class="pl-place-text"><strong>${plPlaceName(f)}</strong><small>${escapeHtml(f.disk)}${f.connected ? "" : ` · ${plT("offline")}`}</small></span>
-    </a>`).join("");
+    </a>`;
+
+// Działy listy (Darek 28.12.2026): każdy wpis w ramce; dysk fizyczny ma jedną, udziały jednej maszyny jedną pomarańczową.
+function plDrawPlaces() {
+  const personal = plState.folders.filter((f) => f.own || f.users);
+  const rest = plState.folders.filter((f) => !f.own && !f.users).sort((a, b) => a.path.localeCompare(b.path, "pl", { numeric: true }));
+  const sections = [["sec_server", (f) => f.kind === "disk", "device"], ["sec_usb", (f) => f.kind === "usb", "device"],
+    ["sec_netdisk", (f) => f.kind === "network" && f.whole, "device"], ["sec_share", (f) => f.kind === "network" && !f.whole, "machine"]];
+  const frame = (list, style) => `<div class="${style}">${list.map(plPlaceHtml).join("")}</div>`;
+  document.querySelector("#plPlaces").innerHTML = personal.map((f) => frame([f], "pl-disk")).join("") + sections.map(([label, match, by]) => {
+    const list = rest.filter(match);
+    if (!list.length) return "";
+    const key = (f) => f[by] || f.device;
+    const groups = [...new Set(list.map(key))].map((value) => list.filter((f) => key(f) === value));
+    return `<h3 class="pl-section">${plT(label)}</h3>${groups.map((group) => frame(group, by === "machine" ? "pl-disk is-machine" : "pl-disk")).join("")}`;
+  }).join("");
 }
 
 function plDrawPath() {

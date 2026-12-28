@@ -257,9 +257,11 @@ Brak kopii, kopia za stara albo nieudana — alert w Centrum Alertów.
 
 ## IF-Pliki i użytkownicy (od v0.7.12)
 
-Pliki serwera na stronie startowej. Moduł jest na początku wyłączony.
+Pliki serwera na stronie startowej. IF-Pliki włącza się jak moduł i na początku są wyłączone.
 
-1. Zaplecze → Moduły → włącz **IF-Pliki**.
+**Nie ma „Pliki” w menu strony? Najpierw sprawdź, czy IF-Pliki są włączone:** Zaplecze → Konfiguracje → IF-Pliki, przełącznik na górze.
+
+1. Zaplecze → Konfiguracje → IF-Pliki → włącz przełącznikiem.
 2. Zaplecze → **Użytkownicy** — zatwierdź swoje konto (konto Samby) jako superadmina i wybierz dysk na folder użytkownika.
    Pierwszego superadmina wybiera się samym PIN-em, więc zrób to od razu.
 3. Zaplecze → Konfiguracje → IF-Pliki → **Foldery** — wskaż foldery, które można komuś pokazać.

@@ -115,10 +115,19 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
     return person ? { folder: { sciezka: toHost(person.home), home: person.home, person: true }, rel: rest.join("/") } : null;
   }
 
-  function save(list) {
+  // „ukryte” = dyski zdjęte z listy ręcznie; same nie wracają.
+  const stored = () => { try { return JSON.parse(fs.readFileSync(FILE, "utf8")); } catch (error) { return error.code === "ENOENT" ? {} : null; } };
+  function save(list, hidden = stored()?.ukryte || []) {
     const tmp = `${FILE}.tmp`;
-    fs.writeFileSync(tmp, JSON.stringify({ foldery: list }, null, 2), "utf8");
+    fs.writeFileSync(tmp, JSON.stringify({ foldery: list, ukryte: hidden }, null, 2), "utf8");
     fs.renameSync(tmp, FILE);
+  }
+
+  // Po odłączonym dysku zostaje pusty folder w /mnt (sam /mnt jest podłączony zawsze) — to nie jest podłączony dysk.
+  function plugged(hostPath, mounts) {
+    const target = hostPath.replace(/^\/mnt/, MNT), mount = mountOf(target, mounts);
+    if (mount !== MNT) return Boolean(mount);
+    try { return fs.readdirSync(target).length > 0; } catch { return false; }
   }
 
   // Nazwa, kolor i rodzaj dysku ze spisu dysków serwera (dyski.json); dysku spoza spisu — nazwa folderu, bez koloru.
@@ -129,10 +138,27 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
     const color = disk && q.kolory?.[disk.dysk];
     const network = /^(cifs|smb3?|nfs4?)$/.test(mounts.get(mount) || "") || hostPath.startsWith("/mnt/siec/");
     return {
-      disk: disk?.zrodlo || (mount ? path.basename(mount) : path.basename(hostPath)),
+      disk: disk?.zrodlo || (mount && mount !== MNT ? path.basename(mount) : path.basename(hostPath)),
       color: /^#[0-9a-f]{6}$/i.test(color || "") ? color : "",
-      kind: network ? "network" : disk?.usb ? "usb" : "disk"
+      kind: network ? "network" : disk?.usb ? "usb" : "disk",
+      device: disk?.dysk || mount,
+      machine: disk?.siec?.urzadzenie || disk?.siec?.ip || ""
     };
+  }
+
+  // Każdy podłączony dysk serwera jest na liście bez dodawania i zostaje na niej po odłączeniu (Darek 28.12.2026: dysk kopii wraca).
+  // Udziały sieciowe dodaje się jak dotąd. Zwykły użytkownik widzi dysk dopiero po nadaniu dostępu.
+  function addDisks(mounts, q = disks()) {
+    const data = stored();
+    if (!data) return;                           // uszkodzonego pliku nie nadpisujemy
+    const list = folders(), hidden = Array.isArray(data.ukryte) ? data.ukryte : [], added = [];
+    for (const [mount, type] of mounts) {
+      if (path.dirname(mount) !== MNT || !/^(ext[234]|xfs|btrfs|ntfs3?|fuseblk|exfat|vfat)$/.test(type)) continue;
+      const hostPath = toHost(mount);
+      if (hostPath === "/mnt/system" || hidden.includes(hostPath) || list.some((f) => inside(f.sciezka, hostPath) || inside(hostPath, f.sciezka))) continue;
+      added.push({ id: crypto.randomBytes(6).toString("hex"), sciezka: hostPath, usb: diskInfo(hostPath, mounts, q).kind === "usb" });
+    }
+    if (added.length && list.length + added.length <= MAX_FOLDERS) save([...list, ...added], hidden);
   }
 
   // Zamiana (folder z listy + ścieżka w środku) na prawdziwą ścieżkę. Dowiązania rozwijane PRZED sprawdzeniem.
@@ -299,9 +325,10 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
 
   app.get("/api/pliki", requireUser, on, route(async (req, res) => {
     const mounts = mountPoints(), q = disks(), who = req.kto, home = rights.ensureHome(who, mounts);
+    addDisks(mounts, q);
     const list = foldersOf(who).filter((f) => (!f.own || home) && (who.admin || f.users || !acl.denied(who.login, f.sciezka))).map((f) => (f.users ? usersPlace(f, who, mounts, q) : { id: f.id, name: path.basename(f.sciezka), path: f.sciezka,
       ...diskInfo(f.own ? path.posix.join(f.sciezka, "../..") : f.sciezka, mounts, q),   // podpis: dysk, nie „pliki”
-      own: f.own === true, users: false, connected: Boolean(mountOf(f.sciezka.replace(/^\/mnt/, MNT), mounts)) }));
+      own: f.own === true, users: false, whole: f.caly === true, ...(f.usb && !plugged(f.sciezka, mounts) ? { kind: "usb" } : {}), connected: plugged(f.sciezka, mounts) }));
     res.json({ login: who.login, admin: who.admin, folders: list, thumbs: thumbs.ready });
   }));
 
@@ -415,7 +442,8 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
   // ─── Zaplecze → Moduły → Pliki: wybór folderów ───
   app.get("/api/pliki/wybor", requirePin, route(async (req, res) => {
     const mounts = mountPoints(), q = disks();
-    const chosen = folders().map((f) => ({ id: f.id, path: f.sciezka, ...diskInfo(f.sciezka, mounts, q), connected: Boolean(mountOf(f.sciezka.replace(/^\/mnt/, MNT), mounts)) }));
+    addDisks(mounts, q);
+    const chosen = folders().map((f) => ({ id: f.id, path: f.sciezka, whole: f.caly === true, ...diskInfo(f.sciezka, mounts, q), connected: plugged(f.sciezka, mounts) }));
     const at = String(req.query.p || "");
     if (!at) {
       // Foldery osób i folder z zapisem są podpięte osobno, więc wyglądają jak dyski. Tych, których nie wolno wybrać, nie pokazujemy.
@@ -443,13 +471,22 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
   app.post("/api/pliki/wybor", requirePin, route(async (req, res) => {
     const list = folders();
     if (req.body?.remove) {
-      save(list.filter((f) => f.id !== req.body.remove));
+      const gone = list.find((f) => f.id === req.body.remove), hidden = stored()?.ukryte || [];
+      const disk = gone && path.posix.dirname(gone.sciezka) === "/mnt" && !hidden.includes(gone.sciezka);
+      save(list.filter((f) => f.id !== req.body.remove), disk ? [...hidden, gone.sciezka] : hidden);
+      return res.json({ ok: true });
+    }
+    if (req.body?.whole) {                       // udział sieciowy: cały dysk albo sam udział
+      save(list.map((f) => (f.id === req.body.whole ? { ...f, caly: req.body.value === true } : f)));
       return res.json({ ok: true });
     }
     const hostPath = toHost(await checkFolder(String(req.body?.add || "")));
     if (list.some((f) => f.sciezka === hostPath)) throw new PlikiError(409, "files_already", "Ten folder już jest na liście.");
-    if (list.length >= MAX_FOLDERS) throw new PlikiError(409, "files_too_many", "Lista folderów jest pełna.");
-    save([...list, { id: crypto.randomBytes(6).toString("hex"), sciezka: hostPath }]);
+    // Bez dubli (Darek 28.12.2026): folder z dodanego folderu nie wchodzi drugi raz, a nadrzędny zastępuje te ze środka.
+    if (list.some((f) => inside(hostPath, f.sciezka))) throw new PlikiError(409, "files_inside", "Ten folder jest już w dodanym folderze.");
+    const rest = list.filter((f) => !inside(f.sciezka, hostPath));
+    if (rest.length >= MAX_FOLDERS) throw new PlikiError(409, "files_too_many", "Lista folderów jest pełna.");
+    save([...rest, { id: crypto.randomBytes(6).toString("hex"), sciezka: hostPath }], (stored()?.ukryte || []).filter((p) => p !== hostPath));
     res.json({ ok: true });
   }));
   // ─── Zaplecze → Użytkownicy: zatwierdzanie kont, rola, dysk i dostęp do folderów z listy ───
