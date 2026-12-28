@@ -23,6 +23,7 @@
 .proxy-app-main span { color: var(--muted); }
 .proxy-app-main a, .proxy-number a { color: var(--accent); overflow-wrap: anywhere; }
 .proxy-app .button { min-width: 92px; justify-content: center; }
+.proxy-address { padding-top: 14px; border-top: 1px solid var(--line); }
 .proxy-error { grid-column: 1 / -1; margin: 0; color: var(--danger); font-size: 14px; }
 .proxy-note { margin: 14px 0; padding: 4px 0 4px 14px; border-left: 3px solid var(--accent); }
 .proxy-note.is-warning { border-left-color: var(--warning); }

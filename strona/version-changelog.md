@@ -5,6 +5,12 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.8.7 — 2026-12-28
+
+- **Proxy: jedno logowanie do Guarda.** Ten sam e-mail i hasło dla Nginx Proxy Managera i AdGuarda; gdy AdGuard ma inne konto, strona zapyta o nie osobno.
+- **Proxy: „Dodaj adres”** — nazwa dla programu spoza Dockera (sam port) albo innego urządzenia w domu (IP:port).
+- **Proxy: porty przekierowujące na https** (np. Cockpit) są rozpoznawane jako https.
+
 ## v0.8.6 — 2026-12-28
 
 - **Widżety: przycisk „Zapisz” i komunikaty w okienku.** Wcześniej „Zapisano” i błędy chowały się pod okienkiem, a wpisane, niewybrane miasto przepadało.
