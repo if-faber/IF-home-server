@@ -9,7 +9,7 @@ const plThumbs = { queue: new Set(), running: 0 };
 const plThumbUrl = (item) => {
   const type = (/\.([^.]+)$/.exec(item.name)?.[1] || "").toLowerCase();
   const small = PL_THUMB_EXT.has(type) && item.size <= PL_THUMB_MAX;
-  if (item.dir || !item.size || !(small || (plState.thumbs && PL_THUMB_SERVER.has(type)))) return "";
+  if (item.dir || !item.size || !(small || (type === "stl" && item.size <= PL_STL_MAX) || (plState.thumbs && PL_THUMB_SERVER.has(type)))) return "";
   return `/api/pliki/miniaturka?f=${plState.folder.id}&p=${encodeURIComponent(plJoin(plState.rel, item.name))}&v=${item.time}-${item.size}`;
 };
 
@@ -31,7 +31,8 @@ function plThumbNext() {
       done();
     };
     image.onerror = done;
-    image.src = icon.dataset.thumb;
+    if (/\.stl$/i.test(plState.items[icon.dataset.nr]?.name)) plStlThumb(icon.dataset.thumb).then((data) => { if (data) image.src = data; else done(); });
+    else image.src = icon.dataset.thumb;
   }
 }
 
@@ -43,6 +44,7 @@ function plDrawThumbs() {
     const url = plThumbUrl(plState.items[i]);
     if (!url) return;
     icon.dataset.thumb = url;
+    icon.dataset.nr = i;
     plThumbSeen.observe(icon);
   });
 }

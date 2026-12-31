@@ -43,6 +43,7 @@ poprawki mają trzecią cyfrę (v0.4.1, v0.4.2…); stronę aktualizuje Upgrade 
 - **IF-Pliki i użytkownicy** (od 0.7.12, włączane w Zaplecze → Konfiguracje → IF-Pliki) — pliki serwera na stronie startowej: podgląd dokumentów, filmy i muzyka,
   edytor tekstu, kopiowanie, przenoszenie, kosz i udostępnianie folderu w domu (Samba). Od 0.8.5: wgrywanie plików i folderów, szukanie, rozmiary i duplikaty,
   drukowanie, dziennik aktywności z eksportem, zasady dostępu do folderów i plików, podgląd po polsku; superadmin zmienia pliki na dyskach serwera. Domownik loguje się kontem Samby; administrator zatwierdza konto i wybiera, które foldery ono widzi.
+- **Narzędzia** (od 0.8.9, `/narzedzia`) — biblioteka promptów, galeria obrazków i nowa prezentacja; IF-Pliki od 0.8.9 pokazują też miniaturki modeli `.stl`.
 - **Proxy** (od 0.8.5, moduł włączany w Zapleczu → Moduły) — aplikacje pod nazwą zamiast numerów, przez Guarda na osobnym urządzeniu.
 - **Tablica widżetów** — zegar, pogoda, kursy, radio i radar; od 0.8.6 ołówek na kaflu otwiera ustawienia, a „Własny widżet” przyjmuje kod ze strony internetowej i uruchamia go w zamkniętej ramce.
 - **Aplikacje** — Instalator (compose z repozytorium aplikacji dopasowany do serwera: dane

@@ -71,6 +71,18 @@ WZOR_KOPII = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}(-\d+)?$")
 WZOR_NIEUKONCZONEJ = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}(-\d+)?\.w-toku$")
 PLIK_PRZERWANIA = "backup-przerwij.json"
 
+# Panel Agentów (Darek 30.12.2026): nie jest kontenerem, ale kopiuje się i przywraca jak jedna aplikacja.
+# Pojawia się tylko na serwerze, na którym ten folder istnieje.
+PANEL = "panel-agentow"
+PANEL_FOLDER = "/mnt/data/agent"
+
+
+def folder_czesci(dom, czesc, stos):
+    """Gdzie na serwerze leży część aplikacji („app” albo „app-data”)."""
+    if stos == PANEL and czesc == "app":
+        return PANEL_FOLDER
+    return os.path.join(dom, "docker", czesc, stos)
+
 
 class Blad(Exception):
     """Błąd z komunikatem dla człowieka (trafia na stronę).
@@ -302,13 +314,15 @@ def skanuj(config):
     pomin = [wybrany["zamontowany"]] if wybrany and wybrany.get("zamontowany") else []
     pomin += udzialy_w_mnt()
     szacunek = {
-        "aplikacje": du([os.path.join(dom, "docker"), WOLUMENY_DOCKERA]),
-        "pliki": du([MNT, *pliki_osobiste(dom)], pomin=pomin),
+        "aplikacje": du([os.path.join(dom, "docker"), WOLUMENY_DOCKERA] + ([PANEL_FOLDER] if os.path.isdir(PANEL_FOLDER) else [])),
+        "pliki": du(([] if (ustawienia.get("zakres") or {}).get("mntTylkoFoldery") else [MNT]) + pliki_osobiste(dom), pomin=pomin),
         "ustawienia": du(USTAWIENIA_SERWERA),
     }
 
     app = os.path.join(dom, "docker", "app")
     aplikacje = sorted(n for n in os.listdir(app) if os.path.isdir(os.path.join(app, n)) and n not in NIE_ZATRZYMUJ) if os.path.isdir(app) else []
+    if os.path.isdir(PANEL_FOLDER):
+        aplikacje.append(PANEL)
     zapisz_json(os.path.join(config, "backup-dyski.json"), {
         "sprawdzono": teraz(),
         "dyski": dyski,
@@ -421,7 +435,7 @@ def kopie(folder):
     return sorted(n for n in os.listdir(folder) if WZOR_KOPII.match(n) and os.path.isdir(os.path.join(folder, n)))
 
 
-def rsync(zrodlo, cel, poprzednia, wyklucz=(), postep=None, przerwij=True):
+def rsync(zrodlo, cel, poprzednia, wyklucz=(), postep=None, przerwij=True, tylko_foldery=False):
     """Kopia folderu (zrodlo z „/” na końcu); niezmienione pliki jako dowiązania do poprzedniej kopii.
     przerwij=False: błąd nie przerywa całej kopii, tylko wraca jako tekst (pusty = bez błędu)."""
     PRZERYWANIE.sprawdz()
@@ -430,6 +444,8 @@ def rsync(zrodlo, cel, poprzednia, wyklucz=(), postep=None, przerwij=True):
     if poprzednia and os.path.isdir(poprzednia):
         polecenie.append(f"--link-dest={poprzednia}")
     polecenie += [f"--exclude={w}" for w in wyklucz]
+    if tylko_foldery:  # po wykluczeniach: wchodzimy w każdy folder, a plików i dowiązań nie bierzemy
+        polecenie += ["--include=*/", "--exclude=*"]
     polecenie += [zrodlo, cel]
     proces = subprocess.Popen(polecenie, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                               env={**os.environ, "LC_ALL": "C"})
@@ -473,13 +489,15 @@ def ile_nowych(zrodlo, poprzednia, wyklucz=()):
     return int(re.sub(r"\D", "", wynik[1])) if wynik else 0
 
 
-def nowe_dane(dom, cel, czesci, tylko, z_poprzedniej):
+def nowe_dane(dom, cel, czesci, tylko, z_poprzedniej, mnt_foldery=False):
     """Wielkość nowych danych całej kopii — te same foldery, które potem kopiuje kopia()."""
     suma = 0
     if "aplikacje" in czesci:
         foldery = [("app", tylko), ("app-data", tylko)] if tylko else [()]
+        if not tylko and os.path.isdir(PANEL_FOLDER):
+            foldery.append(("app", PANEL))
         for f in foldery:
-            zrodlo = os.path.join(dom, "docker", *f)
+            zrodlo = folder_czesci(dom, *f) if f else os.path.join(dom, "docker")
             if os.path.isdir(zrodlo):
                 suma += ile_nowych(zrodlo + "/", z_poprzedniej("aplikacje", "docker", *f))
         if not tylko and os.path.isdir(WOLUMENY_DOCKERA):
@@ -487,7 +505,8 @@ def nowe_dane(dom, cel, czesci, tylko, z_poprzedniej):
     if "pliki" in czesci:
         for folder in pliki_osobiste(dom):
             suma += ile_nowych(folder + "/", z_poprzedniej("pliki", "osobiste"))
-        suma += ile_nowych(MNT + "/", z_poprzedniej("pliki", "mnt"), wyklucz_z_mnt(cel))
+        if not mnt_foldery:
+            suma += ile_nowych(MNT + "/", z_poprzedniej("pliki", "mnt"), wyklucz_z_mnt(cel))
     return suma
 
 
@@ -519,11 +538,12 @@ def wyklucz_z_mnt(cel_kopii):
     return wyklucz
 
 
-def kopiuj_mnt(cel_kopii, roboczy, poprzednia, postep):
+def kopiuj_mnt(cel_kopii, roboczy, poprzednia, postep, tylko_foldery=False):
     """Dyski serwera z /mnt, bez dysku, na którym leżą kopie, i bez plików z udziałów sieciowych (Darek 26.12.2026:
     kopia jest dla tego serwera, nie dla innych). Z udziałów i dysku kopii zostaje sam pusty folder z nazwą,
     a wpisy podłączeń i loginy są w „Ustawieniach serwera”."""
-    rsync(MNT + "/", os.path.join(roboczy, "pliki", "mnt"), poprzednia("pliki", "mnt"), wyklucz=wyklucz_z_mnt(cel_kopii), postep=postep)
+    rsync(MNT + "/", os.path.join(roboczy, "pliki", "mnt"), poprzednia("pliki", "mnt"), wyklucz=wyklucz_z_mnt(cel_kopii), postep=postep,
+          tylko_foldery=tylko_foldery)
 
 
 def kopiuj_osobiste(dom, roboczy, poprzednia, postep):
@@ -597,7 +617,8 @@ def kopia(config, tylko=None):
     ochrona = ochrona_dysku(config)
     zapas = int(ochrona["zostaw_gb"] * 1e9)
     zapisz_stan(config, etap="Sprawdzanie, ile jest do skopiowania", etap_kod="counting", etap_zmienne={})
-    nowe = nowe_dane(dom, cel, czesci, tylko, z_poprzedniej)
+    mnt_foldery = bool(zakres.get("mntTylkoFoldery"))  # z /mnt sam układ folderów (Darek 30.12.2026)
+    nowe = nowe_dane(dom, cel, czesci, tylko, z_poprzedniej, mnt_foldery)
     wolne = shutil.disk_usage(folder).free
     if ochrona["sprawdz"] and nowe + zapas > wolne:
         raise Blad(f"Kopia nie ruszyła: za mało miejsca. Do skopiowania {gb(nowe)}, wolne {gb(wolne)}, zapas {gb(zapas)}.",
@@ -607,6 +628,8 @@ def kopia(config, tylko=None):
     if "aplikacje" in czesci:
         app = os.path.join(dom, "docker", "app")
         stosy = sorted(n for n in os.listdir(app) if os.path.isdir(os.path.join(app, n))) if os.path.isdir(app) else []
+        if os.path.isdir(PANEL_FOLDER):
+            stosy.append(PANEL)
         if tylko:
             if tylko not in stosy:
                 raise Blad(f"Nie ma aplikacji {tylko} na serwerze.", "app_not_on_server", aplikacja=tylko)
@@ -623,7 +646,7 @@ def kopia(config, tylko=None):
                 uruchom(["docker", "stop", *ids])
             try:
                 for czesc in ("app", "app-data"):
-                    zrodlo = os.path.join(dom, "docker", czesc, stos)
+                    zrodlo = folder_czesci(dom, czesc, stos)
                     if os.path.isdir(zrodlo):
                         rsync(zrodlo + "/", os.path.join(roboczy, "aplikacje", "docker", czesc, stos),
                               z_poprzedniej("aplikacje", "docker", czesc, stos))
@@ -654,7 +677,7 @@ def kopia(config, tylko=None):
         # Najpierw pliki osobiste: są najważniejsze, a /mnt bywa duży.
         kopiuj_osobiste(dom, roboczy, z_poprzedniej, lambda p: postep("pliki", 0, "Twoje pliki: 0%", "files", procent=0))
         kopiuj_mnt(cel, roboczy, z_poprzedniej,
-                   lambda p: postep("pliki", p / 100, f"Twoje pliki: {p}%", "files", procent=p))
+                   lambda p: postep("pliki", p / 100, f"Twoje pliki: {p}%", "files", procent=p), mnt_foldery)
         zrobione += wagi["pliki"]
 
     if "ustawienia" in czesci:
@@ -810,7 +833,7 @@ def przywroc_jedna(config, nazwa_kopii, stos, licznik, nr=0, ile=0):
         for n, czesc in enumerate(czesci):
             zapisz_stan(config, procent=15 + int(75 * n / kroki), etap=f"Przywracanie: {stos} ({'pliki aplikacji' if czesc == 'app' else 'dane aplikacji'})",
                         etap_kod="restore_files" if czesc == "app" else "restore_data", etap_zmienne={"aplikacja": stos})
-            obecne = os.path.join(dom, "docker", czesc, stos)
+            obecne = folder_czesci(dom, czesc, stos)
             if os.path.exists(obecne):
                 shutil.move(obecne, os.path.join(odloz, czesc))
             rsync(os.path.join(zrodlo, "aplikacje", "docker", czesc, stos) + "/", obecne, None)

@@ -1,0 +1,207 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><script src="/narzedzia/pin.js"></script><script src="/narzedzia/menu.js" defer></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>Galeria</title><style>
+*{box-sizing:border-box}body{font:17px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:760px;margin:0 auto;padding:24px 16px}
+h1{font-size:28px;margin:.3em 0}p{color:var(--soft)}
+button,select{font:inherit;font-size:15px;font-weight:700;min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--line2);background:var(--ctl);color:var(--ink);cursor:pointer}
+.rzad{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+#foldery button[aria-pressed=true]{background:var(--miekki);color:var(--acc);border-color:var(--acc)}
+#strefa{border:2px dashed var(--line2);border-radius:18px;padding:22px;text-align:center}
+body.niose #strefa{border-color:var(--acc);background:var(--miekki)}
+#siatka{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+figure{margin:0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px}
+figure img{display:block;width:100%;height:120px;object-fit:contain;cursor:zoom-in}
+figcaption{display:flex;gap:6px;align-items:center;font-size:13px;margin-top:6px}figcaption span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#podglad{border:0;padding:0;width:100vw;height:100vh;max-width:none;max-height:none;background:#000e;color:#fff}
+#podglad[open]{display:flex;flex-direction:column}
+#duzy{flex:1;min-height:0;width:100%;object-fit:contain}
+#podglad .rzad{justify-content:center;padding:0 12px}
+.grupa{display:flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--line2);border-radius:16px}
+.grupa button+button{font-size:13px}
+#siatka[data-rozmiar=m]{grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}#siatka[data-rozmiar=m] figure img{height:80px}
+#siatka[data-rozmiar=d]{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}#siatka[data-rozmiar=d] figure img{height:220px}
+#menu-ppm{position:fixed;z-index:50;margin:0;padding:6px;min-width:190px;max-height:80vh;overflow:auto;display:flex;flex-direction:column;gap:2px;background:var(--card);color:var(--ink);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 30px #0007}
+#menu-ppm button{border:0;background:none;text-align:left;min-height:36px;padding:6px 12px;border-radius:8px}
+#menu-ppm button:hover:enabled,#menu-ppm button:focus-visible{background:var(--miekki)}#menu-ppm button:disabled{opacity:.4;cursor:default}
+#menu-ppm small{padding:6px 12px 2px;color:var(--soft);border-top:1px solid var(--line)}
+#ustawienia{width:min(520px,94vw);max-height:90vh;border:1px solid var(--line2);border-radius:16px;background:var(--card);color:var(--ink)}
+#ustawienia::backdrop{background:#000a}#ustawienia h2{font-size:19px;margin:.6em 0 .3em}
+.kat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto auto;gap:6px;align-items:center;margin:4px 0}.kat.pod>span{padding-left:20px}
+input[type=text]{font:inherit;min-height:44px;padding:8px 12px;border:1px solid var(--line2);border-radius:12px;background:var(--ctl);color:var(--ink);min-width:0}
+</style><link rel="stylesheet" href="/narzedzia/styl.css"></head><body>
+<h1>Galeria</h1>
+<div id="strefa">Przeciągnij tu obrazki z komputera, wklej zrzut przez Ctrl+V albo <button type="button" id="wybierz">wybierz pliki</button><input type="file" id="pliki" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden></div>
+<div class="rzad" id="foldery"></div>
+<div class="rzad"><button type="button" id="nowy">+ Folder</button><select id="cel" aria-label="Przenieś zaznaczone do"></select><button type="button" id="zebatka" title="Kategorie i miniaturki" aria-label="Ustawienia galerii">⚙</button></div>
+<p id="stan" role="status">Wczytuję…</p>
+<div id="siatka"></div>
+<dialog id="ustawienia" aria-label="Ustawienia galerii">
+<h2>Rozmiar miniaturek</h2><div class="rzad" id="rozmiary"></div>
+<h2>Kategorie i hierarchia</h2><p>Wybierz, pod czym ma być kategoria. Strzałki zmieniają kolejność.</p><div id="kategorie-lista"></div>
+<div class="rzad"><input type="text" id="nowa-nazwa" maxlength="120" placeholder="Nowa kategoria" aria-label="Nazwa nowej kategorii"><button type="button" id="nowa-dodaj">Dodaj</button></div>
+<p id="ust-stan" role="status"></p><div class="rzad"><button type="button" id="ust-zamknij">Zamknij</button></div>
+</dialog>
+<dialog id="podglad" aria-label="Podgląd">
+<div class="rzad"><span id="podpis"></span></div>
+<img id="duzy" alt="">
+<div class="rzad"><button type="button" id="wstecz">‹ Poprzedni</button><select id="przenies" aria-label="Przenieś do"></select><a id="pelny" target="_blank"><button type="button">Pełny rozmiar</button></a><button type="button" id="pobierz">Pobierz</button><button type="button" id="dalej">Następny ›</button><button type="button" id="zamknij">Zamknij</button></div>
+</dialog>
+<script>
+const API='/api/narzedzia/galeria';
+const $=id=>document.getElementById(id);
+const adres=(...c)=>[API,...c.map(encodeURIComponent)].join('/');
+let uklad={nad:{},kolejnosc:[]},schowek=[],rozmiar=localStorage.getItem('galeria-rozmiar')||'s';
+let dane={foldery:[],pliki:[]},folder=decodeURIComponent(location.hash.slice(1))||'Do segregacji',widoczne=[],nr=0;
+const zaznaczone=new Set();
+async function api(url,opcje){
+ let r;try{r=await fetch(url,opcje)}catch(e){throw new Error('Brak połączenia z galerią.')}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.blad||'Błąd zapisu');return j;
+}
+const UKLAD=API+'-uklad';
+async function wczytaj(){[dane,uklad]=await Promise.all([api(API),api(UKLAD)]);rysuj()}
+const rodzic=f=>{const r=uklad.nad[f];return r&&dane.foldery.includes(r)&&!uklad.nad[r]?r:''};
+const miejsce=f=>{const i=uklad.kolejnosc.indexOf(f);return i<0?1e6:i};
+const posortuj=l=>l.sort((a,b)=>miejsce(a)-miejsce(b)||a.localeCompare(b,'pl'));
+const dzieci=f=>posortuj(dane.foldery.filter(x=>rodzic(x)===f));
+const glowne=()=>posortuj(dane.foldery.filter(f=>f!=='Do segregacji'&&f!=='Kosz'&&!rodzic(f)));
+const drzewo=()=>['Do segregacji',...glowne().flatMap(f=>[f,...dzieci(f)]),'Kosz'];
+const blad=e=>{$('stan').textContent=e.message};
+function lista(s){s.replaceChildren(new Option('Przenieś do…',''),...drzewo().filter(f=>f!==folder).map(f=>new Option((rodzic(f)?'\u00a0\u00a0\u00a0':'')+f,f)))}
+function rysuj(){
+ const wszystkie=folder==='*';
+ const kolejnosc=drzewo();
+ const guzikW=document.createElement('button');guzikW.type='button';guzikW.textContent=`Wszystkie (${dane.pliki.filter(p=>p.folder!=='Kosz').length})`;
+ guzikW.setAttribute('aria-pressed',wszystkie);guzikW.onclick=()=>{folder='*';zaznaczone.clear();rysuj()};
+ const guzik=f=>{
+  const b=document.createElement('button');b.type='button';b.textContent=`${f} (${dane.pliki.filter(p=>p.folder===f).length})`;
+  b.setAttribute('aria-pressed',f===folder);b.onclick=()=>{folder=f;zaznaczone.clear();rysuj()};return b};
+ // Kategoria z podkategoriami stoi z nimi w jednej ramce.
+ $('foldery').replaceChildren(guzikW,guzik('Do segregacji'),...glowne().map(f=>{
+  const d=dzieci(f);if(!d.length)return guzik(f);
+  const g=document.createElement('div');g.className='grupa';g.append(guzik(f),...d.map(guzik));return g}),guzik('Kosz'));
+ $('siatka').dataset.rozmiar=rozmiar;
+ // „Wszystkie”: folder po folderze, każdy pod swoim nagłówkiem; bez Kosza.
+ const pokazane=wszystkie?kolejnosc.filter(f=>f!=='Kosz'):[folder,...dzieci(folder)];
+ widoczne=pokazane.flatMap(f=>dane.pliki.filter(p=>p.folder===f).sort((a,b)=>b.czas-a.czas));
+ $('siatka').replaceChildren(...widoczne.map((p,i)=>{
+  const f=document.createElement('figure'),img=new Image(),c=document.createElement('figcaption'),z=document.createElement('input'),n=document.createElement('span');
+  img.loading='lazy';img.src=adres(p.folder,p.nazwa);img.alt=p.nazwa;img.onclick=()=>pokaz(i);
+  z.type='checkbox';z.checked=zaznaczone.has(klucz(p));z.setAttribute('aria-label','Zaznacz '+p.nazwa);z.onchange=()=>z.checked?zaznaczone.add(klucz(p)):zaznaczone.delete(klucz(p));
+  n.textContent=p.nazwa;n.title=p.nazwa;c.append(z,n);f.append(img,c);
+  f.oncontextmenu=e=>menu(e,p);
+  if(pokazane.length<2||widoczne[i-1]?.folder===p.folder)return[f];
+  const h=document.createElement('h2');h.textContent=p.folder;h.style.cssText='grid-column:1/-1;margin:12px 0 0;font-size:18px';return[h,f]}).flat());
+ $('stan').textContent=widoczne.length?'':'Ten folder jest pusty.';
+ lista($('cel'));lista($('przenies'));
+}
+function pokaz(i){
+ if(!widoczne.length){$('podglad').close();return}
+ nr=(i+widoczne.length)%widoczne.length;const p=widoczne[nr];
+ $('duzy').src=$('pelny').href=adres(p.folder,p.nazwa);$('duzy').alt=p.nazwa;
+ $('podpis').textContent=`${nr+1} / ${widoczne.length} — ${p.nazwa}`;
+ if(!$('podglad').open)$('podglad').showModal();
+}
+const klucz=p=>p.folder+'/'+p.nazwa;
+// Menu pod prawym przyciskiem. Z Shiftem zostaje zwykłe menu przeglądarki.
+function zamknijMenu(){$('menu-ppm')?.remove()}
+function menu(e,p){
+ if(e.shiftKey)return;e.preventDefault();e.stopPropagation();zamknijMenu();
+ const ktore=!p?[]:zaznaczone.has(klucz(p))&&!$('podglad').open?widoczne.filter(x=>zaznaczone.has(klucz(x))):[p];
+ const tu=p?p.folder:folder==='*'?'':folder;
+ const m=document.createElement('div');m.id='menu-ppm';m.setAttribute('role','menu');
+ const poz=(napis,robota,wylaczone)=>{const b=document.createElement('button');b.type='button';b.setAttribute('role','menuitem');b.textContent=napis;b.disabled=!!wylaczone;
+  b.onclick=async()=>{zamknijMenu();try{await robota()}catch(err){blad(err)}};m.append(b)};
+ const ile=ktore.length>1?` (${ktore.length})`:'';
+ poz('Kopiuj'+ile,()=>{schowek=ktore.map(x=>({folder:x.folder,nazwa:x.nazwa}));$('stan').textContent=`Skopiowane: ${schowek.length}. Otwórz kategorię i wybierz „Wklej”.`},!p);
+ poz(schowek.length?`Wklej (${schowek.length})`:'Wklej',wklej.bind(null,tu),!schowek.length||!tu);
+ poz('Pobierz'+ile,async()=>{for(const x of ktore)await pobierz(x)},!p);
+ if(p){const h=document.createElement('small');h.textContent='Przenieś do';m.append(h);
+  for(const f of drzewo().filter(f=>f!==p.folder))poz((rodzic(f)?'\u00a0\u00a0\u00a0':'')+f,async()=>{
+   for(const x of ktore.filter(x=>x.folder!==f))await przenies(x,f);
+   zaznaczone.clear();await wczytaj();if($('podglad').open)pokaz(nr)})}
+ ($('podglad').open?$('podglad'):document.body).append(m);
+ m.style.left=Math.max(4,Math.min(e.clientX,innerWidth-m.offsetWidth-8))+'px';
+ m.style.top=Math.max(4,Math.min(e.clientY,innerHeight-m.offsetHeight-8))+'px';
+}
+async function wklej(cel){
+ for(const x of schowek){
+  const r=await fetch(adres(x.folder,x.nazwa));if(!r.ok)throw new Error(`Nie ma już pliku ${x.nazwa}`);
+  const b=await r.blob();await api(adres(cel,x.nazwa),{method:'POST',headers:{'Content-Type':b.type},body:b});
+ }
+ await wczytaj();
+}
+addEventListener('pointerdown',e=>{if(!e.target.closest('#menu-ppm'))zamknijMenu()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&$('menu-ppm')){e.preventDefault();zamknijMenu()}},true);
+addEventListener('scroll',zamknijMenu);
+$('duzy').oncontextmenu=e=>menu(e,widoczne[nr]);
+$('siatka').oncontextmenu=e=>menu(e,null);
+$('stan').oncontextmenu=e=>menu(e,null);
+
+// Kółko zębate: rozmiar miniaturek (na tym urządzeniu) i układ kategorii (wspólny).
+function ustawienia(){
+ $('rozmiary').replaceChildren(...[['m','Małe'],['s','Średnie'],['d','Duże']].map(([k,n])=>{
+  const b=document.createElement('button');b.type='button';b.textContent=(rozmiar===k?'✓ ':'')+n;b.setAttribute('aria-pressed',rozmiar===k);
+  b.onclick=()=>{rozmiar=k;localStorage.setItem('galeria-rozmiar',k);$('siatka').dataset.rozmiar=k;ustawienia()};return b}));
+ $('kategorie-lista').replaceChildren(...drzewo().slice(1,-1).map(f=>{
+  const w=document.createElement('div'),n=document.createElement('span'),s=document.createElement('select');w.className='kat'+(rodzic(f)?' pod':'');n.textContent=f;
+  // Jeden poziom: kategoria z podkategoriami sama nie może być pod inną.
+  s.append(new Option('(główna)',''),...glowne().filter(g=>g!==f&&!dzieci(f).length).map(g=>new Option('pod: '+g,g)));s.value=rodzic(f);s.setAttribute('aria-label','Nadrzędna dla '+f);
+  s.onchange=()=>{const u={nad:{...uklad.nad},kolejnosc:drzewo().slice(1,-1)};if(s.value)u.nad[f]=s.value;else delete u.nad[f];zapiszUklad(u)};
+  const strzalka=(znak,o,opis)=>{const b=document.createElement('button');b.type='button';b.textContent=znak;b.setAttribute('aria-label',opis+' '+f);
+   const rod=rodzic(f)?dzieci(rodzic(f)):glowne(),i=rod.indexOf(f),sasiad=rod[i+o];b.disabled=!sasiad;
+   b.onclick=()=>{const k=drzewo().slice(1,-1),a=k.indexOf(f),c=k.indexOf(sasiad);[k[a],k[c]]=[k[c],k[a]];zapiszUklad({nad:uklad.nad,kolejnosc:k})};return b};
+  w.append(n,s,strzalka('↑',-1,'Wyżej'),strzalka('↓',1,'Niżej'));return w}));
+}
+async function zapiszUklad(u){
+ try{await api(UKLAD,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(u)});uklad=u;$('ust-stan').textContent='Zapisane.';rysuj();ustawienia()}
+ catch(e){$('ust-stan').textContent=e.message;ustawienia()}
+}
+$('zebatka').onclick=()=>{$('ust-stan').textContent='';ustawienia();$('ustawienia').showModal()};
+$('ust-zamknij').onclick=()=>$('ustawienia').close();
+$('nowa-dodaj').onclick=async()=>{
+ const n=$('nowa-nazwa').value.trim();if(!n)return;
+ try{await api(adres(n),{method:'POST'});$('nowa-nazwa').value='';await wczytaj();ustawienia();$('ust-stan').textContent='Dodana.'}catch(e){$('ust-stan').textContent=e.message}
+};
+
+// Adres galerii jest na innym porcie, więc zwykłe „download” nie działa: plik pobieramy i zapisujemy z pamięci.
+async function pobierz(p){
+ try{const r=await fetch(adres(p.folder,p.nazwa));if(!r.ok)throw 0;
+  const a=document.createElement('a');a.href=URL.createObjectURL(await r.blob());a.download=p.nazwa;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+ }catch{$('podpis').textContent=$('stan').textContent='Nie udało się pobrać. Użyj „Pełny rozmiar”.'}
+}
+$('pobierz').onclick=()=>pobierz(widoczne[nr]);
+const przenies=(p,cel)=>api(adres(p.folder,p.nazwa),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({folder:cel})});
+$('cel').onchange=async e=>{
+ const cel=e.target.value;
+ if(!zaznaczone.size){e.target.value='';$('stan').textContent='Najpierw zaznacz obrazki.';return}
+ try{for(const p of widoczne.filter(p=>zaznaczone.has(klucz(p))&&p.folder!==cel))await przenies(p,cel);zaznaczone.clear();await wczytaj()}catch(err){blad(err)}
+};
+$('przenies').onchange=async e=>{try{await przenies(widoczne[nr],e.target.value);await wczytaj();pokaz(nr)}catch(err){$('podglad').close();blad(err)}};
+async function wgraj(pliki){
+ const cel=folder==='Kosz'||folder==='*'?'Do segregacji':folder;let zle=0,ile=0,powod='';
+ for(const x of pliki){
+  $('stan').textContent=`Wgrywam ${++ile} z ${pliki.length}…`;
+  // Zrzut ze schowka przychodzi zawsze jako „image.png” — dostaje datę i godzinę.
+  const nazwa=x.name&&x.name!=='image.png'?x.name.slice(-120).replace(/^\.+/,''):`zrzut ${new Date().toLocaleString('sv').replace(/:/g,'-')}.png`;
+  try{await api(adres(cel,nazwa),{method:'POST',headers:{'Content-Type':x.type||'application/octet-stream'},body:x})}catch(e){zle++;powod=e.message}
+ }
+ folder=cel;await wczytaj();
+ if(zle)$('stan').textContent=`Nie wgrano: ${zle} z ${pliki.length}. ${powod}`;
+}
+$('wybierz').onclick=()=>$('pliki').click();
+$('pliki').onchange=e=>{wgraj([...e.target.files]).catch(blad);e.target.value=''};
+const zPlikami=e=>e.dataTransfer.types.includes('Files');
+addEventListener('dragover',e=>{if(zPlikami(e)){e.preventDefault();document.body.classList.add('niose')}});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('niose')});
+addEventListener('drop',e=>{if(!zPlikami(e))return;e.preventDefault();document.body.classList.remove('niose');
+ if(!document.documentElement.classList.contains('zamkniete'))wgraj([...e.dataTransfer.files]).catch(blad)});
+addEventListener('paste',e=>{const p=[...e.clipboardData.files];if(p.length&&!document.documentElement.classList.contains('zamkniete'))wgraj(p).catch(blad)});
+$('nowy').onclick=async()=>{
+ const n=(prompt('Nazwa folderu')||'').trim();if(!n)return;
+ try{await api(adres(n),{method:'POST'});folder=n;zaznaczone.clear();await wczytaj()}catch(e){blad(e)}
+};
+$('wstecz').onclick=()=>pokaz(nr-1);$('dalej').onclick=()=>pokaz(nr+1);$('zamknij').onclick=()=>$('podglad').close();
+addEventListener('keydown',e=>{if(!$('podglad').open||e.target.tagName==='SELECT')return;if(e.key==='ArrowLeft')pokaz(nr-1);if(e.key==='ArrowRight')pokaz(nr+1)});
+// Pozycje z menu „Gotowe” otwierają folder po adresie (#nazwa).
+addEventListener('hashchange',()=>{folder=decodeURIComponent(location.hash.slice(1))||'Do segregacji';zaznaczone.clear();rysuj()});
+wczytaj().catch(blad);
+</script>
+</body></html>

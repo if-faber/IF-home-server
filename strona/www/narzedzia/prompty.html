@@ -1,0 +1,157 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><script src="/narzedzia/pin.js"></script><script src="/narzedzia/menu.js" defer></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>Biblioteka promptów</title><style>
+:root{--bg:#F4F5F7;--card:#fff;--ink:#20242C;--soft:#5B6472;--line:#E9E9EA;--acc:#D97706;--acc2:#B45309}
+@media(prefers-color-scheme:dark){:root{--bg:#121417;--card:#1C2025;--ink:#F3F4F6;--soft:#9CA3AF;--line:#2C3035;--acc:#F59E0B;--acc2:#FBBF24}}
+*{box-sizing:border-box}body{font:17px/1.5 Nunito,system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:760px;margin:0 auto;padding:24px 16px}
+a{color:var(--acc2)}h1{font-size:28px;margin:.3em 0}p{color:var(--soft)}
+.kafel{display:block;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-decoration:none;font-weight:700}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+button{font:inherit;font-weight:700;min-height:48px;padding:10px 24px;border:0;border-radius:99px;background:var(--acc);color:#111;cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+summary{cursor:pointer;margin-top:20px}
+input[type=search]{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--soft);border-radius:14px;padding:12px 14px}
+article{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-top:14px}article h2{font-size:20px;margin:0}article pre{background:var(--bg)}
+.agent{font-weight:700;color:var(--acc2)}
+#kategorie{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}#kategorie button{background:var(--card);color:var(--ink);border:1px solid var(--soft)}
+#kategorie button[aria-pressed=true]{background:var(--acc);color:#111;border-color:var(--acc)}
+article small{color:var(--soft)}article a{font-weight:700;margin-right:14px}
+
+#menu{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}#agenci{display:flex;flex-wrap:wrap;gap:8px;flex:1}
+#menu button,button.drugi{background:var(--card);color:var(--ink);border:1px solid var(--soft)}
+#menu button[aria-pressed=true],#menu #dodaj{background:var(--acc);color:#111;border-color:var(--acc)}
+#formularz label{display:block;font-weight:700;margin-top:12px}
+#formularz input,#formularz select,#formularz textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--soft);border-radius:14px;padding:10px 14px}
+article p button{margin:0 8px 8px 0}
+.obrazy{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}.obrazy figure{margin:0;text-align:center}
+.obrazy img{display:block;width:140px;height:140px;object-fit:contain;background:var(--bg);border:1px solid var(--line);border-radius:14px;margin-bottom:6px}
+.obrazy a{margin:0}.obrazy button{min-height:36px;padding:4px 14px;font-size:14px}
+</style><link rel="stylesheet" href="/narzedzia/styl.css"></head><body>
+<h1>Biblioteka promptów</h1>
+<div id="widok">
+<div id="menu"><div id="agenci"></div><button type="button" id="dodaj">Dodaj prompt</button></div>
+<input type="search" id="szukaj" placeholder="Szukaj: zadanie, agent, słowo" aria-label="Szukaj">
+<div id="kategorie"></div>
+<p id="brak" role="status">Wczytuję…</p>
+<div id="lista"></div>
+</div>
+<form id="formularz" hidden>
+<h2></h2>
+<label>Nazwa <input name="tytul" required maxlength="100"></label>
+<label>Najlepszy agent <select name="agent"></select></label>
+<label>Kategoria <select name="kategoria"></select></label>
+<label>Opis <textarea name="opis" rows="3"></textarea></label>
+<label>Treść promptu <textarea name="prompt" rows="12" required></textarea></label>
+<p><button>Zapisz</button> <button type="button" class="drugi" id="anuluj">Anuluj</button></p>
+<p id="blad" role="alert"></p>
+</form>
+<script>
+const KATEGORIE=['Serwery','Strony www','DIY','Dom','Własne'],AGENCI=['Claude','ChatGPT','Gemini','Flow'];
+const SERWER='/api/narzedzia',API=SERWER+'/prompty';
+const proste=t=>t.toLowerCase().replace(/ł/g,'l').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const el=(tag,tekst,kl)=>{const e=document.createElement(tag);e.textContent=tekst;if(kl)e.className=kl;return e};
+const $=id=>document.getElementById(id);
+const form=$('formularz'),pola=form.elements;
+let prompty=[],kategoria='Wszystkie',agent='Wszyscy',edytowany=null;
+
+async function api(metoda,id,dane){
+ let r;
+ const plik=dane instanceof Blob;
+ try{r=await fetch(API+(id?'/'+id:''),{method:metoda,headers:dane?{'Content-Type':plik?dane.type:'application/json'}:{},body:plik?dane:dane&&JSON.stringify(dane)})}
+ catch(e){throw new Error('Brak połączenia z zapisem promptów.')}
+ const j=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(j.blad||'Błąd zapisu');
+ return j;
+}
+async function wczytaj(){
+ try{prompty=await api('GET');rysuj()}catch(e){$('brak').textContent=e.message;$('brak').hidden=false}
+}
+
+// Usuwanie zawsze na dwa kliknięcia.
+function naDwa(b,zrob){
+ const napis=b.textContent;let pewny;
+ b.onclick=async()=>{
+  if(!pewny){b.textContent='Na pewno usunąć?';pewny=setTimeout(()=>{pewny=0;b.textContent=napis},5000);return}
+  clearTimeout(pewny);await zrob();
+ };
+}
+function obrazki(p,stan){
+ const g=el('div','','obrazy');
+ for(const n of p.obrazy||[]){
+  const f=el('figure',''),l=el('a',''),i=el('img',''),u=el('button','Usuń','drugi');
+  l.href=SERWER+'/obrazy/'+n;l.target='_blank';
+  i.src=l.href;i.alt='Obrazek: '+p.tytul;i.loading='lazy';
+  naDwa(u,async()=>{try{await api('DELETE',p.id+'/obrazy/'+n);await wczytaj()}catch(e){stan.textContent=e.message}});
+  l.append(i);f.append(l,u);g.append(f);
+ }
+ return g;
+}
+function karta(p){
+ const a=el('article',''),akcje=el('p','');
+ a.append(el('small',p.kategoria),el('h2',p.tytul));
+ if(p.agent)a.append(el('div','Najlepszy agent: '+p.agent,'agent'));
+ a.append(el('p',p.opis),akcje);
+ if(p.strona){const l=el('a',p.przycisk);l.href=p.strona;akcje.append(l)}
+ if(!p.prompt)return a;
+ const pre=el('pre',p.prompt),d=el('details',''),stan=el('span','');
+ stan.setAttribute('role','status');
+ d.append(el('summary','Pokaż prompt'),pre);
+ const kopiuj=el('button','Kopiuj'),edytuj=el('button','Edytuj','drugi'),usun=el('button','Usuń','drugi');
+ kopiuj.onclick=async()=>{
+  let ok=false;
+  try{await navigator.clipboard.writeText(p.prompt);ok=true}catch(e){}
+  if(!ok){d.open=true;getSelection().selectAllChildren(pre);try{ok=document.execCommand('copy')}catch(e){}}
+  stan.textContent=ok?'Skopiowane.':'Zaznaczone — skopiuj ręcznie.';
+ };
+ edytuj.onclick=()=>otworz(p);
+ naDwa(usun,async()=>{try{await api('DELETE',p.id);await wczytaj()}catch(e){stan.textContent=e.message}});
+ const wybor=el('input',''),obraz=el('button','Dodaj obrazek','drugi');
+ wybor.type='file';wybor.accept='image/png,image/jpeg,image/webp,image/gif';wybor.multiple=true;wybor.hidden=true;
+ obraz.onclick=()=>wybor.click();
+ wybor.onchange=async()=>{
+  stan.textContent='Wgrywam…';
+  try{for(const x of wybor.files)await api('POST',p.id+'/obrazy',x);await wczytaj()}
+  catch(e){stan.textContent=e.message}
+ };
+ akcje.append(kopiuj,edytuj,usun,obraz,wybor,stan);a.append(obrazki(p,stan),d);
+ return a;
+}
+function rysuj(){
+ const slowa=proste($('szukaj').value).split(/\s+/);
+ const widoczne=prompty.filter(p=>(kategoria==='Wszystkie'||p.kategoria===kategoria)&&(agent==='Wszyscy'||p.agent===agent)&&
+  slowa.every(s=>proste([p.tytul,p.kategoria,p.agent,p.opis,p.prompt].join(' ')).includes(s)));
+ $('lista').replaceChildren(...widoczne.map(karta));
+ $('brak').textContent=prompty.length?'Nic nie pasuje.':'Biblioteka jest pusta.';
+ $('brak').hidden=widoczne.length>0;
+}
+function przyciski(gdzie,nazwy,wybierz){
+ nazwy.forEach((n,i)=>{
+  const b=el('button',n);b.type='button';b.setAttribute('aria-pressed',i===0);
+  b.onclick=()=>{wybierz(n);for(const x of $(gdzie).children)x.setAttribute('aria-pressed',x===b);rysuj()};
+  $(gdzie).append(b);
+ });
+}
+function otworz(p){
+ edytowany=p?p.id:null;
+ form.reset();$('blad').textContent='';
+ form.querySelector('h2').textContent=p?'Edytuj prompt':'Nowy prompt';
+ if(p)for(const n of ['tytul','agent','kategoria','opis','prompt'])pola[n].value=p[n]||'';
+ $('widok').hidden=true;form.hidden=false;scrollTo(0,0);
+}
+const zamknij=()=>{form.hidden=true;$('widok').hidden=false};
+
+przyciski('agenci',['Wszyscy',...AGENCI],n=>agent=n);
+przyciski('kategorie',['Wszystkie',...KATEGORIE],n=>kategoria=n);
+for(const n of AGENCI)pola.agent.add(new Option(n));
+for(const n of KATEGORIE)pola.kategoria.add(new Option(n));
+$('szukaj').oninput=rysuj;
+$('dodaj').onclick=()=>otworz();
+$('anuluj').onclick=zamknij;
+form.onsubmit=async e=>{
+ e.preventDefault();
+ try{
+  await api(edytowany?'PUT':'POST',edytowany,Object.fromEntries(new FormData(form)));
+  zamknij();await wczytaj();
+ }catch(err){$('blad').textContent=err.message}
+};
+wczytaj();
+</script>
+</body></html>

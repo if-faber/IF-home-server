@@ -180,7 +180,7 @@ function appShell() {
       <button class="menu-toggle" id="menuToggle" type="button" aria-label="${escapeHtml(t("page.sidebar.menu_toggle"))}" title="${escapeHtml(t("page.sidebar.menu_toggle"))}">${uiIcon("menu", 22)}</button>
       <aside class="sidebar">
         <div class="brand">
-          <div><strong>${escapeHtml(state.data.title)}</strong></div>
+          <div><strong>${escapeHtml(state.data.title)}</strong><span class="server-ip">${escapeHtml(state.serverIp || "")}</span></div>
         </div>
         <nav id="navigation"></nav>
         <div class="sidebar-actions">
@@ -215,7 +215,7 @@ function appShell() {
             <div class="header-stat is-loading"><span>${escapeHtml(t("page.header.cpu"))}</span><strong>--</strong></div>
             <div class="header-stat is-loading"><span>${escapeHtml(t("page.header.ram"))}</span><strong>--</strong></div>
           </div>
-          <div class="toolbar-actions" id="toolbarActions"></div>
+          <div class="toolbar-find"><div class="toolbar-actions" id="toolbarActions"></div></div>
           <button type="button" class="sidebar-icon-btn header-bell header-plane" id="sidebarIconNotif" title="${escapeHtml(t("page.header.plane"))}" aria-label="${escapeHtml(t("page.header.plane"))}">${uiIcon("send", 20)}<span class="sidebar-alert-badge sidebar-notif-badge" id="sidebarNotifBadge" style="display:none;">0</span></button>
           <button type="button" class="sidebar-icon-btn header-bell" id="sidebarIconAlerts" title="${escapeHtml(t("page.header.bell"))}" aria-label="${escapeHtml(t("page.header.bell"))}">${uiIcon("alerts", 20)}<span class="sidebar-alert-badge" id="sidebarAlertBadge" style="display:none;">0</span></button>
         </header>
@@ -751,7 +751,8 @@ function renderLinks() {
   const sections = sectionsOfPage(page.id);
   document.querySelector("#viewTitle").textContent = page.name;
   document.querySelector("#toolbarActions").innerHTML = `
-    <input id="search" type="search" value="${escapeHtml(state.query)}" placeholder="${escapeHtml(t("page.header.search_placeholder"))}">
+    <input id="search" type="search" value="${escapeHtml(state.query)}" placeholder="${escapeHtml(t("page.header.search_placeholder"))}" ${state.query ? "" : "hidden"}>
+    <button type="button" class="sidebar-icon-btn" id="searchToggle" title="${escapeHtml(t("page.header.search_placeholder"))}" aria-label="${escapeHtml(t("page.header.search_placeholder"))}">${uiIcon("search", 20)}</button>
   `;
   document.querySelector("#content").innerHTML = `
     <div class="page-sections" id="pageSections"></div>
@@ -767,9 +768,22 @@ function renderLinks() {
       </div>
     </div>
   `;
-  document.querySelector("#search").addEventListener("input", (event) => {
+  const search = document.querySelector("#search");
+  search.addEventListener("input", (event) => {
     state.query = event.target.value;
     renderLinkCards();
+  });
+  // Lupa otwiera pole; puste chowa się po Esc albo po wyjściu z pola (Darek 31.12.2026).
+  const closeSearch = () => { if (!search.value) search.hidden = true; };
+  search.addEventListener("blur", (event) => { if (event.relatedTarget?.id !== "searchToggle") closeSearch(); });
+  search.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    search.value = state.query = "";
+    renderLinkCards();
+    closeSearch();
+  });
+  document.querySelector("#searchToggle").addEventListener("click", () => {
+    if (search.hidden) { search.hidden = false; search.focus(); } else closeSearch();
   });
   bindContentMenu();
   renderLinkCards();
@@ -1918,3 +1932,9 @@ function openInformator() {
   document.body.appendChild(dialog);
   dialog.showModal();
 }
+
+// Adres IP serwera w menu, pod nazwą zalogowanej osoby.
+request("/api/system/address").then((data) => {
+  state.serverIp = data.ip;
+  document.querySelectorAll(".server-ip").forEach((el) => { el.textContent = data.ip; });
+}).catch(() => {});

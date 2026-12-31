@@ -23,6 +23,7 @@ const MEDIA_TYPES = { pdf: "application/pdf", png: "image/png", jpg: "image/jpeg
   opus: "audio/ogg", wav: "audio/wav", flac: "audio/flac", m4a: "audio/mp4", aac: "audio/aac" };
 
 const THUMB_MAX = 2 * 1024 * 1024;            // bez ffmpeg: do tylu obrazek idzie w całości, zmniejsza go przeglądarka
+const STL_MAX = 60 * 1024 * 1024;             // model .stl: miniaturkę rysuje przeglądarka (miniaturki-stl.js)
 const THUMB_AS_IS = 100 * 1024;               // tak mały nie wymaga zmniejszania
 const THUMB_TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif",
   bmp: "image/bmp", ico: "image/x-icon", svg: "image/svg+xml" };
@@ -329,7 +330,23 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
     const list = foldersOf(who).filter((f) => (!f.own || home) && (who.admin || f.users || !acl.denied(who.login, f.sciezka))).map((f) => (f.users ? usersPlace(f, who, mounts, q) : { id: f.id, name: path.basename(f.sciezka), path: f.sciezka,
       ...diskInfo(f.own ? path.posix.join(f.sciezka, "../..") : f.sciezka, mounts, q),   // podpis: dysk, nie „pliki”
       own: f.own === true, users: false, whole: f.caly === true, ...(f.usb && !plugged(f.sciezka, mounts) ? { kind: "usb" } : {}), connected: plugged(f.sciezka, mounts) }));
-    res.json({ login: who.login, admin: who.admin, folders: list, thumbs: thumbs.ready });
+    res.json({ login: who.login, admin: who.admin, folders: list, thumbs: thumbs.ready, order: orders()[who.login] || [] });
+  }));
+
+  // Własna kolejność dysków w menu — każda osoba ma swoją, na każdym urządzeniu (Darek 29.12.2026).
+  const ORDER_FILE = path.join(configDir, "pliki-kolejnosc.json");
+  function orders() {
+    try {
+      const data = JSON.parse(fs.readFileSync(ORDER_FILE, "utf8"));
+      return data && typeof data === "object" && !Array.isArray(data) ? data : {};
+    } catch { return {}; }
+  }
+  app.put("/api/pliki/kolejnosc", requireUser, on, route(async (req, res) => {
+    const order = [...new Set((Array.isArray(req.body?.order) ? req.body.order : []).filter((id) => /^[0-9a-f]{12}$/.test(id)))].slice(0, 500);
+    const tmp = `${ORDER_FILE}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify({ ...orders(), [req.kto.login]: order }, null, 2), "utf8");
+    fs.renameSync(tmp, ORDER_FILE);
+    res.json({ ok: true });
   }));
 
   app.get("/api/pliki/lista", requireUser, on, route(async (req, res) => {
@@ -374,6 +391,12 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
 
   app.get("/api/pliki/miniaturka", requireUser, on, route(async (req, res) => {
     const file = await openFile(req.kto, String(req.query.f || ""), String(req.query.p || "")), kind = ext(file.name), type = THUMB_TYPES[kind];
+    // .stl idzie tędy, a nie przez „pobierz”, żeby rysowanie miniaturek nie zapisywało w dzienniku pobrań.
+    if (kind === "stl" && file.stat.size <= STL_MAX) {
+      res.set("Content-Type", "application/octet-stream").set("X-Content-Type-Options", "nosniff").set("Content-Security-Policy", "sandbox")
+        .set("Cache-Control", "private, no-cache").set("Vary", "Cookie");
+      return send(req, res, file);
+    }
     const whole = Boolean(type) && file.stat.size <= THUMB_MAX;
     // SVG może mieć w sobie skrypt: „sandbox” nie pozwala mu ruszyć nawet po otwarciu tego adresu wprost.
     res.set("X-Content-Type-Options", "nosniff").set("Cross-Origin-Resource-Policy", "same-origin")
@@ -493,7 +516,10 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
   app.get("/api/pliki/uzytkownicy", requirePin, route(async (req, res) => {
     const users = rights.read(), mounts = mountPoints(), q = disks(), me = rights.current(req), first = !rights.admins(users).length, names = [...new Set([...accounts(), ...Object.keys(users)])].filter((login) => rights.validLogin(login) && login !== shares.HOME).sort();
     if (!first && !me?.admin) throw new PlikiError(403, "files_only_admin", "Listę użytkowników widzi tylko zalogowany Admin.");
-    res.json({ first,
+    // Świeży serwer: kont Samby nikt jeszcze nie odczytał, więc zlecamy to tutaj, a strona czeka (Darek 29.12.2026).
+    const reading = !samba.scan().checkedAt;
+    if (reading) samba.rescan();
+    res.json({ first, reading,
       disks: await Promise.all(rights.USERS.map(async (root) => {
         const disk = path.dirname(root), connected = mounts.has(disk), space = connected ? await limited(fs.promises.statfs(root)).catch(() => null) : null;
         return { place: toHost(root), name: diskInfo(toHost(disk), mounts, q).disk, connected, free: space ? space.bavail * space.bsize : null };
@@ -531,7 +557,7 @@ module.exports = function registerPliki(app, { configDir, disks, requirePin, api
   // Stan konta do sesji użytkownika (konto.js): rola, aktywny, folder na dysku.
   function status(login) {
     const who = rights.person(login);
-    return { admin: who.admin, state: who.state, place: who.place ? `${who.place}/${login}` : "" };
+    return { admin: who.admin, state: who.state, place: who.place ? `${who.place}/${login}` : "", first: !rights.admins(rights.read()).length };
   }
   // Czy dyski i udziały ze spisu są naprawdę podłączone: { <id>: "ok" | "missing" | "offline" (urządzenie nie odpowiada) }.
   // Po odłączonym dysku zostaje pusty folder na dysku systemowym, dlatego liczy się punkt montowania.

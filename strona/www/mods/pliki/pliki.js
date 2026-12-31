@@ -107,6 +107,7 @@ function plShell() {
           ${accountButtonHtml()}
         </div>
         <nav id="plPlaces" class="pl-places" aria-label="${plT("places")}"></nav>
+        <div class="pl-side-foot"><button type="button" class="pl-icon-btn pl-lock" id="plLock" hidden></button></div>
       </aside>
       <main class="pl-main">
         <header class="pl-bar">
@@ -141,6 +142,7 @@ function plShell() {
       </main>
     </div>`;
   bindAccount();
+  plBindOrder();
 }
 
 const plMessage = (text, extra = "") => { document.querySelector("#plBody").innerHTML = `<div class="pl-message"><p>${text}</p>${extra}</div>`; };
@@ -150,7 +152,7 @@ const plAtUsers = () => plState.folder?.users === true && !plState.rel;
 const plPlaceName = (f) => (f.own ? plT("my_folder") : f.users ? plT("user_folders") : escapeHtml(f.name));
 
 const plPlaceHtml = (f) => `
-    <a class="pl-place${plState.folder?.id === f.id ? " is-active" : ""}${f.connected ? "" : " is-offline"}" href="${plHash(f.id, "")}" style="--pl-color:${f.color || "var(--line)"}" title="${escapeHtml(f.path)}">
+    <a class="pl-place${plState.folder?.id === f.id ? " is-active" : ""}${f.connected ? "" : " is-offline"}" draggable="false" data-place="${f.id}" href="${plHash(f.id, "")}" style="--pl-color:${f.color || "var(--line)"}" title="${escapeHtml(f.path)}">
       <span class="pl-place-icon"><img src="${plImage("miejsca", f.connected ? PL_PLACE_ICONS[f.kind] || "serwer" : "odlaczony")}" alt="" width="160" height="160" draggable="false"></span>
       <span class="pl-place-text"><strong>${plPlaceName(f)}</strong><small>${escapeHtml(f.disk)}${f.connected ? "" : ` · ${plT("offline")}`}</small></span>
     </a>`;
@@ -158,17 +160,82 @@ const plPlaceHtml = (f) => `
 // Działy listy (Darek 28.12.2026): każdy wpis w ramce; dysk fizyczny ma jedną, udziały jednej maszyny jedną pomarańczową.
 function plDrawPlaces() {
   const personal = plState.folders.filter((f) => f.own || f.users);
-  const rest = plState.folders.filter((f) => !f.own && !f.users).sort((a, b) => a.path.localeCompare(b.path, "pl", { numeric: true }));
+  const rest = plState.folders.filter((f) => !f.own && !f.users).sort((a, b) => plRank(a) - plRank(b) || a.path.localeCompare(b.path, "pl", { numeric: true }));
   const sections = [["sec_server", (f) => f.kind === "disk", "device"], ["sec_usb", (f) => f.kind === "usb", "device"],
     ["sec_netdisk", (f) => f.kind === "network" && f.whole, "device"], ["sec_share", (f) => f.kind === "network" && !f.whole, "machine"]];
-  const frame = (list, style) => `<div class="${style}">${list.map(plPlaceHtml).join("")}</div>`;
+  const frame = (list, style, section = "") => `<div class="${style}"${section ? ` data-sec="${section}"` : ""}>${list.map(plPlaceHtml).join("")}</div>`;
   document.querySelector("#plPlaces").innerHTML = personal.map((f) => frame([f], "pl-disk")).join("") + sections.map(([label, match, by]) => {
     const list = rest.filter(match);
     if (!list.length) return "";
     const key = (f) => f[by] || f.device;
     const groups = [...new Set(list.map(key))].map((value) => list.filter((f) => key(f) === value));
-    return `<h3 class="pl-section">${plT(label)}</h3>${groups.map((group) => frame(group, by === "machine" ? "pl-disk is-machine" : "pl-disk")).join("")}`;
+    return `<h3 class="pl-section">${plT(label)}</h3>${groups.map((group) => frame(group, by === "machine" ? "pl-disk is-machine" : "pl-disk", label)).join("")}`;
   }).join("");
+  plDrawLock();
+}
+
+// ── Kolejność dysków: przeciągnij i upuść w obrębie działu, tylko przy otwartej kłódce (Darek 29.12.2026) ──
+// Po każdym wczytaniu strony kłódka jest zamknięta, żeby nic nie przesunęło się przypadkiem.
+const plOrder = { open: false, drag: null, moved: false };
+const plRank = (f) => { const i = (plState.order || []).indexOf(f.id); return i < 0 ? Number.MAX_SAFE_INTEGER : i; };
+
+function plDrawLock() {
+  const button = document.querySelector("#plLock"), label = t(`mods.pliki.${plOrder.open ? "order_open" : "order_locked"}`);
+  button.hidden = !plState.folders.some((f) => !f.own && !f.users);
+  button.innerHTML = uiIcon(plOrder.open ? "unlock" : "lock", 16);
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.setAttribute("aria-pressed", String(plOrder.open));
+  document.querySelector("#plPlaces").classList.toggle("is-sorting", plOrder.open);
+}
+
+// W jednej ramce przestawiamy wpisy, między ramkami tego samego działu — całe ramki.
+function plDragOver(event) {
+  const item = plOrder.drag, over = document.elementFromPoint(event.clientX, event.clientY)?.closest("#plPlaces .pl-place, #plPlaces [data-sec]");
+  if (!over) return;
+  const frame = item.parentElement, target = over.matches("[data-sec]") ? over : over.parentElement;
+  let moving = item, at = over;
+  if (target !== frame) {
+    if (target.dataset.sec !== frame.dataset.sec) return;
+    moving = frame;
+    at = target;
+  } else if (over === item || over === frame) return;
+  const box = at.getBoundingClientRect(), list = getComputedStyle(at.parentElement), row = list.display === "flex" && list.flexDirection === "row";   // telefon układa w rzędzie
+  const after = row ? event.clientX > box.left + box.width / 2 : event.clientY > box.top + box.height / 2;
+  const ref = after ? at.nextElementSibling : at;
+  if (ref === moving || (after && moving === at.nextElementSibling)) return;
+  at.parentElement.insertBefore(moving, ref);
+  plOrder.moved = true;
+}
+
+async function plSaveOrder() {
+  const order = [...document.querySelectorAll("#plPlaces [data-sec] .pl-place")].map((a) => a.dataset.place);
+  plState.order = order;
+  try { await request("/api/pliki/kolejnosc", { method: "PUT", body: JSON.stringify({ order }) }); }
+  catch (error) { showToast(plError(error)); }
+}
+
+function plBindOrder() {
+  const places = document.querySelector("#plPlaces");
+  document.querySelector("#plLock").addEventListener("click", () => { plOrder.open = !plOrder.open; plDrawLock(); });
+  places.addEventListener("pointerdown", (event) => {
+    const item = event.target.closest("[data-sec] .pl-place");
+    plOrder.moved = false;
+    if (!plOrder.open || !item || event.button !== 0) return;
+    plOrder.drag = item;
+    item.classList.add("is-dragged");
+  });
+  window.addEventListener("pointermove", (event) => { if (plOrder.drag) plDragOver(event); });
+  const drop = () => {
+    if (!plOrder.drag) return;
+    plOrder.drag.classList.remove("is-dragged");
+    plOrder.drag = null;
+    if (plOrder.moved) plSaveOrder();
+  };
+  window.addEventListener("pointerup", drop);
+  window.addEventListener("pointercancel", drop);
+  // Przy otwartej kłódce puszczenie dysku po przeciągnięciu nie otwiera go.
+  places.addEventListener("click", (event) => { if (plOrder.moved) { event.preventDefault(); plOrder.moved = false; } });
 }
 
 function plDrawPath() {
@@ -236,6 +303,7 @@ function plFail(error) {
 async function plLoadFolders() {
   const data = await request("/api/pliki");
   plState.folders = data.folders;
+  plState.order = data.order || [];
   plState.admin = data.admin === true;
   plState.thumbs = data.thumbs === true;
 }

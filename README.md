@@ -43,6 +43,7 @@ Small fixes get the third digit (v0.4.1, v0.4.2…); the page is updated by Upgr
 - **IF-Files and users** (since 0.7.12, switched on in Admin panel → Configurations → IF-Files) — the server's files on the start page: document preview, video and music,
   text editor, copying, moving, a bin and sharing a folder at home (Samba). Since 0.8.5: file and folder upload, search, sizes and duplicates,
   printing, an activity log with export, access rules for folders and files; the superadmin can change files on the server's disks. A household member logs in with a Samba account; the administrator approves it and picks the folders it can see.
+- **Tools** (since 0.8.9, `/narzedzia`, Polish only for now) — a prompt library, an image gallery and a presentation starter; since 0.8.9 IF-Files also shows thumbnails of `.stl` models.
 - **Proxy** (since 0.8.5, a module switched on in Admin panel → Modules) — apps by name instead of port numbers, through a Guard on a separate device.
 - **Widget board** — clock, weather, exchange rates, radio and radar; since 0.8.6 a pencil on a tile opens its settings, and a “Custom widget” takes embed code from a website and runs it in a closed frame.
 - **Apps** — an installer (the compose file from the app's repository, adjusted to the server:

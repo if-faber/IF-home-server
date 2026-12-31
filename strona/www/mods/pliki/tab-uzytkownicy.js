@@ -30,13 +30,14 @@ function awRow(user, data) {
 }
 
 // Listę oddaje serwer tylko superadminowi (albo po PIN-ie, dopóki superadmina nie ma). Dla innych karta zostaje schowana.
-async function awLoad() {
-  let html;
+async function awLoad(tries = 0) {
+  let html, again = false;
   try {
     const data = await request("/api/pliki/uzytkownicy");
     const list = [...data.users].sort((a, b) => Number(b.state === "waiting") - Number(a.state === "waiting"));      // czekające na górze
     html = `<p class="settings-note">${apT("users_note")}</p>${data.first ? `<p class="settings-note"><b>${apT("users_first")}</b></p>` : ""}${data.disks.length ? "" : `<p class="form-error">${apT("users_no_home")}</p>`}
-      ${list.map((user) => awRow(user, data)).join("") || `<p class="empty">${apT("users_none")}</p>`}`;
+      ${list.map((user) => awRow(user, data)).join("") || `<p class="empty">${apT(data.reading && tries < 30 ? "users_reading" : "users_none")}</p>`}`;
+    again = data.reading && !list.length && tries < 30;
   } catch (error) {
     if (error.code === "files_only_admin") return;
     html = `<p class="form-error">${escapeHtml(apError(error))}</p>`;
@@ -45,6 +46,7 @@ async function awLoad() {
   if (!root) return;
   root.innerHTML = html;
   root.hidden = false;
+  if (again) setTimeout(() => { if (root.isConnected) awLoad(tries + 1); }, 2000);
 }
 
 function awRole(form) {

@@ -5,6 +5,18 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.8.9 — 2026-12-31
+
+- **IF-Pliki: miniaturki modeli `.stl`** (do 60 MB), rysowane w przeglądarce i zapamiętywane na urządzeniu.
+- **IF-Pliki: własna kolejność dysków w menu** — każda osoba ma swoją, na każdym urządzeniu.
+- **Strona główna:** pod imieniem adres serwera; szukajka otwiera się lupą.
+- **Zaplecze:** działy menu się zwijają; pod wersją strony widać wersję if-server.
+- **Kopia zapasowa:** z dysków w `/mnt` można brać sam układ folderów, bez plików; Panel Agentów kopiuje się jak aplikacja (gdy jest na serwerze).
+- **Świeży serwer:** pierwsze konto dostaje jasną informację o PIN-ie, konta Samby odczytują się same.
+- **Narzędzia (pierwsza wersja):** nowa strona `/narzedzia` w menu Zaplecza — biblioteka promptów, galeria obrazków i nowa prezentacja.
+
+---
+
 ## v0.8.8 — 2026-12-28
 
 - **Menu strony:** na górze imię zalogowanej osoby.

@@ -976,3 +976,10 @@ body:not(.is-user-mode) #userModeUnlock { display: none; }
 }
 .notif-tab-btn:hover { color: var(--text); }
 .notif-tab-btn.active { color: var(--text); border-bottom-color: var(--accent); }
+
+/* Zwijane działy menu (Darek 30.12.2026) */
+.admin-nav .admin-nav-group[aria-expanded] { display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; padding-block: 10px 6px; }
+.admin-nav .admin-nav-group[aria-expanded]::after { content: "▾"; font-size: 14px; }
+.admin-nav .admin-nav-group[aria-expanded="false"]::after { content: "▸"; }
+.admin-sidebar .nav-button.is-folded { display: none; }
+.is-user-mode .admin-sidebar .nav-button#tab-users.is-folded { display: flex; }

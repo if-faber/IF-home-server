@@ -215,7 +215,8 @@ function renderBackupRun() {
   }
   const est = data.estimate || {};
   const scope = s.zakres || {};
-  const apps = data.apps || [];
+  const apps = (data.apps || []).filter((a) => a !== "panel-agentow");
+  const panel = (data.apps || []).includes("panel-agentow");   // tylko gdy serwer go ma
   const last = status.last;
   const when = last?.data ? IF_FORMAT.dateTime(last.data) : "";
   const lastText = !last
@@ -237,6 +238,7 @@ function renderBackupRun() {
       <div class="backup-scope">
         ${backupScopeItem("aplikacje", t("admin.backup.scope_apps"), est.aplikacje, scope.aplikacje)}
         ${backupScopeItem("pliki", t("admin.backup.scope_files"), est.pliki, scope.pliki)}
+        <label class="backup-scope-item" style="padding-left:26px;"><input type="checkbox" data-scope="mntTylkoFoldery"${scope.mntTylkoFoldery === true ? " checked" : ""}> <span>${bkT("mnt_folders_only")}</span></label>
         ${backupScopeItem("ustawienia", t("admin.backup.scope_settings"), est.ustawienia, scope.ustawienia)}
         <p class="settings-note" id="backupSizeNote"></p>
         <p class="settings-note">${bkT("scope_note")}</p>
@@ -244,6 +246,7 @@ function renderBackupRun() {
       <label class="backup-what-option"><input type="radio" name="backupWhat" value="app"${apps.length ? "" : " disabled"}> <strong>${bkT("one_app")}</strong>
         <select id="backupApp"${apps.length ? "" : " disabled"}>${apps.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join("")}</select>
       </label>
+      ${panel ? `<label class="backup-what-option"><input type="radio" name="backupWhat" value="panel"> <strong>+ ${bkT("agent_panel")}</strong></label>` : ""}
       <div class="backup-important backup-app-note">${uiIcon("warning", 16)} <span><strong>${bkT("important")}</strong> ${bkT("app_copy_note")}</span></div>
     </div>
     <div class="backup-actions">
@@ -251,7 +254,9 @@ function renderBackupRun() {
     </div>`;
   box.querySelectorAll(".backup-scope input").forEach((input) => input.addEventListener("change", () => {
     updateBackupSizeNote();
-    saveBackupSettings();   // ptaszki zapamiętywane od razu — dotyczą też kopii automatycznych
+    // „tylko foldery” zmienia wielkość „Twoich plików” — serwer liczy ją na nowo.
+    saveBackupSettings().then(() => { if (input.dataset.scope === "mntTylkoFoldery") scanBackupDisks(backupData?.disks?.checkedAt); });
+    // ptaszki zapamiętywane od razu — dotyczą też kopii automatycznych
   }));
   box.querySelector("#backupApp")?.addEventListener("change", () => { box.querySelector('input[name="backupWhat"][value="app"]').checked = true; });
   box.querySelector("#btnBackupRun").addEventListener("click", runBackupNow);
@@ -314,8 +319,9 @@ async function waitForClean() {
 }
 
 async function runBackupNow() {
-  const app = document.querySelector('input[name="backupWhat"]:checked')?.value === "app";
-  const aplikacja = app ? document.querySelector("#backupApp")?.value || "" : "";
+  const what = document.querySelector('input[name="backupWhat"]:checked')?.value;
+  const app = what === "app" || what === "panel";
+  const aplikacja = what === "panel" ? "panel-agentow" : app ? document.querySelector("#backupApp")?.value || "" : "";
   if (!app && !document.querySelector(".backup-scope input:checked")) return showToast(t("admin.messages.backup_nothing_toast"));
   try {
     await request("/api/tools/backup/run", { method: "POST", body: JSON.stringify({ aplikacja }) });

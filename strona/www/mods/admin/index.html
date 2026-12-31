@@ -12,7 +12,7 @@
       catch (e) { document.documentElement.dataset.mode = "n"; }
     </script>
     <link rel="stylesheet" href="../../styles.css?v=0.8-p6">
-    <link rel="stylesheet" href="./admin.css?v=0.8.6">
+    <link rel="stylesheet" href="./admin.css?v=0.8.6-m3">
     <!-- Paleta stała (Ustawienia ogólne → Wygląd strony); przy „Własny” plik jest pusty. -->
     <link rel="stylesheet" href="/custom/palette-admin.css">
     <link rel="stylesheet" href="../notes/notes.css?v=0.8.6">
@@ -43,7 +43,7 @@
     <script src="../pliki/tab-pliki.js?v=0.9-d1" defer></script>
     <script src="../siec/udzialy-sieci.js?v=0.8-d1" defer></script>
     <script src="../pliki/tab-udostepnianie.js?v=0.8-d1" defer></script>
-    <script src="../pliki/tab-uzytkownicy.js?v=0.8.6" defer></script>
+    <script src="../pliki/tab-uzytkownicy.js?v=0.8.9" defer></script>
     <script src="../pliki/tab-dziennik.js?v=0.8-b2" defer></script>
     <script src="../proxy/tab-proxy.js?v=0.8.7" defer></script>
     <script src="./tab-configs.js?v=0.8-f1" defer></script>
@@ -53,8 +53,8 @@
     <script src="./tab-backup.js?v=0.6-r2" defer></script>
     <script src="./tab-admin-theme.js?v=0.5-t1" defer></script>
     <script src="../../konto.js?v=0.8-l2" defer></script>
-    <script src="./tab-profile.js?v=0.8-d1" defer></script>
-    <script src="./admin.js?v=0.9-f2" defer></script>
+    <script src="./tab-profile.js?v=0.8.9" defer></script>
+    <script src="./admin.js?v=0.9-f2-m6" defer></script>
   </head>
   <body class="theme-nas admin-body">
     <div id="adminApp">
@@ -69,13 +69,14 @@
           <div class="brand">
             <div>
               <strong style="font-size: 16px; letter-spacing: -0.02em;" data-t="admin.sidebar.brand">Zaplecze</strong>
-              <p style="font-size: 12px; color: var(--muted); margin-top: 2px;"><span data-t="admin.sidebar.brand_sub">Ustawienia &amp; Wygląd</span> <span id="adminAppVersion" class="admin-app-version"></span></p>
+              <p style="font-size: 12px; color: var(--muted); margin-top: 2px;"><span data-t="admin.sidebar.brand_sub">Ustawienia &amp; Wygląd</span></p>
+              <p style="font-size: 12px; color: var(--muted); margin-top: 2px;">Startpage <span id="adminAppVersion" class="admin-app-version">—</span></p>
+              <p style="font-size: 12px; color: var(--muted); margin-top: 2px;">if-server <span id="adminServerVersion" class="admin-app-version">—</span></p>
             </div>
           </div>
 
-          <nav class="admin-nav" style="margin-top: 20px;">
+          <nav class="admin-nav" style="margin-top: 8px;">
             <!-- Kolejność: treść strony → stan serwera → ustawienia (od najczęściej używanych). -->
-            <div class="admin-nav-group" data-t="admin.sidebar.group_content">Treść strony</div>
             <button class="nav-button active" id="tab-homepage" type="button" data-icon="page"><span data-t="admin.sidebar.nav_homepage">Strony i sekcje</span></button>
             <div class="admin-nav-group" data-t="admin.sidebar.group_server">Serwer</div>
             <button class="nav-button" id="tab-alerts" type="button" data-icon="alerts"><span data-t="admin.sidebar.nav_alerts">Centrum Alertów</span></button>
@@ -84,14 +85,15 @@
             <button class="nav-button" id="tab-live" type="button" data-icon="status"><span data-t="admin.sidebar.nav_live">Statystyki Live</span></button>
             <button class="nav-button" id="tab-apps" type="button" data-icon="package"><span data-t="admin.sidebar.nav_apps">Aplikacje</span></button>
             <button class="nav-button" id="tab-backup" type="button" data-icon="save"><span data-t="admin.sidebar.nav_backup">Kopia zapasowa</span></button>
-            <!-- Konfiguracje (Darek 10.12.2026): strona z kafelkami aplikacji → kafelek → strona konfiguracji aplikacji. -->
-            <button class="nav-button" id="tab-configs" type="button" data-icon="sliders-horizontal"><span data-t="admin.sidebar.nav_configs">Konfiguracje</span></button>
+            <button class="nav-button" id="navLabTools" type="button" data-icon="sliders-horizontal" hidden><span data-t="admin.sidebar.nav_lab_tools">Narzędzia</span></button>
             <div class="admin-nav-group" data-t="admin.sidebar.group_settings">Ustawienia</div>
             <!-- Użytkownicy (Darek 25.12.2026): superadmin widzi listę kont, użytkownik tylko swój profil. -->
             <button class="nav-button" id="tab-users" type="button" data-icon="users"><span data-t="page.account.users">Użytkownicy</span></button>
             <!-- W samym Profilu: wejście do całego Zaplecza PIN-em administratora (27.12.2026). -->
             <button class="nav-button" id="userModeUnlock" type="button" data-icon="unlock"><span data-t="admin.sidebar.unlock_admin">Całe Zaplecze (PIN)</span></button>
             <button class="nav-button" id="tab-modules" type="button" data-icon="modules"><span data-t="admin.sidebar.nav_modules">Moduły</span></button>
+            <!-- Konfiguracje (Darek 10.12.2026): strona z kafelkami aplikacji → kafelek → strona konfiguracji aplikacji. -->
+            <button class="nav-button" id="tab-configs" type="button" data-icon="sliders-horizontal"><span data-t="admin.sidebar.nav_configs">Konfiguracje</span></button>
             <button class="nav-button" id="tab-admin-theme" type="button" data-icon="appearance"><span data-t="admin.sidebar.nav_admin_theme">Wygląd Zaplecza</span></button>
             <button class="nav-button" id="tab-helper" type="button" data-icon="settings"><span data-t="admin.sidebar.nav_general">Ustawienia ogólne</span></button>
           </nav>

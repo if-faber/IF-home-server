@@ -1,0 +1,53 @@
+<!doctype html><html lang="pl"><head><meta charset="utf-8"><script src="/narzedzia/pin.js"></script><script src="/narzedzia/menu.js" defer></script><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nowa prezentacja</title><style>
+:root{--bg:#F4F5F7;--card:#fff;--ink:#20242C;--soft:#5B6472;--line:#E9E9EA;--acc:#D97706;--acc2:#B45309}
+@media(prefers-color-scheme:dark){:root{--bg:#121417;--card:#1C2025;--ink:#F3F4F6;--soft:#9CA3AF;--line:#2C3035;--acc:#F59E0B;--acc2:#FBBF24}}
+*{box-sizing:border-box}body{font:17px/1.5 Nunito,system-ui,sans-serif;background:var(--bg);color:var(--ink);max-width:760px;margin:0 auto;padding:24px 16px}
+a{color:var(--acc2)}h1{font-size:28px;margin:.3em 0}p{color:var(--soft)}
+.kafel{display:block;padding:16px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-decoration:none;font-weight:700}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+button{font:inherit;font-weight:700;min-height:48px;padding:10px 24px;border:0;border-radius:99px;background:var(--acc);color:#111;cursor:pointer}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+summary{cursor:pointer;margin-top:20px}
+</style><link rel="stylesheet" href="/narzedzia/styl.css"></head><body>
+<h1>Nowa prezentacja „Na próbę”</h1>
+<p>Opisz swoimi słowami, co ma być pokazane, i naciśnij „Kopiuj”. Potem wklej w nowej sesji Claude Code w folderze pamiec i wyślij. Zrzuty ekranu dołącz tam.</p>
+<label for="opis"><b>Opis prezentacji</b></label>
+<textarea id="opis" rows="10"></textarea>
+<p><button id="kopiuj">Kopiuj</button> <span id="stan" role="status"></span></p>
+<details id="caly"><summary>Stała część promptu</summary><pre id="staly">/prezentacje
+
+Zrób nową prezentację „Na próbę” według mojego opisu z końca tej wiadomości.
+
+STYL, ZAWSZE TEN SAM
+- Wzorzec: projekty/ideaforge-pl/prezentacje/instalator-serwera.html. Przeczytaj go i buduj na jego kodzie. Układu, kolorów, czcionek i ludzika nie wymyślaj od nowa.
+- Biały, błyszczący ludek z szalikiem. Chodzi do tego, co wybrać dalej, i pokazuje ręką.
+- Nasze biurko: laptop z klawiaturą, router, serwer i kable, które się wpinają. Dzień i noc.
+
+RESZTA WEDŁUG OPISU
+- Ekrany, kroki, teksty obok i urządzenia na biurku dobierz do tego, co opisuję. Niepotrzebne urządzenie i jego kabel usuń, potrzebne dorysuj w tym samym stylu.
+- Teksty okien programu bierz 1:1 z programu albo ze zrzutów. Czego nie wiesz, o to zapytaj, nie zmyślaj.
+- W polu „Kopiuj” tylko to, co wkleja się w bieżącym oknie. Bez zaślepek i przykładów.
+- Pisz po polsku, prosto, dla osoby nietechnicznej.
+
+NA KONIEC
+- Sprawdź w przeglądarce na komputerze i na telefonie, w dzień i w nocy, i przeklikaj całość od początku.
+- Pokaż mi gotową stronę. Na ideaforge.pl nic bez mojego „pasuje”.
+
+OPIS PREZENTACJI:</pre></details>
+<textarea id="wynik" rows="14" readonly hidden></textarea>
+<script>
+const $=id=>document.getElementById(id),opis=$('opis'),stan=$('stan'),wynik=$('wynik');
+try{opis.value=localStorage.getItem('if-opis-prezentacji')||''}catch(e){}
+opis.oninput=()=>{stan.textContent='';wynik.hidden=true;try{localStorage.setItem('if-opis-prezentacji',opis.value)}catch(e){}};
+$('kopiuj').onclick=async()=>{
+ if(!opis.value.trim()){stan.textContent='Najpierw wpisz opis.';opis.focus();return}
+ wynik.value=$('staly').textContent+'\n'+opis.value.trim()+'\n';
+ let ok=false;
+ try{await navigator.clipboard.writeText(wynik.value);ok=true}catch(e){}
+ if(!ok){wynik.hidden=false;wynik.focus();wynik.select();wynik.setSelectionRange(0,wynik.value.length);try{ok=document.execCommand('copy')}catch(e){}if(ok)wynik.hidden=true}
+ stan.textContent=ok?'Skopiowane.':'Zaznaczone poniżej — skopiuj ręcznie.';
+};
+// Stała część jest ta sama co w bibliotece; gdy zapis nie odpowiada, zostaje kopia z tej strony.
+fetch('/api/narzedzia/prompty').then(r=>r.json()).then(l=>{const x=l.find(y=>y.id==='prezentacja');if(x)$('staly').textContent=x.prompt}).catch(()=>{});
+</script>
+</body></html>

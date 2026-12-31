@@ -13,10 +13,21 @@ function prRender() {
   if (!root) return;
   const user = account.user;
   if (!user) prState.edit = false;
-  root.innerHTML = `${state.userMode ? "" : awHtml()}${user ? prSelfHtml(user) : `<section class="admin-section-card"><h2>${uiIcon("user", 22)} ${acT("not_logged")}</h2>
+  root.innerHTML = `${state.userMode ? prWaitingHtml(user) : awHtml()}${user ? prSelfHtml(user) : `<section class="admin-section-card"><h2>${uiIcon("user", 22)} ${acT("not_logged")}</h2>
       <p class="settings-note">${acT("note")}</p>
       <p><button type="button" class="button primary" data-pr-login>${acT("submit")}</button></p></section>`}${prPinHtml(user)}`;
   if (!state.userMode) awLoad();
+}
+
+// Konto czeka na zatwierdzenie: mówimy o tym, a dopóki nie ma Admina, dajemy wejście PIN-em administratora (Darek 29.12.2026).
+function prWaitingHtml(user) {
+  if (user?.state !== "waiting") return "";
+  return `
+    <section class="admin-section-card">
+      <h2>${uiIcon("triangle-alert", 22)} ${acT("state_waiting")}</h2>
+      <p class="settings-note">${acT(user.first ? "waiting_first" : "waiting_note")}</p>
+      ${user.first ? `<p><button type="button" class="button primary" data-pr-admin>${acT("waiting_pin")}</button></p>` : ""}
+    </section>`;
 }
 
 function prSelfHtml(user) {
@@ -175,6 +186,7 @@ function bindUsersTabEvents() {
   prState.photo = null;
   root.addEventListener("click", (event) => {
     if (event.target.closest("[data-pr-login]")) accountOpen("");
+    if (event.target.closest("[data-pr-admin]")) showPinDialog(true);
     if (event.target.closest("[data-pr-edit]")) { prState.edit = true; prState.photo = null; document.querySelector("#prSelf").outerHTML = prSelfHtml(account.user); document.querySelector("#prForm [name=name]").focus(); }
     if (event.target.closest("[data-pr-avatar-remove]")) prPhoto("");
   });

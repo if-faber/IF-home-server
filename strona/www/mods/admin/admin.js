@@ -230,14 +230,23 @@ function loadAppVersion() {
   request("/api/app/version").then((data) => {
     const el = document.querySelector("#adminAppVersion");
     if (!el || !data?.version) return;
-    el.textContent = data.local ? `· ${t("admin.sidebar.version_tester")} (${data.version})` : `· ${data.version}`;
+    el.textContent = data.local ? `${t("admin.sidebar.version_tester")} (${data.version})` : data.version;
     el.title = data.local ? t("admin.sidebar.version_tester_tip") : t("admin.sidebar.version_tip");
+  }).catch(() => {});
+}
+
+// Wersja if-server pod wersją strony (Darek 31.12.2026).
+function loadServerVersion() {
+  request("/api/system/if-server").then((data) => {
+    const el = document.querySelector("#adminServerVersion");
+    if (el && data?.installed) el.textContent = data.installed;
   }).catch(() => {});
 }
 
 function init() {
   renderNavIcons();
   loadAppVersion();
+  loadServerVersion();
   if (typeof bindAdminModeToggle === "function") bindAdminModeToggle();
   // Okienko PIN — to samo co na stronie głównej. Zamknięcie bez odblokowania (Anuluj, ×, Esc) = powrót na stronę.
   document.querySelector("#adminApp").insertAdjacentHTML("beforeend", pinDialogHtml());
@@ -301,3 +310,55 @@ function init() {
 }
 
 window.addEventListener("DOMContentLoaded", init);
+
+// Działy menu zwijane kliknięciem w nazwę (Darek 30.12.2026): „Serwer” i „Ustawienia”, rozwinięty jeden naraz.
+// „Treść strony” ze „Stronami i sekcjami” jest zawsze widoczna.
+(() => {
+  const nav = document.querySelector(".admin-nav");
+  if (!nav) return;
+  const KEY = "if-admin-menu-dzial";
+  const groups = [...nav.querySelectorAll(".admin-nav-group")].filter((g) => g.dataset.t !== "admin.sidebar.group_content");
+  const items = (group) => {
+    const list = [];
+    for (let el = group.nextElementSibling; el && !el.classList.contains("admin-nav-group"); el = el.nextElementSibling) list.push(el);
+    return list;
+  };
+  const active = () => groups.find((g) => items(g).some((el) => el.classList.contains("active")))?.dataset.t || "";
+  let opened = null;
+  try { opened = localStorage.getItem(KEY); } catch {}
+  if (opened === null) opened = groups[0]?.dataset.t || "";
+  let last = "";
+  const render = () => {
+    const current = active();
+    if (current && current !== last) opened = current;   // po przejściu do pozycji jej dział się otwiera
+    last = current;
+    groups.forEach((group) => {
+      const open = group.dataset.t === opened;
+      group.setAttribute("aria-expanded", String(open));
+      items(group).forEach((el) => el.classList.toggle("is-folded", !open));
+    });
+    try { localStorage.setItem(KEY, opened); } catch {}
+  };
+  const flip = (group) => {
+    opened = opened === group.dataset.t ? "" : group.dataset.t;
+    render();
+  };
+  groups.forEach((group) => {
+    group.setAttribute("role", "button");
+    group.tabIndex = 0;
+    group.addEventListener("click", () => flip(group));
+    group.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") { event.preventDefault(); flip(group); }
+    });
+  });
+  new MutationObserver(render).observe(nav, { subtree: true, attributes: true, attributeFilter: ["class"] });
+  render();
+})();
+
+// „Narzędzia” — strona laboratorium w nowej karcie (tylko gdy serwer ją zgłasza).
+fetch("/api/lab").then((r) => (r.ok ? r.json() : null)).then((lab) => {
+  const button = document.querySelector("#navLabTools");
+  if (!button || !lab?.narzedziaAdres) return;
+  button.addEventListener("click", () => window.open(lab.narzedziaAdres, "_blank", "noopener"));
+  button.hidden = false;
+}).catch(() => {});
