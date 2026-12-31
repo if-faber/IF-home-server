@@ -25,6 +25,16 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          # Cała historia z etykietami — potrzebna do porównania z poprzednim wydaniem.
+          fetch-depth: 0
+
+      # Blokada (po v0.8.9): gdy zniknie choć jeden adres serwera strony, obraz się nie buduje.
+      - name: Porównaj funkcje serwera z poprzednim wydaniem
+        run: |
+          nowa=HEAD
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then nowa="${GITHUB_REF#refs/tags/}"; fi
+          python3 .github/skrypty/sprawdz-trasy.py "$nowa"
 
       - name: Ustal numer wersji
         id: version
