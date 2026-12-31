@@ -5,6 +5,10 @@ druga cyfra wersji jest wspólna z serwerem, trzecia — poprawki samej strony.
 
 ---
 
+## v0.8.10 — 2026-12-31
+
+- Naprawa v0.8.9: w serwerze strony brakowało części tras (m.in. gadżety, moduły, własny wygląd). Kto ma 0.8.9, powinien zrobić Upgrade.
+
 ## v0.8.9 — 2026-12-31
 
 - **IF-Pliki: miniaturki modeli `.stl`** (do 60 MB), rysowane w przeglądarce i zapamiętywane na urządzeniu.
